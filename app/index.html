@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" id="strict-meta-theme" content="#F6F6F7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>StrictAI — Персональний репетитор, НМТ Античит і StrictPass</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2309090B' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z'/%3E%3Cpath d='M8.5 11.2H9.6M14.4 11.2H15.5'/%3E%3Cpath d='M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z'/%3E%3Cpath d='M12 15.6V17'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/mobile-app.css" />
+  <script>
+    if (typeof window !== 'undefined' && !window.STRICT_AI_GATEWAY_URL) {
+      window.STRICT_AI_GATEWAY_URL = window.Capacitor
+        ? 'https://strictai-tutor-gateway.workers.dev/api/tutor'
+        : '/api/tutor';
+    }
+  </script>
+</head>
+<body>
+  <div id="root">
+    <div class="sa-boot-fallback">
+      <p>Ініціалізація StrictAI...</p>
+    </div>
+  </div>
+
+  <!-- Shared Runtime & Core Libraries -->
+  <script src="./js/react-runtime.js"></script>
+  <script src="./js/icons.js"></script>
+  <script src="./js/strictpass-3d.js"></script>
+  <script src="./js/firebase-auth-core.js"></script>
+
+  <!-- Mobile Application Modules -->
+  <script src="./js/app-curriculum.js"></script>
+  <script src="./js/app-anticheat.js"></script>
+  <script src="./js/app-state.js"></script>
+  <script src="./js/app-views-study.js"></script>
+  <script src="./js/app-views-control.js"></script>
+  <script src="./js/app-main.js"></script>
+
+  <script>
+    if (
+      typeof window !== 'undefined' &&
+      !window.Capacitor &&
+      'serviceWorker' in navigator &&
+      location.protocol.indexOf('http') === 0
+    ) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>

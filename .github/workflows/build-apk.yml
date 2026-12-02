@@ -1,0 +1,131 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths:
+      - 'app/**'
+      - 'capacitor.config.json'
+      - 'android/**'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (e.g. v3.0.0) to publish to GitHub Releases'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Build Capacitor Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Syntax check
+        run: npm run check:syntax
+
+      - name: Sync Capacitor Android assets (app/ only)
+        run: npx cap sync android
+
+      - name: Build Android APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          cd android
+          chmod +x gradlew
+
+          if [ -n "${ANDROID_KEYSTORE_BASE64}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD}" ] && [ -n "${ANDROID_KEY_ALIAS}" ] && [ -n "${ANDROID_KEY_PASSWORD}" ]; then
+            echo "Building signed release APK..."
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > /tmp/strictai-release.jks
+            ./gradlew assembleRelease \
+              -Pandroid.injected.signing.store.file=/tmp/strictai-release.jks \
+              -Pandroid.injected.signing.store.password="${ANDROID_KEYSTORE_PASSWORD}" \
+              -Pandroid.injected.signing.key.alias="${ANDROID_KEY_ALIAS}" \
+              -Pandroid.injected.signing.key.password="${ANDROID_KEY_PASSWORD}"
+            rm -f /tmp/strictai-release.jks
+            SOURCE_APK="android/app/build/outputs/apk/release/app-release.apk"
+          else
+            echo "Building debug APK (no release keystore secrets configured)..."
+            ./gradlew assembleDebug
+            SOURCE_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          fi
+
+          cd ..
+          RAW_TAG=""
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RAW_TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_RELEASE_TAG}" ]; then
+            RAW_TAG="${INPUT_RELEASE_TAG}"
+          fi
+
+          VERSION="${RAW_TAG#v}"
+          if [ -z "${VERSION}" ]; then
+            VERSION="$(node -p "require('./package.json').version")"
+          fi
+
+          APK_NAME="StrictAI-v${VERSION}-android.apk"
+          mkdir -p dist
+          cp "${SOURCE_APK}" "dist/${APK_NAME}"
+          (cd dist && sha256sum "${APK_NAME}" > "${APK_NAME}.sha256")
+          ls -lh dist/
+          cat "dist/${APK_NAME}.sha256"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StrictAI-android-apk
+          path: |
+            dist/*.apk
+            dist/*.sha256
+
+      - name: Publish to GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          name: StrictAI ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          generate_release_notes: true
+          files: |
+            dist/*.apk
+            dist/*.sha256

@@ -1,0 +1,33 @@
+{
+  "appId": "ua.strictai.mobile",
+  "appName": "StrictAI",
+  "webDir": "app",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "*.firebaseapp.com",
+      "*.googleapis.com",
+      "*.google.com",
+      "*.workers.dev",
+      "*.pages.dev"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#F6F6F7",
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "StatusBar": {
+      "overlaysWebView": false,
+      "style": "DARK",
+      "backgroundColor": "#F6F6F7"
+    },
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#F6F6F7",
+      "showSpinner": false
+    }
+  }
+}

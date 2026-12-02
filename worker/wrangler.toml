@@ -1,0 +1,39 @@
+name = "strictai-tutor-gateway"
+main = "llm-proxy.js"
+compatibility_date = "2025-02-01"
+
+# ---------------------------------------------------------------------------
+# Public Runtime Configuration (non-secret)
+# ---------------------------------------------------------------------------
+[vars]
+ALLOWED_ORIGINS = "https://strictai.pages.dev,capacitor://localhost,https://localhost,http://localhost:8080,http://127.0.0.1:8080"
+DEMO_DAILY_LIMIT = "25"
+GUARDRAIL_MODEL = "gemini-2.0-flash-lite"
+TUTOR_MODEL = "gemini-2.0-flash"
+
+# ---------------------------------------------------------------------------
+# Optional Distributed Rate-Limit KV Namespace (Fallback-Safe)
+# ---------------------------------------------------------------------------
+# Create a KV namespace when ready for multi-POP rate-limit persistence:
+#   npx wrangler kv namespace create RATE_LIMIT_KV
+# Then uncomment the block below and replace <YOUR_KV_NAMESPACE_ID>:
+#
+# [[kv_namespaces]]
+# binding = "RATE_LIMIT_KV"
+# id = "<YOUR_KV_NAMESPACE_ID>"
+#
+# If RATE_LIMIT_KV is not bound, llm-proxy.js automatically falls back to an
+# isolate-local in-memory Map counter per UTC day (24h window).
+
+# ---------------------------------------------------------------------------
+# Secrets (DO NOT commit API keys here!)
+# ---------------------------------------------------------------------------
+# Provision the rotating pool of free Gemini API keys via Wrangler CLI:
+#   npx wrangler secret put GEMINI_API_KEYS
+#
+# Expected secret value format (comma-separated, no quotes):
+#   AIzaSyKeyOne...,AIzaSyKeyTwo...,AIzaSyKeyThree...
+#
+# On HTTP 429 / 503 responses, the gateway rotates through every key in
+# GEMINI_API_KEYS. If all keys are exhausted (or none configured), the gateway
+# returns HTTP 200 with { ok: false, fallback: true, reason: "quota_exhausted" }.

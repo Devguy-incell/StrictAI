@@ -1,0 +1,22 @@
+{
+  "name": "strictai",
+  "version": "3.0.0",
+  "description": "StrictAI — Socratic AI Tutor, NMT Anti-Cheat Trainer, Focus Timer & StrictPass",
+  "private": true,
+  "scripts": {
+    "cap:sync": "npx cap sync android",
+    "cap:open": "npx cap open android",
+    "check:syntax": "node -e \"const fs=require('fs'),cp=require('child_process');for(const p of ['js/landing.js','app/sw.js','worker/llm-proxy.js']){if(fs.existsSync(p))cp.execFileSync('node',['--check',p],{stdio:'inherit'})}for(const f of fs.readdirSync('./app/js')){if(f.endsWith('.js'))cp.execFileSync('node',['-c','./app/js/'+f],{stdio:'inherit'})}\"",
+    "test:redteam": "node tests/redteam-gateway.test.mjs",
+    "test:e2e": "node tests/e2e-unified.spec.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/splash-screen": "^7.0.0",
+    "@capacitor/status-bar": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11"
+  }
+}
