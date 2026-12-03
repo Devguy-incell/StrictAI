@@ -13,9 +13,10 @@
   <link rel="stylesheet" href="./css/mobile-app.css" />
   <script>
     if (typeof window !== 'undefined' && !window.STRICT_AI_GATEWAY_URL) {
-      window.STRICT_AI_GATEWAY_URL = window.Capacitor
-        ? 'https://strictai-tutor-gateway.workers.dev/api/tutor'
-        : '/api/tutor';
+      var isLocalTest = !window.Capacitor && location.hostname === '127.0.0.1';
+      window.STRICT_AI_GATEWAY_URL = isLocalTest
+        ? '/api/tutor'
+        : 'https://strictai-tutor-gateway.gangsterswiftkter.workers.dev/api/tutor';
     }
   </script>
 </head>
@@ -30,6 +31,7 @@
   <script src="./js/react-runtime.js"></script>
   <script src="./js/icons.js"></script>
   <script src="./js/strictpass-3d.js"></script>
+  <script src="./js/firebase-config.js"></script>
   <script src="./js/firebase-auth-core.js"></script>
 
   <!-- Mobile Application Modules -->
