@@ -7,6 +7,7 @@
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android",
     "check:syntax": "node -e \"const fs=require('fs'),cp=require('child_process');for(const p of ['js/landing.js','app/sw.js','worker/llm-proxy.js']){if(fs.existsSync(p))cp.execFileSync('node',['--check',p],{stdio:'inherit'})}for(const f of fs.readdirSync('./app/js')){if(f.endsWith('.js'))cp.execFileSync('node',['-c','./app/js/'+f],{stdio:'inherit'})}\"",
+    "check:emoji": "node -e \"const fs=require('fs'),path=require('path');const re=/[\\p{Emoji_Presentation}\\p{Extended_Pictographic}]/u;const exts=/\\.(html|js|mjs|css|json|webmanifest|toml|svg)$/i;const bad=[];function walk(p){if(!fs.existsSync(p))return;const st=fs.statSync(p);if(st.isDirectory()){for(const e of fs.readdirSync(p))walk(path.join(p,e));}else if(exts.test(p)){const txt=fs.readFileSync(p,'utf8');const m=txt.match(re);if(m)bad.push(p+': '+m[0]);}}['index.html','css','js','app','worker'].forEach(walk);if(bad.length){console.error('EMOJI_FOUND:\\n'+bad.join('\\n'));process.exit(1);}console.log('ZERO_EMOJI_PASS');\"",
     "test:redteam": "node tests/redteam-gateway.test.mjs",
     "test:e2e": "node tests/e2e-unified.spec.mjs"
   },

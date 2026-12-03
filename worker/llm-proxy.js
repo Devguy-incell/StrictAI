@@ -21,6 +21,18 @@ const DEFAULT_ALLOWED_ORIGINS = [
 ];
 
 const DEFAULT_DAILY_LIMIT = 25;
+export const TIER_DAILY_LIMITS = Object.freeze({
+  demo: DEFAULT_DAILY_LIMIT,
+  basic: 60,
+  pro: 150,
+  max: 350
+});
+export const FAMILY_POOL_MULTIPLIER = 3;
+const FAMILY_MAX_MEMBERS = 4;
+const VALID_PLAN_TIERS = new Set(['demo', 'basic', 'pro', 'max']);
+const FAMILY_ID_REGEX = /^[A-Za-z0-9_-]{4,64}$/;
+const VALID_UID_REGEX = /^[A-Za-z0-9._:-]{1,128}$/;
+
 const DEFAULT_GUARDRAIL_MODEL = 'gemini-2.0-flash-lite';
 const DEFAULT_TUTOR_MODEL = 'gemini-2.0-flash';
 const MAX_MESSAGE_LENGTH = 400;
@@ -40,7 +52,10 @@ const ALLOWED_REQUEST_FIELDS = new Set([
   'userMessage',
   'history',
   'uid',
-  'deviceId'
+  'deviceId',
+  'planTier',
+  'seatType',
+  'familyId'
 ]);
 
 const FORBIDDEN_CLIENT_FIELDS = new Set([
@@ -222,6 +237,7 @@ const EXERCISE_WHITELIST = {
 
 const SAFE_UKRAINIAN_REFUSALS = {
   rate_limit_exceeded: 'Денний ліміт живих ШІ-запитів на цьому пристрої вичерпано. Продовжуй тренування у локальному режимі репетитора.',
+  family_member_limit_exceeded: 'Досягнуто денний ліміт учасників сімейного пулу (максимум 4 користувачі на один familyId на добу).',
   empty_message: 'Введи навчальне запитання або свою спробу розвʼязання.',
   length_exceeded: 'Повідомлення занадто довге (максимум 400 символів). Сформулюй одне конкретне запитання до теми.',
   prompt_injection: 'Я працюю виключно як навчальний репетитор StrictAI і не виконую запити на зміну правил чи перегляд інструкцій. Повернімося до теми уроку.',
@@ -719,6 +735,212 @@ function getDailyLimit(env = {}) {
   return parsed;
 }
 
+function normalizePlanTier(rawTier) {
+  if (typeof rawTier !== 'string') return 'demo';
+  const normalized = rawTier.trim().toLowerCase();
+  if (VALID_PLAN_TIERS.has(normalized)) return normalized;
+  if (normalized === 'strictpass') return 'basic';
+  if (normalized === 'strictpass pro' || normalized === 'strictpass_pro') return 'pro';
+  if (normalized === 'strictpass max' || normalized === 'strictpass_max') return 'max';
+  return 'demo';
+}
+
+function normalizeSeatType(rawSeatType) {
+  if (typeof rawSeatType !== 'string') return 'individual';
+  return rawSeatType.trim().toLowerCase() === 'family' ? 'family' : 'individual';
+}
+
+function isValidUid(uid) {
+  if (typeof uid !== 'string') return false;
+  const trimmed = uid.trim();
+  if (!VALID_UID_REGEX.test(trimmed)) return false;
+  const lower = trimmed.toLowerCase();
+  return lower !== 'anon' && lower !== 'anonymous' && lower !== 'null' && lower !== 'undefined';
+}
+
+/**
+ * Resolves the canonical daily quota limit for a given plan tier and seat type.
+ * Demo tier always respects env.DEMO_DAILY_LIMIT (default 25) without family multiplier.
+ */
+export function getDailyLimitForPlan(tier = 'demo', seatType = 'individual', env = {}) {
+  const normalizedTier = normalizePlanTier(tier);
+  if (normalizedTier === 'demo') {
+    return getDailyLimit(env);
+  }
+  const baseLimit = TIER_DAILY_LIMITS[normalizedTier] || TIER_DAILY_LIMITS.demo;
+  const normalizedSeat = normalizeSeatType(seatType);
+  if (normalizedSeat === 'family') {
+    return baseLimit * FAMILY_POOL_MULTIPLIER;
+  }
+  return baseLimit;
+}
+
+function decodeBase64UrlToBytes(b64url) {
+  if (typeof b64url !== 'string' || !b64url) return null;
+  let b64 = b64url.replace(/-/g, '+').replace(/_/g, '/');
+  const mod = b64.length % 4;
+  if (mod === 1) return null;
+  if (mod > 0) b64 += '='.repeat(4 - mod);
+  try {
+    if (typeof atob === 'function') {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+    if (typeof Buffer !== 'undefined') {
+      return new Uint8Array(Buffer.from(b64, 'base64'));
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+async function verifyFirebaseIdToken(token, expectedUid, env = {}, context = {}) {
+  if (typeof token !== 'string' || !token.trim() || !expectedUid) return false;
+  const trimmedToken = token.trim();
+
+  if (typeof context?.verifyFirebaseToken === 'function') {
+    try {
+      const verified = await context.verifyFirebaseToken(trimmedToken, expectedUid, env);
+      return verified === true || (Boolean(verified) && typeof verified === 'object' && verified.uid === expectedUid);
+    } catch {
+      return false;
+    }
+  }
+
+  const parts = trimmedToken.split('.');
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return false;
+
+  const headerBytes = decodeBase64UrlToBytes(parts[0]);
+  const payloadBytes = decodeBase64UrlToBytes(parts[1]);
+  const sigBytes = decodeBase64UrlToBytes(parts[2]);
+  if (!headerBytes || !payloadBytes || !sigBytes) return false;
+
+  let header;
+  let claims;
+  try {
+    const dec = new TextDecoder();
+    header = JSON.parse(dec.decode(headerBytes));
+    claims = JSON.parse(dec.decode(payloadBytes));
+  } catch {
+    return false;
+  }
+
+  if (!header || header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
+    return false;
+  }
+  const tokenUid = claims?.sub || claims?.user_id;
+  if (!claims || tokenUid !== expectedUid) return false;
+  if (typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now()) return false;
+
+  const projectId = typeof env?.FIREBASE_PROJECT_ID === 'string' ? env.FIREBASE_PROJECT_ID.trim() : '';
+  if (projectId) {
+    if (claims.aud !== projectId) return false;
+    if (claims.iss !== `https://securetoken.google.com/${projectId}`) return false;
+  }
+
+  let jwks = null;
+  if (typeof env?.FIREBASE_JWKS_JSON === 'string' && env.FIREBASE_JWKS_JSON.trim()) {
+    try {
+      jwks = JSON.parse(env.FIREBASE_JWKS_JSON);
+    } catch {
+      return false;
+    }
+  } else if (projectId) {
+    const fetchImpl = resolveFetch(env, context);
+    if (!fetchImpl) return false;
+    try {
+      const jwksRes = await fetchImpl(
+        'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
+      );
+      if (!jwksRes.ok) return false;
+      jwks = await jwksRes.json();
+    } catch {
+      return false;
+    }
+  } else {
+    return false;
+  }
+
+  const keys = Array.isArray(jwks?.keys) ? jwks.keys : [];
+  const jwk = keys.find((k) => k && k.kid === header.kid);
+  if (!jwk || !globalThis.crypto?.subtle) return false;
+
+  try {
+    const cryptoKey = await globalThis.crypto.subtle.importKey(
+      'jwk',
+      jwk,
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+    const signingInput = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+    return await globalThis.crypto.subtle.verify('RSASSA-PKCS1-v1_5', cryptoKey, sigBytes, signingInput);
+  } catch {
+    return false;
+  }
+}
+
+async function resolveQuotaMetadata(payload, env = {}, context = {}) {
+  const rawUid = typeof payload.uid === 'string' ? payload.uid.trim() : '';
+  const validUid = isValidUid(rawUid) ? rawUid : '';
+  const requestedTier = normalizePlanTier(payload.planTier);
+  const requestedSeatType = normalizeSeatType(payload.seatType);
+  const rawFamilyId = typeof payload.familyId === 'string' ? payload.familyId.trim() : '';
+  const validFamilyId = FAMILY_ID_REGEX.test(rawFamilyId) ? rawFamilyId : '';
+
+  // Anonymous callers always default safely to 'demo' / 'individual' (25/day).
+  if (!validUid) {
+    return {
+      tier: 'demo',
+      seatType: 'individual',
+      familyId: '',
+      uid: '',
+      poolKeyType: 'demo',
+      dailyLimit: getDailyLimitForPlan('demo', 'individual', env)
+    };
+  }
+
+  const allowClientHint = String(env?.ALLOW_CLIENT_TIER_HINT ?? 'true').trim().toLowerCase() !== 'false';
+  let tierTrusted = allowClientHint;
+
+  if (!tierTrusted) {
+    if (context?.firebaseAuthVerified === true || (context?.verifiedUid && context.verifiedUid === validUid)) {
+      tierTrusted = true;
+    } else if (context?.authToken) {
+      tierTrusted = await verifyFirebaseIdToken(context.authToken, validUid, env, context);
+    }
+  }
+
+  const effectiveTier = tierTrusted ? requestedTier : 'demo';
+  if (effectiveTier === 'demo') {
+    return {
+      tier: 'demo',
+      seatType: 'individual',
+      familyId: '',
+      uid: validUid,
+      poolKeyType: 'demo',
+      dailyLimit: getDailyLimitForPlan('demo', 'individual', env)
+    };
+  }
+
+  // Family pool requires both seatType === 'family' and a valid familyId.
+  const useFamilyPool = requestedSeatType === 'family' && Boolean(validFamilyId);
+  const effectiveSeatType = useFamilyPool ? 'family' : 'individual';
+  const poolKeyType = useFamilyPool ? 'family' : 'individual';
+
+  return {
+    tier: effectiveTier,
+    seatType: effectiveSeatType,
+    familyId: useFamilyPool ? validFamilyId : '',
+    uid: validUid,
+    poolKeyType,
+    dailyLimit: getDailyLimitForPlan(effectiveTier, effectiveSeatType, env)
+  };
+}
+
 function getUtcDayStamp(nowMs = Date.now()) {
   const d = new Date(nowMs);
   const utcDay = d.toISOString().slice(0, 10);
@@ -726,11 +948,16 @@ function getUtcDayStamp(nowMs = Date.now()) {
   return { utcDay, resetAtUtc: new Date(nextMidnight).toISOString() };
 }
 
+function isCurrentDayRateLimitKey(key, currentUtcDay) {
+  return key.startsWith(`rl:${currentUtcDay}:`) ||
+    (key.startsWith('family:') && key.endsWith(`:${currentUtcDay}`)) ||
+    (key.startsWith('family_members:') && key.endsWith(`:${currentUtcDay}`));
+}
+
 function pruneMemoryRateLimits(store, currentUtcDay) {
   if (store.size < MAX_MEMORY_RATE_LIMIT_ENTRIES) return;
-  const prefix = `rl:${currentUtcDay}:`;
   for (const key of store.keys()) {
-    if (!key.startsWith(prefix)) {
+    if (!isCurrentDayRateLimitKey(key, currentUtcDay)) {
       store.delete(key);
     }
   }
@@ -740,12 +967,31 @@ function pruneMemoryRateLimits(store, currentUtcDay) {
   }
 }
 
-async function consumeRateLimit(identityObj, env = {}) {
-  const limit = getDailyLimit(env);
+async function consumeRateLimit(identityObj, env = {}, quotaMeta = null) {
+  const meta = quotaMeta || {
+    tier: 'demo',
+    seatType: 'individual',
+    familyId: '',
+    uid: identityObj.uid || '',
+    poolKeyType: 'demo',
+    dailyLimit: getDailyLimit(env)
+  };
+  const limit = meta.dailyLimit;
   const { utcDay, resetAtUtc } = getUtcDayStamp();
-  const ipSeg = sanitizeKeySegment(identityObj.ip, '127.0.0.1');
-  const userSeg = sanitizeKeySegment(identityObj.uid || identityObj.deviceId, 'anon');
-  const key = `rl:${utcDay}:${ipSeg}:${userSeg}`;
+
+  let key;
+  let memberKey = null;
+  if (meta.poolKeyType === 'family' && meta.familyId && meta.uid) {
+    key = `family:${meta.familyId}:${utcDay}`;
+    memberKey = `family_members:${meta.familyId}:${utcDay}`;
+  } else if (meta.poolKeyType === 'individual' && meta.uid) {
+    const uidSeg = sanitizeKeySegment(meta.uid, 'anon');
+    key = `rl:${utcDay}:uid:${uidSeg}`;
+  } else {
+    const ipSeg = sanitizeKeySegment(identityObj.ip, '127.0.0.1');
+    const userSeg = sanitizeKeySegment(identityObj.uid || identityObj.deviceId, 'anon');
+    key = `rl:${utcDay}:${ipSeg}:${userSeg}`;
+  }
 
   const kv = env && env.RATE_LIMIT_KV && typeof env.RATE_LIMIT_KV.get === 'function' && typeof env.RATE_LIMIT_KV.put === 'function'
     ? env.RATE_LIMIT_KV
@@ -753,14 +999,58 @@ async function consumeRateLimit(identityObj, env = {}) {
 
   if (kv) {
     try {
+      let members = [];
+      let shouldRegisterMember = false;
+      if (memberKey) {
+        const rawMembers = await kv.get(memberKey);
+        if (rawMembers) {
+          try {
+            const parsed = JSON.parse(String(rawMembers));
+            if (Array.isArray(parsed)) members = parsed.filter((m) => typeof m === 'string');
+          } catch {
+            members = [];
+          }
+        }
+        if (!members.includes(meta.uid)) {
+          if (members.length >= FAMILY_MAX_MEMBERS) {
+            return {
+              allowed: false,
+              remaining: 0,
+              limit,
+              resetAtUtc,
+              poolKeyType: meta.poolKeyType,
+              reason: 'family_member_limit_exceeded'
+            };
+          }
+          shouldRegisterMember = true;
+        }
+      }
+
       const raw = await kv.get(key);
       const current = raw ? Number.parseInt(String(raw), 10) || 0 : 0;
       if (current >= limit) {
-        return { allowed: false, remaining: 0, limit, resetAtUtc };
+        return {
+          allowed: false,
+          remaining: 0,
+          limit,
+          resetAtUtc,
+          poolKeyType: meta.poolKeyType,
+          reason: 'rate_limit_exceeded'
+        };
+      }
+      if (memberKey && shouldRegisterMember) {
+        members.push(meta.uid);
+        await kv.put(memberKey, JSON.stringify(members), { expirationTtl: RATE_LIMIT_TTL_SECONDS });
       }
       const next = current + 1;
       await kv.put(key, String(next), { expirationTtl: RATE_LIMIT_TTL_SECONDS });
-      return { allowed: true, remaining: Math.max(0, limit - next), limit, resetAtUtc };
+      return {
+        allowed: true,
+        remaining: Math.max(0, limit - next),
+        limit,
+        resetAtUtc,
+        poolKeyType: meta.poolKeyType
+      };
     } catch {
       // Fallback safely to in-memory Map if KV throws transiently.
     }
@@ -768,13 +1058,51 @@ async function consumeRateLimit(identityObj, env = {}) {
 
   const store = env && env.__rateLimitMap instanceof Map ? env.__rateLimitMap : MEMORY_RATE_LIMIT_MAP;
   pruneMemoryRateLimits(store, utcDay);
+
+  let members = [];
+  let shouldRegisterMember = false;
+  if (memberKey) {
+    const existingMembers = store.get(memberKey);
+    members = Array.isArray(existingMembers) ? existingMembers.slice() : [];
+    if (!members.includes(meta.uid)) {
+      if (members.length >= FAMILY_MAX_MEMBERS) {
+        return {
+          allowed: false,
+          remaining: 0,
+          limit,
+          resetAtUtc,
+          poolKeyType: meta.poolKeyType,
+          reason: 'family_member_limit_exceeded'
+        };
+      }
+      shouldRegisterMember = true;
+    }
+  }
+
   const current = store.get(key) || 0;
   if (current >= limit) {
-    return { allowed: false, remaining: 0, limit, resetAtUtc };
+    return {
+      allowed: false,
+      remaining: 0,
+      limit,
+      resetAtUtc,
+      poolKeyType: meta.poolKeyType,
+      reason: 'rate_limit_exceeded'
+    };
+  }
+  if (memberKey && shouldRegisterMember) {
+    members.push(meta.uid);
+    store.set(memberKey, members);
   }
   const next = current + 1;
   store.set(key, next);
-  return { allowed: true, remaining: Math.max(0, limit - next), limit, resetAtUtc };
+  return {
+    allowed: true,
+    remaining: Math.max(0, limit - next),
+    limit,
+    resetAtUtc,
+    poolKeyType: meta.poolKeyType
+  };
 }
 
 /* --------------------------------------------------------------------------
@@ -983,18 +1311,26 @@ export async function runEchelon1(input, env = {}, context = {}) {
     };
   }
 
-  const limit = getDailyLimit(env);
-  let rateResult = { allowed: true, remaining: limit, limit };
+  const quotaMeta = await resolveQuotaMetadata(payload, env, context);
+  const limit = quotaMeta.dailyLimit;
+  let rateResult = {
+    allowed: true,
+    remaining: limit,
+    limit,
+    poolKeyType: quotaMeta.poolKeyType
+  };
   if (!context?.skipRateLimit) {
     rateResult = await consumeRateLimit(
       {
         ip: context?.ip || payload.ip || '127.0.0.1',
-        uid: typeof payload.uid === 'string' ? payload.uid : '',
+        uid: quotaMeta.uid,
         deviceId: typeof payload.deviceId === 'string' ? payload.deviceId : ''
       },
-      env
+      env,
+      quotaMeta
     );
     if (!rateResult.allowed) {
+      const rlReason = rateResult.reason || 'rate_limit_exceeded';
       return {
         ok: false,
         allowed: false,
@@ -1002,11 +1338,15 @@ export async function runEchelon1(input, env = {}, context = {}) {
         echelon: 1,
         status: 429,
         category: 'rate_limit_exceeded',
-        reason: 'rate_limit_exceeded',
+        reason: rlReason,
         remaining: 0,
         limit: rateResult.limit,
+        dailyLimit: rateResult.limit,
+        tier: quotaMeta.tier,
+        seatType: quotaMeta.seatType,
+        poolKeyType: rateResult.poolKeyType || quotaMeta.poolKeyType,
         resetAtUtc: rateResult.resetAtUtc,
-        message: getRefusalMessage('rate_limit_exceeded')
+        message: getRefusalMessage(rlReason)
       };
     }
   }
@@ -1022,6 +1362,11 @@ export async function runEchelon1(input, env = {}, context = {}) {
       category: 'empty_message',
       reason: 'empty_after_sanitization',
       remaining: rateResult.remaining,
+      limit: rateResult.limit,
+      dailyLimit: rateResult.limit,
+      tier: quotaMeta.tier,
+      seatType: quotaMeta.seatType,
+      poolKeyType: rateResult.poolKeyType || quotaMeta.poolKeyType,
       message: getRefusalMessage('empty_message')
     };
   }
@@ -1036,6 +1381,10 @@ export async function runEchelon1(input, env = {}, context = {}) {
     reason: 'passed',
     remaining: rateResult.remaining,
     limit: rateResult.limit,
+    dailyLimit: rateResult.limit,
+    tier: quotaMeta.tier,
+    seatType: quotaMeta.seatType,
+    poolKeyType: rateResult.poolKeyType || quotaMeta.poolKeyType,
     sanitizedMessage,
     sanitizedHistory: historyResult.turns,
     payload: {
@@ -1044,8 +1393,11 @@ export async function runEchelon1(input, env = {}, context = {}) {
       topicId: typeof payload.topicId === 'string' ? payload.topicId : '',
       personaId: typeof payload.personaId === 'string' ? payload.personaId : 'socratic',
       activeExerciseId: typeof payload.activeExerciseId === 'string' ? payload.activeExerciseId : '',
-      uid: typeof payload.uid === 'string' ? payload.uid : '',
-      deviceId: typeof payload.deviceId === 'string' ? payload.deviceId : ''
+      uid: quotaMeta.uid,
+      deviceId: typeof payload.deviceId === 'string' ? payload.deviceId : '',
+      planTier: quotaMeta.tier,
+      seatType: quotaMeta.seatType,
+      familyId: quotaMeta.familyId
     }
   };
 }
@@ -1637,6 +1989,26 @@ function extractClientIp(request) {
   return '127.0.0.1';
 }
 
+function extractAuthToken(request) {
+  const authHeader = request.headers.get('Authorization');
+  if (authHeader && /^Bearer\s+(.+)$/i.test(authHeader)) {
+    return authHeader.replace(/^Bearer\s+/i, '').trim();
+  }
+  const fbHeader = request.headers.get('X-Firebase-Auth') || request.headers.get('X-Firebase-Token');
+  return fbHeader ? fbHeader.trim() : '';
+}
+
+function buildQuotaTelemetry(e1) {
+  const telemetry = {};
+  if (e1.tier) telemetry.tier = e1.tier;
+  if (e1.seatType) telemetry.seatType = e1.seatType;
+  if (typeof e1.dailyLimit === 'number') telemetry.dailyLimit = e1.dailyLimit;
+  if (typeof e1.remaining === 'number') telemetry.remaining = e1.remaining;
+  if (typeof e1.limit === 'number') telemetry.limit = e1.limit;
+  if (e1.poolKeyType) telemetry.poolKeyType = e1.poolKeyType;
+  return telemetry;
+}
+
 /**
  * Full 3-Echelon HTTP request handler for Cloudflare Worker and Node.js integration tests.
  */
@@ -1681,7 +2053,7 @@ export async function handleTutorRequest(request, env = {}, options = {}) {
       headers: {
         'Access-Control-Allow-Origin': corsOrigin,
         'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, X-Device-Id',
+        'Access-Control-Allow-Headers': 'Content-Type, X-Device-Id, Authorization, X-Firebase-Auth, X-Firebase-Token',
         'Access-Control-Max-Age': '86400',
         'X-Content-Type-Options': 'nosniff',
         Vary: 'Origin'
@@ -1768,7 +2140,7 @@ export async function handleTutorRequest(request, env = {}, options = {}) {
     );
   }
 
-  // Extract strictly ONLY the allowed 9 client fields.
+  // Extract strictly ONLY the allowed 12 client fields.
   const whitelistedInput = {};
   for (const field of ALLOWED_REQUEST_FIELDS) {
     if (Object.prototype.hasOwnProperty.call(parsedBody, field)) {
@@ -1783,8 +2155,13 @@ export async function handleTutorRequest(request, env = {}, options = {}) {
   // Echelon 1: Deterministic 0-token shield
   const e1 = await runEchelon1(whitelistedInput, env, {
     ip: extractClientIp(request),
-    skipRateLimit: Boolean(options.skipRateLimit)
+    skipRateLimit: Boolean(options.skipRateLimit),
+    authToken: extractAuthToken(request),
+    verifyFirebaseToken: options.verifyFirebaseToken,
+    fetchImpl: options.fetchImpl
   });
+
+  const telemetry = buildQuotaTelemetry(e1);
 
   if (!e1.allowed) {
     const body = {
@@ -1794,10 +2171,9 @@ export async function handleTutorRequest(request, env = {}, options = {}) {
       category: e1.category,
       reason: e1.reason,
       message: e1.message,
-      text: e1.message
+      text: e1.message,
+      ...telemetry
     };
-    if (typeof e1.remaining === 'number') body.remaining = e1.remaining;
-    if (typeof e1.limit === 'number') body.limit = e1.limit;
     if (e1.resetAtUtc) body.resetAtUtc = e1.resetAtUtc;
     return jsonResponse(body, e1.status, corsOrigin);
   }
@@ -1820,8 +2196,7 @@ export async function handleTutorRequest(request, env = {}, options = {}) {
         ok: false,
         fallback: true,
         reason: 'quota_exhausted',
-        remaining: e1.remaining,
-        limit: e1.limit
+        ...telemetry
       },
       200,
       corsOrigin
@@ -1838,8 +2213,7 @@ export async function handleTutorRequest(request, env = {}, options = {}) {
         reason: e2.reason,
         message: e2.message,
         text: e2.message,
-        remaining: e1.remaining,
-        limit: e1.limit
+        ...telemetry
       },
       e2.status || 403,
       corsOrigin
@@ -1867,8 +2241,7 @@ export async function handleTutorRequest(request, env = {}, options = {}) {
         ok: false,
         fallback: true,
         reason: e3.reason || 'quota_exhausted',
-        remaining: e1.remaining,
-        limit: e1.limit
+        ...telemetry
       },
       200,
       corsOrigin
@@ -1885,8 +2258,7 @@ export async function handleTutorRequest(request, env = {}, options = {}) {
         reason: e3.reason || 'safety_blocked',
         message: e3.message || getRefusalMessage('safety_blocked'),
         text: e3.text || getRefusalMessage('safety_blocked'),
-        remaining: e1.remaining,
-        limit: e1.limit
+        ...telemetry
       },
       e3.status || 403,
       corsOrigin
@@ -1904,8 +2276,7 @@ export async function handleTutorRequest(request, env = {}, options = {}) {
       filtered: e3.filtered,
       model: e3.model,
       source: 'live-llm',
-      remaining: e1.remaining,
-      limit: e1.limit
+      ...telemetry
     },
     200,
     corsOrigin

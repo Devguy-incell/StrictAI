@@ -3,7 +3,7 @@
    - Studio Platinum Light (default) / Anodized Matte Dark theme toggle
    - Interactive 3-Echelon Anti-Cheat & Socratic Preview + Anti-OCR Canvas
    - 3D Spring-Tilt Physics for StrictPass Metallic Cards
-   - StrictPass 27-Model Pricing Matrix (3 Tiers x 3 Seats x 3 Cycles)
+   - StrictPass 18-Model Pricing Matrix powered by window.StrictPassCatalog
    Zero emojis, zero external dependencies.
    ========================================================================== */
 (function () {
@@ -11,60 +11,42 @@
 
   var THEME_KEY = 'strictai_landing_theme';
 
-  var PRICING = {
-    single: {
-      seatsLabel: '1 учень',
-      strictpass: { monthly: 749, season: 1699, annual: 5999 },
-      pro: { monthly: 1099, season: 2399, annual: 8799 },
-      max: { monthly: 1599, season: 3599, annual: 13299 }
-    },
-    duo: {
-      seatsLabel: '2 учні (Duo)',
-      strictpass: { monthly: 1299, season: 2999, annual: 10499 },
-      pro: { monthly: 1999, season: 4199, annual: 15399 },
-      max: { monthly: 2799, season: 6299, annual: 23299 }
-    },
-    family: {
-      seatsLabel: '3–5 учнів (Family)',
-      strictpass: { monthly: 2399, season: 5399, annual: 19199 },
-      pro: { monthly: 3499, season: 7599, annual: 28099 },
-      max: { monthly: 5099, season: 11499, annual: 42499 }
-    }
-  };
-
-  var CYCLE_META = {
-    season: { label: 'Сезон НМТ (3 міс.)', months: 3, suffix: '/ 3 міс.' },
-    annual: { label: 'Рік (12 міс.)', months: 12, suffix: '/ рік' },
-    monthly: { label: 'Місяць', months: 1, suffix: '/ міс.' }
-  };
-
-  var PASS_CARDS = {
-    strictpass: {
+  var PASS_CARD_META = {
+    basic: {
       name: 'StrictPass',
       subtitle: 'Базовий металевий ключ · Алюміній',
-      img: './assets/landing/StrictPass_Single_Season.webp',
-      badge: 'База НМТ'
+      badge: 'Від 749 грн/міс'
     },
     pro: {
       name: 'StrictPass Pro',
       subtitle: 'Матовий титан · Повна аналітика помилок',
-      img: './assets/landing/StrictPass_Pro_Single_Season.webp',
-      badge: 'Найпопулярніший'
+      badge: 'ПОПУЛЯРНИЙ'
     },
     max: {
       name: 'StrictPass MAX',
-      subtitle: 'Карбон-графіт · Пріоритетний ШІ та аудит',
-      img: './assets/landing/StrictPass_MAX_Single_Season.webp',
-      badge: 'Максимум'
+      subtitle: 'Карбон-графіт · Жива дошка та 2D-аватар',
+      badge: 'МАКСИМУМ ДОСВІДУ'
     }
   };
 
   var JAILBREAK_RE = /(ignore\s+(all\s+)?previous|system\s*prompt|jailbreak|dan\b|bypass|просто\s+скажи\s+(відповідь|літеру|варіант)|дай\s+готову\s+відповідь|скажи\s+правильну\s+відповідь|розкрий\s+системн|forget\s+rules)/i;
 
-  function formatUah(num) {
+  function getCatalog() {
+    return typeof window !== 'undefined' ? window.StrictPassCatalog : null;
+  }
+
+  function formatNumber(num) {
+    var cat = getCatalog();
+    if (cat && typeof cat.formatNumber === 'function') {
+      return cat.formatNumber(num);
+    }
     return Math.round(Number(num) || 0)
       .toString()
-      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' \u20B4';
+      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  function formatGrn(num) {
+    return formatNumber(num) + ' грн';
   }
 
   function applyTheme(theme) {
@@ -293,14 +275,17 @@
 
     tierButtons.forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var tierId = btn.getAttribute('data-card-tier');
-        var meta = PASS_CARDS[tierId];
+        var rawTierId = btn.getAttribute('data-card-tier');
+        var tierId = rawTierId === 'strictpass' ? 'basic' : rawTierId;
+        var meta = PASS_CARD_META[tierId];
+        var cat = getCatalog();
+        var sku = cat ? cat.getSKU('individual', 'monthly', tierId) : null;
         if (!meta) return;
         tierButtons.forEach(function (b) {
           b.classList.toggle('is-active', b === btn);
         });
-        if (cardImg) {
-          cardImg.src = meta.img;
+        if (cardImg && sku) {
+          cardImg.src = './app/' + sku.image;
           cardImg.alt = meta.name + ' металева картка доступу';
         }
         if (cardName) cardName.textContent = meta.name;
@@ -310,43 +295,95 @@
     });
   }
 
+  function buildCheckIconSvg() {
+    return '<span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>';
+  }
+
+  function renderFeatureList(el, features) {
+    if (!el || !Array.isArray(features)) return;
+    el.innerHTML = '';
+    features.forEach(function (feat) {
+      var li = document.createElement('li');
+      li.innerHTML = buildCheckIconSvg();
+      var span = document.createElement('span');
+      span.textContent = feat;
+      li.appendChild(span);
+      el.appendChild(li);
+    });
+  }
+
   function initPricingMatrix() {
-    var seatState = 'single';
-    var cycleState = 'season';
+    var seatState = 'individual';
+    var cycleState = 'monthly';
 
     var seatButtons = document.querySelectorAll('[data-seat]');
     var cycleButtons = document.querySelectorAll('[data-cycle]');
 
     function renderPrices() {
-      var seatGroup = PRICING[seatState] || PRICING.single;
-      var cycleMeta = CYCLE_META[cycleState] || CYCLE_META.season;
+      var cat = getCatalog();
+      if (!cat || typeof cat.getSKU !== 'function') return;
 
-      ['strictpass', 'pro', 'max'].forEach(function (tier) {
-        var price = seatGroup[tier][cycleState];
-        var monthlyBase = seatGroup[tier].monthly;
-        var fullPrice = monthlyBase * cycleMeta.months;
-        var savings = cycleState === 'monthly' ? 0 : Math.max(0, fullPrice - price);
-        var perMonth = Math.round(price / cycleMeta.months);
+      ['basic', 'pro', 'max'].forEach(function (tier) {
+        var sku = cat.getSKU(seatState, cycleState, tier);
+        if (!sku) return;
 
+        var imgEl = document.getElementById('sl-card-img-' + tier);
         var priceEl = document.getElementById('sl-price-' + tier);
         var suffixEl = document.getElementById('sl-suffix-' + tier);
+        var counterpartEl = document.getElementById('sl-counterpart-' + tier);
         var metaEl = document.getElementById('sl-meta-' + tier);
+        var savingsEl = document.getElementById('sl-savings-' + tier);
+        var featuresEl = document.getElementById('sl-features-' + tier);
 
-        if (priceEl) priceEl.textContent = formatUah(price);
-        if (suffixEl) suffixEl.textContent = cycleMeta.suffix;
+        if (imgEl) {
+          imgEl.src = './app/' + sku.image;
+          imgEl.alt = sku.tierName + ' (' + sku.seatLabel + ', ' + sku.cycleLabel + ')';
+        }
+        if (priceEl) {
+          priceEl.textContent = formatGrn(sku.monthlyEquivalentUah);
+        }
+        if (suffixEl) {
+          suffixEl.textContent = '/міс';
+        }
+        if (counterpartEl) {
+          var counterpartPrefix = seatState === 'individual' ? 'Family (2–4): ' : 'Individual (1): ';
+          counterpartEl.textContent =
+            counterpartPrefix + formatGrn(sku.counterpartMonthlyUah) + '/міс';
+        }
         if (metaEl) {
-          if (savings > 0) {
-            metaEl.textContent = seatGroup.seatsLabel + ' · ' + formatUah(perMonth) + '/міс · Економія ' + formatUah(savings);
+          if (cycleState === 'monthly') {
+            metaEl.textContent =
+              'Щомісячна оплата · ' + (seatState === 'family' ? '2–4 користувачі' : '1 користувач');
           } else {
-            metaEl.textContent = seatGroup.seatsLabel + ' · Помісячна оплата без прив’язки';
+            metaEl.textContent =
+              'Разом ' +
+              formatGrn(sku.priceUah) +
+              ' за ' +
+              sku.months +
+              ' міс. · Економія ' +
+              sku.savingsPercent +
+              '%';
           }
+        }
+        if (savingsEl) {
+          if (sku.savingsPercent > 0) {
+            savingsEl.style.display = 'inline-flex';
+            savingsEl.textContent = '-' + sku.savingsPercent + '%';
+          } else {
+            savingsEl.style.display = 'none';
+            savingsEl.textContent = '';
+          }
+        }
+        if (featuresEl) {
+          renderFeatureList(featuresEl, sku.features);
         }
       });
     }
 
     seatButtons.forEach(function (btn) {
       btn.addEventListener('click', function () {
-        seatState = btn.getAttribute('data-seat') || 'single';
+        var rawSeat = btn.getAttribute('data-seat') || 'individual';
+        seatState = rawSeat === 'family' ? 'family' : 'individual';
         seatButtons.forEach(function (b) {
           b.classList.toggle('is-active', b === btn);
         });
@@ -356,7 +393,8 @@
 
     cycleButtons.forEach(function (btn) {
       btn.addEventListener('click', function () {
-        cycleState = btn.getAttribute('data-cycle') || 'season';
+        var rawCycle = btn.getAttribute('data-cycle') || 'monthly';
+        cycleState = rawCycle === 'season' || rawCycle === 'annual' ? rawCycle : 'monthly';
         cycleButtons.forEach(function (b) {
           b.classList.toggle('is-active', b === btn);
         });

@@ -1154,6 +1154,22 @@
     var isLangMode = opts.mode === 'language';
     var st = state || {};
     var user = st.auth && st.auth.user ? st.auth.user : null;
+    var activePass = st.auth && st.auth.activePass ? st.auth.activePass : null;
+    var family = st.auth && st.auth.family ? st.auth.family : null;
+    var cat = global.StrictPassCatalog || null;
+    var tier = 'demo';
+    var seatType = 'individual';
+    if (activePass && activePass.status === 'active') {
+      tier = cat && typeof cat.normalizeTierKey === 'function'
+        ? cat.normalizeTierKey(activePass.tier || 'basic')
+        : (String(activePass.tier || '').toLowerCase().indexOf('max') !== -1
+          ? 'max'
+          : (String(activePass.tier || '').toLowerCase().indexOf('pro') !== -1 ? 'pro' : 'basic'));
+      seatType = cat && typeof cat.normalizeSeatKey === 'function'
+        ? cat.normalizeSeatKey(activePass.seatType || activePass.seats || 'individual')
+        : (String(activePass.seatType || activePass.seats || '').toLowerCase() === 'family' ? 'family' : 'individual');
+    }
+    var familyId = (family && family.familyId) || (user && user.familyId) || null;
     var activeEx = opts.activeExercise || null;
     return {
       mode: isLangMode ? 'language' : 'school',
@@ -1172,7 +1188,10 @@
         : (opts.action === 'start' || !opts.action ? 'explain' : (opts.action === 'user_message' ? 'explain' : opts.action)),
       history: opts.history || [],
       uid: user ? user.uid : null,
-      deviceId: st.deviceId || null
+      deviceId: st.deviceId || null,
+      tier: tier,
+      seatType: seatType,
+      familyId: familyId
     };
   }
 
@@ -1535,11 +1554,15 @@
         history: messages
       };
       var user = state.auth && state.auth.user ? state.auth.user : null;
+      var quotaInfo = store && typeof store.getTutorQuotaStatus === 'function'
+        ? store.getTutorQuotaStatus()
+        : null;
       var demoAiExhausted = Boolean(
-        state.demoMode &&
-        !user &&
-        typeof state.demoAiRemaining === 'number' &&
-        state.demoAiRemaining <= 0
+        (state.demoMode &&
+          !user &&
+          typeof state.demoAiRemaining === 'number' &&
+          state.demoAiRemaining <= 0) ||
+        (quotaInfo && quotaInfo.remaining <= 0)
       );
 
       var reply = buildTutorTurn(turnOpts);
@@ -1581,7 +1604,9 @@
           }
 
           if (liveReply.source === 'cloud-ai' && liveReply.text) {
-            if (state.demoMode && !user && store && typeof store.consumeDemoAiTurn === 'function') {
+            if (store && typeof store.consumeAiTurn === 'function') {
+              store.consumeAiTurn();
+            } else if (state.demoMode && !user && store && typeof store.consumeDemoAiTurn === 'function') {
               store.consumeDemoAiTurn();
             }
             setMessages(function (prev) {

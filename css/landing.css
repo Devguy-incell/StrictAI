@@ -696,7 +696,7 @@ input {
 }
 
 /* ==========================================================================
-   Pricing Section (StrictPass 27 Models)
+   Pricing Section (StrictPass 18 Models)
    ========================================================================== */
 .sl-pricing-controls {
   display: flex;
@@ -729,11 +729,11 @@ input {
 .sl-tier-card {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-xl);
-  padding: 22px;
+  padding: 20px 22px 22px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -742,11 +742,62 @@ input {
   box-shadow: var(--shadow-md);
 }
 
+.sl-tier-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+}
+
+.sl-tier-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 11px;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.sl-tier-pill.is-spacer {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.sl-tier-pill.is-popular {
+  background-color: var(--ink-primary);
+  color: var(--bg-surface);
+  border: 1px solid var(--ink-primary);
+}
+
+.sl-tier-pill.is-max {
+  background-color: var(--bg-subtle);
+  color: var(--ink-primary);
+  border: 1px solid var(--border-strong);
+}
+
+.sl-tier-pricing-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sl-tier-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
 .sl-price-row {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 6px;
 }
 
 .sl-price-num {
@@ -754,6 +805,24 @@ input {
   font-size: 30px;
   font-weight: 700;
   letter-spacing: -0.03em;
+}
+
+.sl-price-suffix {
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.sl-counterpart-price {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.sl-billing-meta {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-muted);
 }
 
 .sl-feature-list {
@@ -777,6 +846,28 @@ input {
 .sl-feature-list li .sl-icon {
   margin-top: 3px;
   color: var(--status-ok);
+}
+
+.sl-family-bar {
+  margin-top: 20px;
+  padding: 14px 18px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  text-align: center;
+  line-height: 1.45;
+}
+
+.sl-family-bar .sl-icon {
+  color: var(--status-ok);
+  flex-shrink: 0;
 }
 
 /* ==========================================================================

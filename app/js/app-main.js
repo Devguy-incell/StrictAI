@@ -1271,7 +1271,10 @@
                 'Роль: ' + (user && user.role === 'parent' ? 'Батьки' : 'Учень')
               ),
               activePass && activePass.status === 'active'
-                ? h('span', { className: 'sa-badge sa-badge-ok' }, activePass.tier || 'StrictPass')
+                ? h('span', { className: 'sa-badge sa-badge-ok' },
+                    activePass.tierName ||
+                    (activePass.tier === 'max' ? 'StrictPass MAX' : activePass.tier === 'pro' ? 'StrictPass Pro' : 'StrictPass')
+                  )
                 : h('span', { className: 'sa-badge' }, 'Безкоштовний план'),
               family && family.inviteCode
                 ? h('span', { className: 'sa-badge sa-badge-ink' }, family.inviteCode)

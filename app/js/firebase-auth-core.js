@@ -20,9 +20,8 @@
   var HANDOFF_TTL_MS = 24 * 60 * 60 * 1000;
   var INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var SEAT_LIMITS = {
-    single: 1,
-    duo: 2,
-    family: 5
+    individual: 1,
+    family: 4
   };
   var VALID_PROVIDERS = {
     google: { id: 'google', label: 'Google', emailDomain: 'gmail.com' },
@@ -757,19 +756,28 @@
       };
     }
 
+    function getCatalogApi() {
+      return (
+        (typeof window !== 'undefined' && window.StrictPassCatalog) ||
+        globalScope.StrictPassCatalog ||
+        null
+      );
+    }
+
     function sanitizePublicFamily(record) {
       if (!record) {
         return null;
       }
       var resolvedParentUid = record.parentUid || record.ownerUid || null;
       var resolvedPinHash = record.parentPinHash || record.pinHash || null;
+      var normSeatType = normalizeSeatTypeForCloud(record.planSeatType || 'family');
       return {
         familyId: record.familyId,
         inviteCode: record.inviteCode,
         ownerUid: resolvedParentUid,
         parentUid: resolvedParentUid,
-        planSeatType: record.planSeatType || 'family',
-        seatLimit: SEAT_LIMITS[record.planSeatType || 'family'] || 5,
+        planSeatType: normSeatType,
+        seatLimit: SEAT_LIMITS[normSeatType] || 4,
         dailyScheduleTime: record.dailyScheduleTime || '17:00',
         contractTerms: record.contractTerms ? cloneData(record.contractTerms) : null,
         hasPin: Boolean(resolvedPinHash),
@@ -855,22 +863,68 @@
     }
 
     function normalizeTierForCloud(tierVal) {
-      var t = String(tierVal || 'strictpass').toLowerCase();
+      var cat = getCatalogApi();
+      if (cat && typeof cat.resolveTierKey === 'function') {
+        var resolved = cat.resolveTierKey(tierVal);
+        if (resolved) return resolved;
+      }
+      var t = String(tierVal || 'basic').trim().toLowerCase();
       if (t.indexOf('max') !== -1) return 'max';
       if (t.indexOf('pro') !== -1) return 'pro';
-      return 'strictpass';
+      return 'basic';
     }
 
     function normalizeSeatTypeForCloud(seatVal) {
-      var s = String(seatVal || 'single').toLowerCase();
-      if (s === 'single' || s === 'duo' || s === 'family') return s;
-      return 'single';
+      var cat = getCatalogApi();
+      if (cat && typeof cat.resolveSeatKey === 'function') {
+        var resolved = cat.resolveSeatKey(seatVal);
+        if (resolved) return resolved;
+      }
+      var s = String(seatVal || 'individual').trim().toLowerCase();
+      if (s === 'family' || s === 'duo') return 'family';
+      return 'individual';
     }
 
     function normalizeCycleForCloud(cycleVal) {
-      var c = String(cycleVal || 'season').toLowerCase();
+      var cat = getCatalogApi();
+      if (cat && typeof cat.resolveCycleKey === 'function') {
+        var resolved = cat.resolveCycleKey(cycleVal);
+        if (resolved) return resolved;
+      }
+      var c = String(cycleVal || 'monthly').trim().toLowerCase();
       if (c === 'monthly' || c === 'season' || c === 'annual') return c;
-      return 'season';
+      return 'monthly';
+    }
+
+    function resolveExpectedAmountUah(tierVal, seatVal, cycleVal) {
+      var normTier = normalizeTierForCloud(tierVal);
+      var normSeat = normalizeSeatTypeForCloud(seatVal);
+      var normCycle = normalizeCycleForCloud(cycleVal);
+      var cat = getCatalogApi();
+      if (cat && typeof cat.getExpectedAmountUah === 'function') {
+        var catalogAmount = cat.getExpectedAmountUah(normTier, normSeat, normCycle);
+        if (typeof catalogAmount === 'number' && catalogAmount > 0) {
+          return catalogAmount;
+        }
+      }
+      var fallbackMatrix = {
+        individual: {
+          basic: { monthly: 749, season: 1699, annual: 5999 },
+          pro: { monthly: 1099, season: 2399, annual: 8799 },
+          max: { monthly: 1599, season: 3599, annual: 13299 }
+        },
+        family: {
+          basic: { monthly: 1399, season: 3199, annual: 11299 },
+          pro: { monthly: 2049, season: 4499, annual: 16499 },
+          max: { monthly: 2999, season: 6799, annual: 24999 }
+        }
+      };
+      return (
+        (fallbackMatrix[normSeat] &&
+          fallbackMatrix[normSeat][normTier] &&
+          fallbackMatrix[normSeat][normTier][normCycle]) ||
+        null
+      );
     }
 
     function prepareCloudPayload(collectionName, data, fs, currentUid) {
@@ -900,13 +954,19 @@
       }
 
       if (collectionName === 'strictPassOrders') {
-        var rawAmt = src.amountUah !== undefined ? src.amountUah : (src.priceUah !== undefined ? src.priceUah : 800);
+        var orderTier = normalizeTierForCloud(src.tier);
+        var orderSeatType = normalizeSeatTypeForCloud(src.seatType);
+        var orderCycle = normalizeCycleForCloud(src.billingCycle || src.cycle);
+        var expectedAmountUah = resolveExpectedAmountUah(orderTier, orderSeatType, orderCycle);
+        if (expectedAmountUah === null) {
+          throw createAuthError('pass/invalid-sku', 'Некоректна конфігурація StrictPass');
+        }
         return {
           buyerUid: src.buyerUid || src.uid || currentUid,
-          tier: normalizeTierForCloud(src.tier),
-          seatType: normalizeSeatTypeForCloud(src.seatType),
-          billingCycle: normalizeCycleForCloud(src.billingCycle || src.cycle),
-          amountUah: Number(rawAmt) > 0 ? Number(rawAmt) : 800,
+          tier: orderTier,
+          seatType: orderSeatType,
+          billingCycle: orderCycle,
+          amountUah: expectedAmountUah,
           status: 'pending_verification',
           createdAt: serverTs
         };
@@ -1864,9 +1924,13 @@
       var userRec = await vault.getDoc('users', uid);
       var existingFam = userRec && userRec.familyId ? await readFamilyRecord(userRec.familyId) : null;
 
-      var seatType = opts.planSeatType || (existingFam && existingFam.planSeatType) || 'family';
-      if (!Object.prototype.hasOwnProperty.call(SEAT_LIMITS, seatType)) {
-        throw createAuthError('family/invalid-seat-type', 'Невідомий тип місць: ' + seatType);
+      var rawSeatType = opts.planSeatType || (existingFam && existingFam.planSeatType) || 'family';
+      var catApi = getCatalogApi();
+      var seatType = (catApi && typeof catApi.resolveSeatKey === 'function')
+        ? catApi.resolveSeatKey(rawSeatType)
+        : (rawSeatType === 'single' ? 'individual' : (rawSeatType === 'duo' ? 'family' : rawSeatType));
+      if (!seatType || !Object.prototype.hasOwnProperty.call(SEAT_LIMITS, seatType)) {
+        throw createAuthError('family/invalid-seat-type', 'Невідомий тип місць: ' + rawSeatType);
       }
 
       var pinHash = existingFam ? existingFam.pinHash || null : null;
@@ -1987,7 +2051,8 @@
 
       var uid = state.user.uid;
       var members = Array.isArray(fam.memberUids) ? fam.memberUids.slice() : [];
-      var limit = SEAT_LIMITS[fam.planSeatType || 'family'] || 5;
+      var famSeatType = normalizeSeatTypeForCloud(fam.planSeatType || 'family');
+      var limit = SEAT_LIMITS[famSeatType] || 4;
 
       if (members.indexOf(uid) === -1) {
         if (members.length >= limit) {
@@ -2036,23 +2101,32 @@
       var opts = params || {};
       var ts = nowIso();
       var orderId = 'ord_' + Date.now().toString(36) + '_' + randomHex(4);
-      var cycle = opts.cycle || 'season';
-      var durationDays = cycle === 'annual' ? 365 : (cycle === 'season' ? 240 : 30);
+      var cycle = normalizeCycleForCloud(opts.billingCycle || opts.cycle || 'monthly');
+      var normTier = normalizeTierForCloud(opts.tier || 'basic');
+      var normSeatType = normalizeSeatTypeForCloud(opts.seatType || 'individual');
+      var amountUah = resolveExpectedAmountUah(normTier, normSeatType, cycle);
+      if (amountUah === null) {
+        throw createAuthError('pass/invalid-sku', 'Некоректна конфігурація StrictPass');
+      }
+      var durationDays = cycle === 'annual' ? 365 : (cycle === 'season' ? 90 : 30);
       var expiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+      var displayTierName =
+        normTier === 'max' ? 'StrictPass MAX' : (normTier === 'pro' ? 'StrictPass Pro' : 'StrictPass');
 
       var activePass = {
         orderId: orderId,
-        tier: opts.tier || 'StrictPass',
-        seatType: opts.seatType || 'single',
+        tier: normTier,
+        tierName: displayTierName,
+        seatType: normSeatType,
         cycle: cycle,
-        priceUah: Number(opts.priceUah !== undefined ? opts.priceUah : 800),
+        priceUah: amountUah,
+        amountUah: amountUah,
         status: 'active',
         activatedAt: ts,
         expiresAt: expiresAt
       };
 
       var uidKey = state.user ? state.user.uid : null;
-      var amountUah = Number(opts.priceUah !== undefined ? opts.priceUah : 800);
       var orderRecord = Object.assign({}, activePass, {
         uid: uidKey,
         buyerUid: uidKey,
@@ -2071,10 +2145,6 @@
           activePass: activePass,
           updatedAt: ts
         }, { merge: true });
-        await syncDocToCloud('users', uid, {
-          activePass: activePass,
-          updatedAt: ts
-        }, true);
 
         if (state.user.familyId) {
           var fam = await readFamilyRecord(state.user.familyId);
@@ -2085,12 +2155,6 @@
               updatedAt: ts
             };
             await vault.setDoc('families', fam.familyId, famUpdate, { merge: true });
-            await syncDocToCloud('families', fam.familyId, {
-              parentUid: fam.parentUid || fam.ownerUid || uid,
-              parentPinHash: fam.parentPinHash || fam.pinHash,
-              planSeatType: activePass.seatType,
-              updatedAt: ts
-            }, true);
           }
         }
         await refreshDerivedStateForUser(uid);

@@ -307,11 +307,30 @@ async function run() {
         fullPage: false
       });
 
+      // Scroll to #pricing in Light theme and capture strictpass_v3_pricing_light.png
+      await page.locator('#pricing').scrollIntoViewIfNeeded();
+      await page.waitForFunction(() => {
+        const imgs = Array.from(document.querySelectorAll('#pricing .sl-pass-3d-card img'));
+        return imgs.length === 3 && imgs.every((img) => img.complete && img.naturalWidth === 720);
+      });
+      await page.waitForTimeout(260);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'strictpass_v3_pricing_light.png'),
+        fullPage: false
+      });
+
       // Toggle Light -> Dark
       await page.click('#sl-theme-toggle');
       const darkTheme = await page.getAttribute('html', 'data-theme');
       assert.equal(darkTheme, 'dark');
       await page.waitForTimeout(260);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'strictpass_v3_pricing_dark.png'),
+        fullPage: false
+      });
+
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(160);
       const darkBtnContrast = await page.evaluate(() => {
         const pri = document.querySelector('section.sl-hero .sl-btn-primary');
         const sec = document.querySelector('section.sl-hero .sl-btn-secondary');
@@ -338,7 +357,7 @@ async function run() {
       assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
     });
 
-    await step('2. Landing /: live Anti-Cheat & Jailbreak preview widget + 27-SKU pricing switcher', async () => {
+    await step('2. Landing /: live Anti-Cheat & Jailbreak preview widget + 18-SKU pricing switcher & zero cost leakage', async () => {
       await page.click('[data-sim-preset="nmt"]');
       const socraticBadge = await page.textContent('#sl-sim-badge');
       assert.match(socraticBadge || '', /SOCRATIC/i);
@@ -356,15 +375,76 @@ async function run() {
       );
       assert.equal(isBlockedAfterJb, true);
 
-      // Default Single + Season -> StrictPass Pro is 2 399 ₴
-      const proSeason = await page.textContent('#sl-price-pro');
-      assert.equal((proSeason || '').replace(/\u00A0/g, ' ').trim(), '2 399 ₴');
+      // Verify badges, counterpart line, Family-benefits bar & zero internal cost/margin strings
+      await page.locator('#pricing').scrollIntoViewIfNeeded();
+      const pricingStaticAudit = await page.evaluate(() => {
+        const bodyText = (document.body.innerText || '').replace(/\u00A0/g, ' ');
+        const pricingText = (document.getElementById('pricing')?.innerText || '').replace(/\u00A0/g, ' ');
+        const counterpartBasic = (document.getElementById('sl-counterpart-basic')?.textContent || '').replace(/\u00A0/g, ' ').trim();
+        const familyBar = (document.querySelector('#pricing .sl-family-bar')?.textContent || '').replace(/\u00A0/g, ' ').trim();
+        return { bodyText, pricingText, counterpartBasic, familyBar };
+      });
 
-      // Switch to Family (3-5) + Annual -> StrictPass MAX is 42 499 ₴
-      await page.click('[data-seat="family"]');
-      await page.click('[data-cycle="annual"]');
-      const maxFamilyAnnual = await page.textContent('#sl-price-max');
-      assert.equal((maxFamilyAnnual || '').replace(/\u00A0/g, ' ').trim(), '42 499 ₴');
+      assert.match(pricingStaticAudit.pricingText, /ПОПУЛЯРНИЙ/);
+      assert.match(pricingStaticAudit.pricingText, /МАКСИМУМ ДОСВІДУ/);
+      assert.equal(pricingStaticAudit.counterpartBasic, 'Family (2–4): 1 399 грн/міс');
+      assert.match(
+        pricingStaticAudit.familyBar,
+        /FAMILY \(2–4\): вигідніше вже від 2 дітей.*Спільний пул лімітів.*Вигідніші тарифи Season і Annual/
+      );
+
+      for (const forbidden of ['126', '166', '306', '83,2%']) {
+        assert.equal(
+          pricingStaticAudit.bodyText.includes(forbidden),
+          false,
+          `Landing document.body.innerText leaked internal cost/margin string "${forbidden}"`
+        );
+      }
+
+      // Toggle through all 2 x 3 = 6 combinations and verify all 18 exact SKU prices appear on screen
+      const expectedMatrix = [
+        { seat: 'individual', cycle: 'monthly', field: 'price', expected: { basic: '749', pro: '1 099', max: '1 599' } },
+        { seat: 'individual', cycle: 'season', field: 'meta', expected: { basic: '1 699', pro: '2 399', max: '3 599' } },
+        { seat: 'individual', cycle: 'annual', field: 'meta', expected: { basic: '5 999', pro: '8 799', max: '13 299' } },
+        { seat: 'family', cycle: 'monthly', field: 'price', expected: { basic: '1 399', pro: '2 049', max: '2 999' } },
+        { seat: 'family', cycle: 'season', field: 'meta', expected: { basic: '3 199', pro: '4 499', max: '6 799' } },
+        { seat: 'family', cycle: 'annual', field: 'meta', expected: { basic: '11 299', pro: '16 499', max: '24 999' } }
+      ];
+
+      const seenPrices = [];
+      for (const combo of expectedMatrix) {
+        await page.click(`[data-seat="${combo.seat}"]`);
+        await page.click(`[data-cycle="${combo.cycle}"]`);
+
+        const snapshot = await page.evaluate(() => {
+          const norm = (id) => (document.getElementById(id)?.textContent || '').replace(/\u00A0/g, ' ').trim();
+          return {
+            price: { basic: norm('sl-price-basic'), pro: norm('sl-price-pro'), max: norm('sl-price-max') },
+            meta: { basic: norm('sl-meta-basic'), pro: norm('sl-meta-pro'), max: norm('sl-meta-max') },
+            pricingText: (document.getElementById('pricing')?.innerText || '').replace(/\u00A0/g, ' ')
+          };
+        });
+
+        for (const tier of ['basic', 'pro', 'max']) {
+          const expectedPrice = combo.expected[tier];
+          const targetText = snapshot[combo.field][tier];
+          assert.ok(
+            targetText.includes(expectedPrice),
+            `Expected ${combo.seat}/${combo.cycle}/${tier} ${combo.field} "${targetText}" to include "${expectedPrice}"`
+          );
+          assert.ok(
+            snapshot.pricingText.includes(expectedPrice),
+            `Expected #pricing innerText to include "${expectedPrice}" for ${combo.seat}/${combo.cycle}/${tier}`
+          );
+          seenPrices.push(expectedPrice);
+        }
+      }
+      assert.equal(seenPrices.length, 18, 'Must verify all 18 SKU prices across 6 combinations');
+
+      // Reset to top before mobile hero CTA navigation
+      await page.click('[data-seat="individual"]');
+      await page.click('[data-cycle="monthly"]');
+      await page.evaluate(() => window.scrollTo(0, 0));
     });
 
     /* ----------------------------------------------------------------------
@@ -513,7 +593,7 @@ async function run() {
     /* ----------------------------------------------------------------------
      * 6. Family Hub & StrictPass 3D + PIN + Telemetry + Lecture Assignment
      * ---------------------------------------------------------------------- */
-    await step('7. Tab 5 (StrictPass): 3D .webp card naturalWidth===720, salted SHA-256 PIN, telemetry & lecture assignment', async () => {
+    await step('7. Tab 5 (StrictPass): 18-SKU switcher, 3D .webp naturalWidth===720, strictPassOrders activation, salted SHA-256 PIN, telemetry & lecture assignment', async () => {
       await page.click('button.sa-nav-item:has-text("StrictPass")');
       await page.waitForSelector('.sa-pass-3d-card img', { state: 'visible' });
 
@@ -528,6 +608,62 @@ async function run() {
         return img ? img.naturalWidth : 0;
       });
       assert.equal(imgWidth, 720, `Expected StrictPass 3D .webp naturalWidth === 720, got ${imgWidth}`);
+
+      // Capture mobile 3D Wallet screenshot (390x844) showing the 3D card stage at the top
+      await page.evaluate(() => {
+        window.scrollTo(0, 0);
+        document.querySelectorAll('main, .sa-shell, .sa-content, .sa-main').forEach((el) => {
+          el.scrollTop = 0;
+        });
+        const stage = document.querySelector('.sa-wallet-stage');
+        if (stage) stage.scrollIntoView({ block: 'start' });
+      });
+      await page.waitForTimeout(200);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'strictpass_v3_wallet_mobile.png'),
+        fullPage: false
+      });
+
+      // Test Individual / Family x Monthly / Season / Annual switching in Tab 5
+      await page.click('button:text-is("Individual (1)")');
+      await page.click('button:text-is("Season (3 міс.)")');
+      await page.click('button:text-is("Pro")');
+      await page.waitForFunction(() => {
+        const img = document.querySelector('.sa-pass-3d-card img');
+        return Boolean(img && img.src.includes('StrictPass_Pro_Single_Season.webp') && img.complete && img.naturalWidth === 720);
+      });
+      const proSeasonText = await page.evaluate(() => (document.body.innerText || '').replace(/\u00A0/g, ' '));
+      assert.match(proSeasonText, /2 399 грн/);
+
+      // Switch to Family (2-4) + Annual (12 mic.) + MAX -> 24 999 грн & activate test strictPassOrders order
+      await page.click('button:text-is("Family (2–4)")');
+      await page.click('button:text-is("Annual (12 міс.)")');
+      await page.click('button:text-is("MAX")');
+      await page.waitForFunction(() => {
+        const img = document.querySelector('.sa-pass-3d-card img');
+        return Boolean(img && img.src.includes('StrictPass_MAX_Family_Annual.webp') && img.complete && img.naturalWidth === 720);
+      });
+
+      const maxFamilyAnnualText = await page.evaluate(() => (document.body.innerText || '').replace(/\u00A0/g, ' '));
+      assert.match(maxFamilyAnnualText, /24 999 грн/);
+
+      await page.click('button:has-text("Активувати StrictPass")');
+      await page.waitForSelector('.sa-badge-ok:has-text("Активний")', { timeout: 10000 });
+
+      const storedOrderCheck = await page.evaluate(() => {
+        const vaultRaw = window.localStorage.getItem('strictai_vault_v1');
+        const vault = vaultRaw ? JSON.parse(vaultRaw) : {};
+        const orders = Object.values(vault.strictPassOrders || {});
+        const stateSnap = window.StrictAuth ? window.StrictAuth.getState() : null;
+        return { orders, activePass: stateSnap ? stateSnap.activePass : null };
+      });
+      assert.ok(storedOrderCheck.orders.length >= 1, 'Expected strictPassOrders record in local vault');
+      const latestOrder = storedOrderCheck.orders[storedOrderCheck.orders.length - 1];
+      assert.equal(latestOrder.tier, 'max');
+      assert.equal(latestOrder.seatType, 'family');
+      assert.equal(latestOrder.billingCycle, 'annual');
+      assert.equal(latestOrder.amountUah, 24999);
+      assert.equal(storedOrderCheck.activePass?.amountUah, 24999);
 
       // Switch to Батьківський кабінет
       await page.click('button:has-text("Батьківський кабінет")');

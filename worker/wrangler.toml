@@ -8,8 +8,22 @@ compatibility_date = "2025-02-01"
 [vars]
 ALLOWED_ORIGINS = "https://strictai.pages.dev,capacitor://localhost,https://localhost,http://localhost:8080,http://127.0.0.1:8080"
 DEMO_DAILY_LIMIT = "25"
+ALLOW_CLIENT_TIER_HINT = "true"
 GUARDRAIL_MODEL = "gemini-2.0-flash-lite"
 TUTOR_MODEL = "gemini-2.0-flash"
+
+# ---------------------------------------------------------------------------
+# 18-SKU StrictPass Tier Quotas & Family Pool Policy (enforced in llm-proxy.js)
+# ---------------------------------------------------------------------------
+# TIER_DAILY_LIMITS:
+#   demo  = 25  (or DEMO_DAILY_LIMIT)
+#   basic = 60  (StrictPass)
+#   pro   = 150 (StrictPass Pro)
+#   max   = 350 (StrictPass MAX)
+# FAMILY_POOL_MULTIPLIER = 3 (shared pool keyed by family:<familyId>:<utcDay>,
+# capped at 4 distinct uids per familyId per UTC day).
+# Set ALLOW_CLIENT_TIER_HINT = "false" and optionally set FIREBASE_PROJECT_ID
+# to require verified Firebase ID token headers for elevated tiers.
 
 # ---------------------------------------------------------------------------
 # Optional Distributed Rate-Limit KV Namespace (Fallback-Safe)

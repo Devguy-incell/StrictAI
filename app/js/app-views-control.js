@@ -24,43 +24,47 @@
   ];
 
   var SEAT_OPTIONS = [
-    { id: 'single', label: 'Single (1)', shortLabel: 'Single', limit: 1 },
-    { id: 'duo', label: 'Duo (2)', shortLabel: 'Duo', limit: 2 },
-    { id: 'family', label: 'Family (5 місць)', shortLabel: 'Family', limit: 5 }
+    { id: 'individual', label: 'Individual (1)', shortLabel: 'Individual (1)', limit: 1 },
+    { id: 'family', label: 'Family (2–4)', shortLabel: 'Family (2–4)', limit: 4 }
   ];
 
   var CYCLE_OPTIONS = [
-    { id: 'monthly', label: 'Місяць (1 міс)' },
-    { id: 'season', label: 'Сезон НМТ (3 міс)' },
-    { id: 'annual', label: 'Рік (12 міс)' }
+    { id: 'monthly', label: 'Monthly' },
+    { id: 'season', label: 'Season (3 міс.)' },
+    { id: 'annual', label: 'Annual (12 міс.)' }
   ];
 
   var TIER_OPTIONS = [
-    { id: 'strictpass', label: 'StrictPass' },
-    { id: 'pro', label: 'Pro' },
-    { id: 'max', label: 'MAX' }
+    { id: 'basic', label: 'StrictPass', badge: null },
+    { id: 'pro', label: 'Pro', badge: 'ПОПУЛЯРНИЙ' },
+    { id: 'max', label: 'MAX', badge: 'МАКСИМУМ ДОСВІДУ' }
   ];
 
   var TIER_FEATURES_UK = {
-    strictpass: [
-      'Повний діагностичний радар НМТ та CEFR A1-C2',
-      'Сократівський розбір помилок крок за кроком без спойлерів',
-      'Адаптивна щоденна черга тренувань і верифікований стрік',
-      'Офлайн-синхронізація прогресу між мобільним і вебом'
+    basic: [
+      'ШІ-репетитор крок за кроком',
+      'Перевірка ДЗ по фото',
+      'Тести після кожної теми',
+      'Батьківський центр контролю'
     ],
     pro: [
-      'Усі можливості базового тарифу StrictPass',
-      'Безлімітні симуляції НМТ з античит-полотном і таймингом',
-      'Кластеризація прогалин та ізоляція слабких вузлів карти знань',
-      'Тижневий звіт верифікації для батьків і ментора'
+      'Усе зі StrictPass',
+      'Підготовка до НМТ та ДПА',
+      'Безліміт сканів зошитів',
+      'Аудіо-практика мов',
+      'Карта прогалин і звіти'
     ],
     max: [
-      'Усі інструменти StrictPass Pro та розширеної телеметрії',
-      'Глибокі сократівські ланцюги доведень для задач на 200 балів',
-      'Персональний маршрут до обраного університету України',
-      'Пріоритетна обчислювальна лінія без добових лімітів'
+      'Усе зі StrictPass Pro',
+      'Відеовиклик із 2D-аватаром Панди',
+      'Жива інтерактивна дошка',
+      'Режим «Поясни своїми словами»',
+      'Унікальні скіни та голоси'
     ]
   };
+
+  var FAMILY_BENEFITS_BAR =
+    'FAMILY (2–4): вигідніше вже від 2 дітей • Спільний пул лімітів • Спільні сімейні цілі та батли знань • Вигідніші тарифи Season і Annual';
 
   function getUI() {
     if (global.StrictUI) {
@@ -116,6 +120,12 @@
     return getUI().formatUah(amount);
   }
 
+  function formatGrn(amount) {
+    var num = Math.round(Number(amount));
+    if (!isFinite(num)) num = 0;
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' грн';
+  }
+
   function formatSecondsMMSS(totalSec) {
     var safe = Math.max(0, Math.floor(Number(totalSec) || 0));
     var mins = Math.floor(safe / 60);
@@ -140,39 +150,47 @@
     var val = String(raw || '').trim().toLowerCase();
     if (val.indexOf('max') !== -1) return 'max';
     if (val.indexOf('pro') !== -1) return 'pro';
-    return 'strictpass';
+    if (val === 'basic' || val.indexOf('strictpass') !== -1) return 'basic';
+    return 'pro';
   }
 
   function normalizeSeatKey(raw) {
     var val = String(raw || '').trim().toLowerCase();
-    if (val === 'duo') return 'duo';
-    if (val === 'family') return 'family';
-    return 'single';
+    if (val === 'family' || val === 'duo') return 'family';
+    return 'individual';
   }
 
   function normalizeCycleKey(raw) {
     var val = String(raw || '').trim().toLowerCase();
-    if (val === 'monthly') return 'monthly';
+    if (val === 'season') return 'season';
     if (val === 'annual') return 'annual';
-    return 'season';
+    return 'monthly';
   }
 
   function getSeatLimit(seatKey) {
-    if (seatKey === 'duo') return 2;
-    if (seatKey === 'family') return 5;
-    return 1;
+    return seatKey === 'family' ? 4 : 1;
   }
 
   function getSeatShortLabel(seatKey) {
-    if (seatKey === 'duo') return 'Duo';
-    if (seatKey === 'family') return 'Family';
-    return 'Single';
+    return seatKey === 'family' ? 'Family (2–4)' : 'Individual (1)';
   }
 
   function getCycleLabelUk(cycleKey) {
-    if (cycleKey === 'monthly') return 'Місяць (1 міс)';
-    if (cycleKey === 'annual') return 'Рік (12 міс)';
-    return 'Сезон НМТ (3 міс)';
+    if (cycleKey === 'season') return 'Season (3 міс.)';
+    if (cycleKey === 'annual') return 'Annual (12 міс.)';
+    return 'Monthly';
+  }
+
+  function getTierDisplayName(tierKey) {
+    if (tierKey === 'max') return 'StrictPass MAX';
+    if (tierKey === 'pro') return 'StrictPass Pro';
+    return 'StrictPass';
+  }
+
+  function getTierBadge(tierKey) {
+    if (tierKey === 'pro') return 'ПОПУЛЯРНИЙ';
+    if (tierKey === 'max') return 'МАКСИМУМ ДОСВІДУ';
+    return null;
   }
 
   function getGradeBandBadgeLabel(band) {
@@ -653,9 +671,9 @@
 
     var controlTab = state.controlSubTab === 'parent' ? 'parent' : 'wallet';
     var planSel = state.planSelection || {};
-    var seats = normalizeSeatKey(planSel.seats || 'single');
-    var cycle = normalizeCycleKey(planSel.cycle || 'season');
-    var tier = normalizeTierKey(planSel.tier || 'strictpass');
+    var seats = normalizeSeatKey(planSel.seats || 'individual');
+    var cycle = normalizeCycleKey(planSel.cycle || 'monthly');
+    var tier = normalizeTierKey(planSel.tier || 'pro');
 
     var _activating = useState(false);
     var activating = _activating[0];
@@ -671,23 +689,45 @@
       if (global.StrictPassCatalog && typeof global.StrictPassCatalog.getSKU === 'function') {
         return global.StrictPassCatalog.getSKU(seats, cycle, tier);
       }
+      var fallbackPrices = {
+        individual: {
+          basic: { monthly: 749, season: 1699, annual: 5999 },
+          pro: { monthly: 1099, season: 2399, annual: 8799 },
+          max: { monthly: 1599, season: 3599, annual: 13299 }
+        },
+        family: {
+          basic: { monthly: 1399, season: 3199, annual: 11299 },
+          pro: { monthly: 2049, season: 4499, annual: 16499 },
+          max: { monthly: 2999, season: 6799, annual: 24999 }
+        }
+      };
+      var months = cycle === 'annual' ? 12 : (cycle === 'season' ? 3 : 1);
+      var priceUah = fallbackPrices[seats][tier][cycle];
+      var counterpartSeat = seats === 'individual' ? 'family' : 'individual';
+      var counterpartPrice = fallbackPrices[counterpartSeat][tier][cycle];
+      var monthlyBase = fallbackPrices[seats][tier].monthly;
+      var savingsPercent = cycle === 'monthly' ? 0 : Math.round(((monthlyBase * months - priceUah) / (monthlyBase * months)) * 100);
+      var filePrefix = tier === 'max' ? 'StrictPass_MAX' : (tier === 'pro' ? 'StrictPass_Pro' : 'StrictPass');
+      var fileSeat = seats === 'family' ? 'Family' : 'Single';
+      var fileCycle = cycle === 'annual' ? 'Annual' : (cycle === 'season' ? 'Season' : 'Monthly');
+      var imageFilename = filePrefix + '_' + fileSeat + '_' + fileCycle + '.webp';
       return {
         skuId: tier + '-' + seats + '-' + cycle,
         seats: seats,
         seatLabel: getSeatShortLabel(seats),
         seatCount: getSeatLimit(seats),
         cycle: cycle,
-        cycleLabel: cycle,
-        months: cycle === 'annual' ? 12 : (cycle === 'season' ? 3 : 1),
+        cycleLabel: getCycleLabelUk(cycle),
+        months: months,
         tier: tier,
-        tierName: tier === 'max' ? 'StrictPass MAX' : (tier === 'pro' ? 'StrictPass Pro' : 'StrictPass'),
-        priceUah: 1699,
-        monthlyEquivalentUah: 566,
-        perStudentMonthlyUah: 566,
-        savingsUah: 0,
-        savingsPercent: 0,
-        image: 'assets/strictpass/StrictPass_Single_Season.webp',
-        imageFilename: 'StrictPass_Single_Season.webp'
+        tierName: getTierDisplayName(tier),
+        badge: getTierBadge(tier),
+        priceUah: priceUah,
+        monthlyEquivalentUah: Math.round(priceUah / months),
+        counterpartMonthlyUah: Math.round(counterpartPrice / months),
+        savingsPercent: savingsPercent,
+        image: 'assets/strictpass/' + imageFilename,
+        imageFilename: imageFilename
       };
     }, [seats, cycle, tier]);
 
@@ -802,7 +842,7 @@
         var studentName = (state.auth && state.auth.user && state.auth.user.displayName) || 'Учень StrictAI';
         var msg = studentName + ' просить активувати ' + sku.tierName + ' (' +
           getSeatShortLabel(seats) + ', ' + getCycleLabelUk(cycle) + ') — ' +
-          formatMoney(sku.priceUah) + '. Посилання для оплати: ' + url;
+          formatGrn(sku.priceUah) + '. Посилання для оплати: ' + url;
         setSponsorSheet({ url: url, message: msg });
       }).catch(function () {
         notifyToast(store, 'Не вдалося сформувати посилання для батьків', 'danger');
@@ -970,7 +1010,16 @@
       }
     }
 
-    var ukFeatures = TIER_FEATURES_UK[tier] || [];
+    var ukFeatures = (sku && Array.isArray(sku.features) && sku.features.length)
+      ? sku.features
+      : (TIER_FEATURES_UK[tier] || []);
+    var tierBadge = (sku && sku.badge) || getTierBadge(tier);
+    var counterpartLine = seats === 'individual'
+      ? 'Family (2–4): ' + formatGrn(sku.counterpartMonthlyUah) + '/міс'
+      : 'Individual (1): ' + formatGrn(sku.counterpartMonthlyUah) + '/міс';
+    var activePassTierLabel = activePass
+      ? (activePass.tierName || getTierDisplayName(normalizeTierKey(activePass.tier)))
+      : 'StrictPass';
 
     return h('div', { className: 'sa-stack' },
       h('div', { className: 'sa-segmented', style: { width: '100%' } },
@@ -1031,7 +1080,7 @@
                   uiIcon('checkCircle', 16),
                   h('div', { className: 'sa-stack-sm', style: { gap: '2px' } },
                     h('strong', { style: { fontSize: '12.5px' } },
-                      'Поточний активний план: ' + (activePass.tier || 'StrictPass')
+                      'Поточний активний план: ' + activePassTierLabel
                     ),
                     h('span', { className: 'sa-muted' },
                       getSeatShortLabel(normalizeSeatKey(activePass.seatType || activePass.seats)) +
@@ -1041,10 +1090,10 @@
                 )
               : null,
 
-            /* 27-SKU Switcher */
+            /* 18-SKU Switcher */
             h('div', { className: 'sa-card sa-card-pad sa-stack' },
               h('div', { className: 'sa-stack-sm' },
-                h('span', { className: 'sa-label' }, '1. КІЛЬКІСТЬ МІСЦЬ'),
+                h('span', { className: 'sa-label' }, '1. ФОРМАТ ДОСТУПУ'),
                 h('div', { className: 'sa-segmented', style: { width: '100%' } },
                   SEAT_OPTIONS.map(function (opt) {
                     return h('button', {
@@ -1090,20 +1139,37 @@
 
               h('div', { className: 'sa-divider' }),
 
-              h('div', { className: 'sa-row-between' },
-                h('div', { className: 'sa-stack-sm', style: { gap: '2px' } },
-                  h('span', { className: 'sa-label' }, sku.tierName + ' · ' + seatUsageText),
-                  h('div', { className: 'sa-kpi-lg' }, formatMoney(sku.priceUah)),
-                  h('span', { className: 'sa-muted' },
-                    formatMoney(sku.monthlyEquivalentUah) + ' / міс' +
-                    (seatLimit > 1 ? ' · ' + formatMoney(Math.round(sku.monthlyEquivalentUah / seatLimit)) + ' / учень' : '')
-                  )
+              h('div', { className: 'sa-row-between', style: { alignItems: 'flex-start' } },
+                h('div', { className: 'sa-stack-sm', style: { gap: '3px' } },
+                  h('div', { className: 'sa-row', style: { gap: '8px', flexWrap: 'wrap' } },
+                    h('span', { className: 'sa-label' }, sku.tierName + ' · ' + getSeatShortLabel(seats)),
+                    tierBadge
+                      ? h('span', {
+                          className: tier === 'pro' ? 'sa-badge sa-badge-ink' : 'sa-badge'
+                        }, tierBadge)
+                      : null
+                  ),
+                  h('div', { className: 'sa-kpi-lg' },
+                    formatGrn(sku.monthlyEquivalentUah),
+                    h('span', {
+                      style: { fontSize: '13px', fontWeight: 500, color: 'var(--ink-muted)', marginLeft: '4px' }
+                    }, '/міс')
+                  ),
+                  h('span', {
+                    className: 'sa-muted',
+                    style: { fontWeight: 600, color: 'var(--ink-secondary)' }
+                  }, counterpartLine),
+                  cycle === 'monthly'
+                    ? h('span', { className: 'sa-muted' }, 'Щомісячна оплата · Без прив\'язки')
+                    : h('span', { className: 'sa-muted' },
+                        'Разом ' + formatGrn(sku.priceUah) + ' за ' + sku.months + ' міс.'
+                      )
                 ),
                 sku.savingsPercent > 0
                   ? h('span', { className: 'sa-badge sa-badge-ok' },
                       'Економія ' + sku.savingsPercent + '%'
                     )
-                  : h('span', { className: 'sa-badge' }, 'Базовий місяць')
+                  : h('span', { className: 'sa-badge' }, 'Monthly')
               ),
 
               h('div', { className: 'sa-stack-sm' },
@@ -1140,7 +1206,12 @@
                   'Надіслати рахунок батькам'
                 )
               )
-            )
+            ),
+
+            h('div', {
+              className: 'sa-card sa-card-subtle sa-card-pad',
+              style: { fontSize: '12px', fontWeight: 600, color: 'var(--ink-secondary)', textAlign: 'center', lineHeight: 1.45 }
+            }, FAMILY_BENEFITS_BAR)
           )
         : !isParentUnlocked
           ? h('div', { className: 'sa-card sa-card-pad sa-stack' },

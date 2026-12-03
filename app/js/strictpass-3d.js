@@ -1,5 +1,5 @@
 /* ==========================================================================
-   StrictPass 27-SKU Catalog & Spring-Interpolated 3D Tilt Physics
+   StrictPass 18-SKU Catalog & Spring-Interpolated 3D Tilt Physics
    Zero emojis. Framework-agnostic UMD module.
    Exposes window.StrictPassCatalog & CommonJS module.exports.
    ========================================================================== */
@@ -17,26 +17,27 @@
   'use strict';
 
   var SEATS = {
-    single: {
-      id: 'single',
-      label: 'Single',
+    individual: {
+      id: 'individual',
+      label: 'Individual',
+      labelUk: 'Individual (1 користувач)',
+      shortLabel: 'Individual (1)',
       fileSegment: 'Single',
       seatCount: 1,
-      description: '1 student account'
-    },
-    duo: {
-      id: 'duo',
-      label: 'Duo',
-      fileSegment: 'Duo',
-      seatCount: 2,
-      description: '2 student accounts'
+      minSeats: 1,
+      maxSeats: 1,
+      description: '1 користувач'
     },
     family: {
       id: 'family',
       label: 'Family',
+      labelUk: 'Family (2–4 користувачі)',
+      shortLabel: 'Family (2–4)',
       fileSegment: 'Family',
       seatCount: 4,
-      description: '4 student accounts'
+      minSeats: 2,
+      maxSeats: 4,
+      description: '2–4 користувачі'
     }
   };
 
@@ -44,79 +45,163 @@
     monthly: {
       id: 'monthly',
       label: 'Monthly',
+      labelUk: 'Monthly',
       fileSegment: 'Monthly',
       months: 1
     },
     season: {
       id: 'season',
-      label: 'Season',
+      label: 'Season (3 міс.)',
+      labelUk: 'Season (3 міс.)',
       fileSegment: 'Season',
       months: 3
     },
     annual: {
       id: 'annual',
-      label: 'Annual',
+      label: 'Annual (12 міс.)',
+      labelUk: 'Annual (12 міс.)',
       fileSegment: 'Annual',
       months: 12
     }
   };
 
   var TIERS = {
-    strictpass: {
-      id: 'strictpass',
+    basic: {
+      id: 'basic',
       name: 'StrictPass',
+      badge: null,
       filePrefix: 'StrictPass',
-      tagline: 'Core diagnostic engine and guided Socratic remediation',
+      tagline: 'Базовий доступ до ШІ-репетитора та батьківського контролю',
       features: [
-        'Full NMT & subject diagnostic radar across core topics',
-        'Socratic step-by-step error repair without answer spoilers',
-        'Adaptive daily drill queue with streak telemetry',
-        'Mobile & web progress sync with offline flash drills'
+        'ШІ-репетитор крок за кроком',
+        'Перевірка ДЗ по фото',
+        'Тести після кожної теми',
+        'Батьківський центр контролю'
       ]
     },
     pro: {
       id: 'pro',
       name: 'StrictPass Pro',
+      badge: 'ПОПУЛЯРНИЙ',
       filePrefix: 'StrictPass_Pro',
-      tagline: 'Extended exam simulations, mistake forensics & velocity tracking',
+      tagline: 'Підготовка до НМТ, безліміт сканів зошитів та карта прогалин',
       features: [
-        'Everything in StrictPass core diagnostic suite',
-        'Unlimited timed NMT mock blocks with pacing breakdown',
-        'Deep error-pattern clustering & weak-node isolation',
-        'Parent / mentor weekly verification digest'
+        'Усе зі StrictPass',
+        'Підготовка до НМТ та ДПА',
+        'Безліміт сканів зошитів',
+        'Аудіо-практика мов',
+        'Карта прогалин і звіти'
       ]
     },
     max: {
       id: 'max',
       name: 'StrictPass MAX',
+      badge: 'МАКСИМУМ ДОСВІДУ',
       filePrefix: 'StrictPass_MAX',
-      tagline: 'Full-spectrum exam mastery with priority AI reasoning & live review',
+      tagline: 'Відеовиклик із 2D-аватаром Панди, жива дошка та скіни',
       features: [
-        'Everything in StrictPass Pro telemetry & mock suite',
-        'High-depth Socratic reasoning chains on multi-step proofs',
-        'Custom target-score curriculum & exam-day readiness index',
-        'Priority compute lane with zero daily drill caps'
+        'Усе зі StrictPass Pro',
+        'Відеовиклик із 2D-аватаром Панди',
+        'Жива інтерактивна дошка',
+        'Режим «Поясни своїми словами»',
+        'Унікальні скіни та голоси'
       ]
     }
   };
 
   var PRICING = {
-    single: {
-      strictpass: { monthly: 749, season: 1699, annual: 5999 },
+    individual: {
+      basic: { monthly: 749, season: 1699, annual: 5999 },
       pro: { monthly: 1099, season: 2399, annual: 8799 },
       max: { monthly: 1599, season: 3599, annual: 13299 }
     },
-    duo: {
-      strictpass: { monthly: 1299, season: 2999, annual: 10499 },
-      pro: { monthly: 1999, season: 4199, annual: 15399 },
-      max: { monthly: 2799, season: 6299, annual: 23299 }
-    },
     family: {
-      strictpass: { monthly: 2399, season: 5399, annual: 19199 },
-      pro: { monthly: 3499, season: 7599, annual: 28099 },
-      max: { monthly: 5099, season: 11499, annual: 42499 }
+      basic: { monthly: 1399, season: 3199, annual: 11299 },
+      pro: { monthly: 2049, season: 4499, annual: 16499 },
+      max: { monthly: 2999, season: 6799, annual: 24999 }
     }
   };
+
+  var FAMILY_POOL_MULTIPLIER = 3;
+  var DEMO_GATEWAY_DAILY_CAP = 25;
+
+  var TIER_QUOTAS = {
+    demo: 8,
+    basic: 60,
+    pro: 150,
+    max: 350
+  };
+
+  var FAMILY_BENEFITS_BAR =
+    'FAMILY (2–4): вигідніше вже від 2 дітей • Спільний пул лімітів • Спільні сімейні цілі та батли знань • Вигідніші тарифи Season і Annual';
+
+  function resolveSeatKey(raw) {
+    var s = String(raw === undefined || raw === null ? '' : raw)
+      .trim()
+      .toLowerCase();
+    if (s === 'individual' || s === 'single') return 'individual';
+    if (s === 'family' || s === 'duo') return 'family';
+    return null;
+  }
+
+  function resolveCycleKey(raw) {
+    var c = String(raw === undefined || raw === null ? '' : raw)
+      .trim()
+      .toLowerCase();
+    if (c === 'monthly' || c === 'season' || c === 'annual') return c;
+    return null;
+  }
+
+  function resolveTierKey(raw) {
+    var t = String(raw === undefined || raw === null ? '' : raw)
+      .trim()
+      .toLowerCase();
+    if (t === 'basic' || t === 'strictpass' || t === 'strictpass basic') return 'basic';
+    if (t === 'pro' || t === 'strictpass pro' || t === 'strictpass_pro') return 'pro';
+    if (t === 'max' || t === 'strictpass max' || t === 'strictpass_max') return 'max';
+    return null;
+  }
+
+  function normalizeSeatKey(raw) {
+    return resolveSeatKey(raw) || 'individual';
+  }
+
+  function normalizeCycleKey(raw) {
+    return resolveCycleKey(raw) || 'monthly';
+  }
+
+  function normalizeTierKey(raw) {
+    return resolveTierKey(raw) || 'pro';
+  }
+
+  function getExpectedAmountUah(tier, seatType, billingCycle) {
+    var t = resolveTierKey(tier);
+    var s = resolveSeatKey(seatType);
+    var c = resolveCycleKey(billingCycle);
+    if (!t || !s || !c) return null;
+    var row = PRICING[s] && PRICING[s][t];
+    if (!row || typeof row[c] !== 'number') return null;
+    return row[c];
+  }
+
+  function getTierQuota(tier, seatType) {
+    var rawTier = String(tier === undefined || tier === null ? 'demo' : tier)
+      .trim()
+      .toLowerCase();
+    if (!rawTier || rawTier === 'demo') {
+      return TIER_QUOTAS.demo;
+    }
+    var t = resolveTierKey(rawTier);
+    if (!t) {
+      return TIER_QUOTAS.demo;
+    }
+    var baseQuota = TIER_QUOTAS[t] || TIER_QUOTAS.demo;
+    var s = resolveSeatKey(seatType);
+    if (s === 'family') {
+      return baseQuota * FAMILY_POOL_MULTIPLIER;
+    }
+    return baseQuota;
+  }
 
   function buildSKU(seatsKey, cycleKey, tierKey) {
     var seatMeta = SEATS[seatsKey];
@@ -138,50 +223,58 @@
     var perStudentTotalUah = Math.round(priceUah / seatMeta.seatCount);
     var perStudentMonthlyUah = Math.round(priceUah / cycleMeta.months / seatMeta.seatCount);
 
+    var counterpartSeat = seatsKey === 'individual' ? 'family' : 'individual';
+    var counterpartPriceUah = PRICING[counterpartSeat][tierKey][cycleKey];
+    var counterpartMonthlyUah = Math.round(counterpartPriceUah / cycleMeta.months);
+    var familyCrossPriceMonthly = Math.round(PRICING.family[tierKey][cycleKey] / cycleMeta.months);
+    var individualCrossPriceMonthly = Math.round(
+      PRICING.individual[tierKey][cycleKey] / cycleMeta.months
+    );
+
     var imageFilename =
       tierMeta.filePrefix + '_' + seatMeta.fileSegment + '_' + cycleMeta.fileSegment + '.webp';
-
-    var seatFeature =
-      seatMeta.seatCount === 1
-        ? '1 dedicated student StrictPass credential'
-        : seatMeta.seatCount + ' independent student accounts under one pass';
-
-    var cycleFeature =
-      cycleKey === 'monthly'
-        ? 'Flexible 30-day billing cycle, cancel anytime'
-        : cycleKey === 'season'
-          ? '90-day intensive season lock (saves ' + savingsUah + ' UAH)'
-          : 'Full 12-month mastery cycle (saves ' + savingsUah + ' UAH)';
 
     return {
       skuId: tierKey + '-' + seatsKey + '-' + cycleKey,
       seats: seatsKey,
+      seatType: seatsKey,
       seatLabel: seatMeta.label,
+      seatLabelUk: seatMeta.labelUk,
+      seatShortLabel: seatMeta.shortLabel,
       seatCount: seatMeta.seatCount,
       cycle: cycleKey,
+      billingCycle: cycleKey,
       cycleLabel: cycleMeta.label,
       months: cycleMeta.months,
       tier: tierKey,
       tierName: tierMeta.name,
+      badge: tierMeta.badge,
       tagline: tierMeta.tagline,
       priceUah: priceUah,
+      amountUah: priceUah,
       monthlyEquivalentUah: monthlyEquivalentUah,
       perStudentTotalUah: perStudentTotalUah,
       perStudentMonthlyUah: perStudentMonthlyUah,
+      counterpartSeat: counterpartSeat,
+      counterpartPriceUah: counterpartPriceUah,
+      counterpartMonthlyUah: counterpartMonthlyUah,
+      familyCrossPriceMonthly: familyCrossPriceMonthly,
+      individualCrossPriceMonthly: individualCrossPriceMonthly,
       savingsUah: savingsUah,
       savingsPercent: savingsPercent,
+      dailyQuota: getTierQuota(tierKey, seatsKey),
       image: 'assets/strictpass/' + imageFilename,
       imageFilename: imageFilename,
-      features: [seatFeature, cycleFeature].concat(tierMeta.features)
+      features: tierMeta.features.slice()
     };
   }
 
   var SKUS = {};
   var SKU_LIST = [];
 
-  var seatKeys = ['single', 'duo', 'family'];
+  var seatKeys = ['individual', 'family'];
   var cycleKeys = ['monthly', 'season', 'annual'];
-  var tierKeys = ['strictpass', 'pro', 'max'];
+  var tierKeys = ['basic', 'pro', 'max'];
 
   for (var sIdx = 0; sIdx < seatKeys.length; sIdx++) {
     for (var cIdx = 0; cIdx < cycleKeys.length; cIdx++) {
@@ -196,26 +289,37 @@
   }
 
   function getSKU(seats, cycle, tier) {
-    var s = SEATS[seats] ? seats : 'single';
-    var c = CYCLES[cycle] ? cycle : 'season';
-    var t = TIERS[tier] ? tier : 'pro';
+    var s = normalizeSeatKey(seats);
+    var c = normalizeCycleKey(cycle);
+    var t = normalizeTierKey(tier);
     return SKUS[t + '-' + s + '-' + c] || null;
   }
 
   function listSKUs(filter) {
     if (!filter) return SKU_LIST.slice();
+    var fSeats = filter.seats ? normalizeSeatKey(filter.seats) : null;
+    var fCycle = filter.cycle ? normalizeCycleKey(filter.cycle) : null;
+    var fTier = filter.tier ? normalizeTierKey(filter.tier) : null;
     return SKU_LIST.filter(function (item) {
-      if (filter.seats && item.seats !== filter.seats) return false;
-      if (filter.cycle && item.cycle !== filter.cycle) return false;
-      if (filter.tier && item.tier !== filter.tier) return false;
+      if (fSeats && item.seats !== fSeats) return false;
+      if (fCycle && item.cycle !== fCycle) return false;
+      if (fTier && item.tier !== fTier) return false;
       return true;
     });
   }
 
+  function formatNumber(amount) {
+    var num = Math.round(Number(amount));
+    if (!isFinite(num)) return '0';
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  }
+
+  function formatGrn(amount) {
+    return formatNumber(amount) + ' грн';
+  }
+
   function formatUah(amount) {
-    var num = Number(amount);
-    if (isNaN(num)) return '0 UAH';
-    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' UAH';
+    return formatNumber(amount) + ' UAH';
   }
 
   function prefersReducedMotion() {
@@ -541,11 +645,25 @@
     CYCLES: CYCLES,
     TIERS: TIERS,
     PRICING: PRICING,
+    TIER_QUOTAS: TIER_QUOTAS,
+    FAMILY_POOL_MULTIPLIER: FAMILY_POOL_MULTIPLIER,
+    DEMO_GATEWAY_DAILY_CAP: DEMO_GATEWAY_DAILY_CAP,
+    FAMILY_BENEFITS_BAR: FAMILY_BENEFITS_BAR,
     SKUS: SKUS,
     SKU_LIST: SKU_LIST,
     getSKU: getSKU,
     get: getSKU,
     listSKUs: listSKUs,
+    getExpectedAmountUah: getExpectedAmountUah,
+    getTierQuota: getTierQuota,
+    resolveSeatKey: resolveSeatKey,
+    resolveCycleKey: resolveCycleKey,
+    resolveTierKey: resolveTierKey,
+    normalizeSeatKey: normalizeSeatKey,
+    normalizeCycleKey: normalizeCycleKey,
+    normalizeTierKey: normalizeTierKey,
+    formatNumber: formatNumber,
+    formatGrn: formatGrn,
     formatUah: formatUah,
     attach3DTilt: attach3DTilt
   };

@@ -2307,7 +2307,10 @@
       userMessage: userMsg,
       history: sanitizeGatewayHistory(cfg.history),
       uid: cfg.uid || null,
-      deviceId: cfg.deviceId || getOrCreateGatewayDeviceId()
+      deviceId: cfg.deviceId || getOrCreateGatewayDeviceId(),
+      planTier: cfg.planTier || cfg.tier || 'demo',
+      seatType: cfg.seatType || 'individual',
+      familyId: cfg.familyId || null
     };
 
     try {

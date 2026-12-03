@@ -188,14 +188,14 @@
             <div id="sl-pane-cards" style="display:none;">
               <div class="sl-pass-stage">
                 <div class="sl-segmented" style="width:100%;justify-content:space-between;">
-                  <button type="button" class="is-active" style="flex:1;justify-content:center;" data-card-tier="strictpass">StrictPass</button>
+                  <button type="button" class="is-active" style="flex:1;justify-content:center;" data-card-tier="basic">StrictPass</button>
                   <button type="button" style="flex:1;justify-content:center;" data-card-tier="pro">Pro</button>
                   <button type="button" style="flex:1;justify-content:center;" data-card-tier="max">MAX</button>
                 </div>
 
                 <div class="sl-pass-3d-wrap">
                   <div class="sl-pass-3d-card">
-                    <img id="sl-preview-card-img" src="./assets/landing/StrictPass_Single_Season.webp" alt="StrictPass металева картка доступу" />
+                    <img id="sl-preview-card-img" src="./app/assets/strictpass/StrictPass_Single_Monthly.webp" alt="StrictPass металева картка доступу" />
                     <div class="sl-pass-glare"></div>
                   </div>
                 </div>
@@ -205,7 +205,7 @@
                     <strong id="sl-preview-card-name" style="display:block;font-size:15px;">StrictPass</strong>
                     <span id="sl-preview-card-sub" style="font-size:12.5px;color:var(--ink-muted);">Базовий металевий ключ · Алюміній</span>
                   </div>
-                  <span id="sl-preview-card-badge" class="sl-badge">База НМТ</span>
+                  <span id="sl-preview-card-badge" class="sl-badge">Від 749 грн/міс</span>
                 </div>
 
                 <a href="/app/?demo=1" class="sl-btn sl-btn-primary" style="width:100%;">
@@ -295,145 +295,188 @@
       </div>
     </section>
 
-    <!-- StrictPass 27 Models Pricing Section -->
+    <!-- StrictPass 18 Models Pricing Section -->
     <section id="pricing" class="sl-section">
       <div class="sl-container">
         <div class="sl-section-head">
-          <span class="sl-eyebrow">27 КОНФІГУРАЦІЙ STRICTPASS</span>
-          <h2 class="sl-section-title">Прозорі тарифи для одного учня, пари або всієї родини</h2>
+          <span class="sl-eyebrow">18 КОНФІГУРАЦІЙ STRICTPASS</span>
+          <h2 class="sl-section-title">Обери свій StrictPass</h2>
           <p class="sl-section-sub">
-            Почніть із безкоштовного браузерного демо без картки (1 міні-тест НМТ + 8 запитів до ШІ), а далі оберіть формат за кількістю учнів і тривалістю підготовки.
+            ШІ-репетитор, який вчить думати, а не списувати
           </p>
         </div>
 
         <div class="sl-pricing-controls">
           <div class="sl-axis-group">
-            <span class="sl-axis-label">Кількість учнів:</span>
-            <div class="sl-segmented" role="group" aria-label="Кількість учнів">
-              <button type="button" class="is-active" data-seat="single">Single (1)</button>
-              <button type="button" data-seat="duo">Duo (2)</button>
-              <button type="button" data-seat="family">Family (3–5)</button>
+            <span class="sl-axis-label">Формат:</span>
+            <div class="sl-segmented" role="group" aria-label="Формат доступу">
+              <button type="button" class="is-active" data-seat="individual">Individual (1 користувач)</button>
+              <button type="button" data-seat="family">Family (2–4 користувачі)</button>
             </div>
           </div>
 
           <div class="sl-axis-group">
             <span class="sl-axis-label">Період:</span>
             <div class="sl-segmented" role="group" aria-label="Період підписки">
-              <button type="button" class="is-active" data-cycle="season">Сезон НМТ</button>
-              <button type="button" data-cycle="annual">Рік</button>
-              <button type="button" data-cycle="monthly">Місяць</button>
+              <button type="button" class="is-active" data-cycle="monthly">Monthly</button>
+              <button type="button" data-cycle="season">Season (3 міс.)</button>
+              <button type="button" data-cycle="annual">Annual (12 міс.)</button>
             </div>
           </div>
         </div>
 
         <div class="sl-grid-3">
-          <!-- Tier 1: StrictPass -->
-          <article class="sl-tier-card">
+          <!-- Tier 1: StrictPass (basic) -->
+          <article class="sl-tier-card" data-tier="basic">
+            <div class="sl-tier-card-top">
+              <span class="sl-tier-pill is-spacer" aria-hidden="true">StrictPass</span>
+            </div>
             <div class="sl-pass-3d-wrap">
               <div class="sl-pass-3d-card">
-                <img src="./assets/landing/StrictPass_Single_Season.webp" alt="StrictPass картка" />
+                <img id="sl-card-img-basic" src="./app/assets/strictpass/StrictPass_Single_Monthly.webp" alt="StrictPass картка" />
                 <div class="sl-pass-glare"></div>
               </div>
             </div>
-            <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <div class="sl-tier-pricing-block">
+              <div class="sl-tier-head-row">
                 <h3 style="margin:0;font-size:19px;">StrictPass</h3>
-                <span class="sl-badge">Від 749 ₴/міс</span>
+                <span id="sl-savings-basic" class="sl-badge sl-badge-ok" style="display:none;"></span>
               </div>
               <div class="sl-price-row">
-                <span id="sl-price-strictpass" class="sl-price-num">1 699 ₴</span>
-                <span id="sl-suffix-strictpass" class="sl-mono" style="font-size:12.5px;color:var(--ink-muted);">/ 3 міс.</span>
+                <span id="sl-price-basic" class="sl-price-num">749 грн</span>
+                <span id="sl-suffix-basic" class="sl-mono sl-price-suffix">/міс</span>
               </div>
-              <p id="sl-meta-strictpass" style="margin:6px 0 0;font-size:12.5px;color:var(--ink-muted);">1 учень · 566 ₴/міс</p>
+              <p id="sl-counterpart-basic" class="sl-counterpart-price">Family (2–4): 1 399 грн/міс</p>
+              <p id="sl-meta-basic" class="sl-billing-meta">Щомісячна оплата · 1 користувач</p>
             </div>
-            <ul class="sl-feature-list">
+            <ul id="sl-features-basic" class="sl-feature-list">
               <li>
                 <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
-                <span>Сократівський ШІ-репетитор з усіх предметів НМТ та 5 мов (CEFR)</span>
+                <span>ШІ-репетитор крок за кроком</span>
               </li>
               <li>
                 <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
-                <span>Адаптивні тести з Anti-OCR Canvas та Trust Score</span>
+                <span>Перевірка ДЗ по фото</span>
               </li>
               <li>
                 <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
-                <span>Карта знань і щоденний фокус-таймер</span>
+                <span>Тести після кожної теми</span>
+              </li>
+              <li>
+                <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
+                <span>Батьківський центр контролю</span>
               </li>
             </ul>
             <a href="/app/?demo=1" class="sl-btn sl-btn-secondary" style="width:100%;">Спробувати демо безкоштовно</a>
           </article>
 
           <!-- Tier 2: StrictPass Pro -->
-          <article class="sl-tier-card is-featured">
+          <article class="sl-tier-card is-featured" data-tier="pro">
+            <div class="sl-tier-card-top">
+              <span class="sl-tier-pill is-popular">ПОПУЛЯРНИЙ</span>
+            </div>
             <div class="sl-pass-3d-wrap">
               <div class="sl-pass-3d-card">
-                <img src="./assets/landing/StrictPass_Pro_Single_Season.webp" alt="StrictPass Pro картка" />
+                <img id="sl-card-img-pro" src="./app/assets/strictpass/StrictPass_Pro_Single_Monthly.webp" alt="StrictPass Pro картка" />
                 <div class="sl-pass-glare"></div>
               </div>
             </div>
-            <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <div class="sl-tier-pricing-block">
+              <div class="sl-tier-head-row">
                 <h3 style="margin:0;font-size:19px;">StrictPass Pro</h3>
-                <span class="sl-badge sl-badge-ok">Від 1 099 ₴/міс</span>
+                <span id="sl-savings-pro" class="sl-badge sl-badge-ok" style="display:none;"></span>
               </div>
               <div class="sl-price-row">
-                <span id="sl-price-pro" class="sl-price-num">2 399 ₴</span>
-                <span id="sl-suffix-pro" class="sl-mono" style="font-size:12.5px;color:var(--ink-muted);">/ 3 міс.</span>
+                <span id="sl-price-pro" class="sl-price-num">1 099 грн</span>
+                <span id="sl-suffix-pro" class="sl-mono sl-price-suffix">/міс</span>
               </div>
-              <p id="sl-meta-pro" style="margin:6px 0 0;font-size:12.5px;color:var(--ink-muted);">1 учень · 800 ₴/міс</p>
+              <p id="sl-counterpart-pro" class="sl-counterpart-price">Family (2–4): 2 049 грн/міс</p>
+              <p id="sl-meta-pro" class="sl-billing-meta">Щомісячна оплата · 1 користувач</p>
             </div>
-            <ul class="sl-feature-list">
+            <ul id="sl-features-pro" class="sl-feature-list">
               <li>
                 <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
-                <span>Усі можливості StrictPass без обмежень на кількість спринтів</span>
+                <span>Усе зі StrictPass</span>
               </li>
               <li>
                 <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
-                <span>Глибока діагностика прогалин та автопризначення відпрацювань</span>
+                <span>Підготовка до НМТ та ДПА</span>
               </li>
               <li>
                 <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
-                <span>Батьківський кабінет із PIN-контрактом і сповіщенням на 17:00</span>
+                <span>Безліміт сканів зошитів</span>
+              </li>
+              <li>
+                <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
+                <span>Аудіо-практика мов</span>
+              </li>
+              <li>
+                <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
+                <span>Карта прогалин і звіти</span>
               </li>
             </ul>
             <a href="/app/?demo=1" class="sl-btn sl-btn-primary" style="width:100%;">Спробувати демо безкоштовно</a>
           </article>
 
           <!-- Tier 3: StrictPass MAX -->
-          <article class="sl-tier-card">
+          <article class="sl-tier-card" data-tier="max">
+            <div class="sl-tier-card-top">
+              <span class="sl-tier-pill is-max">МАКСИМУМ ДОСВІДУ</span>
+            </div>
             <div class="sl-pass-3d-wrap">
               <div class="sl-pass-3d-card">
-                <img src="./assets/landing/StrictPass_MAX_Single_Season.webp" alt="StrictPass MAX картка" />
+                <img id="sl-card-img-max" src="./app/assets/strictpass/StrictPass_MAX_Single_Monthly.webp" alt="StrictPass MAX картка" />
                 <div class="sl-pass-glare"></div>
               </div>
             </div>
-            <div>
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <div class="sl-tier-pricing-block">
+              <div class="sl-tier-head-row">
                 <h3 style="margin:0;font-size:19px;">StrictPass MAX</h3>
-                <span class="sl-badge">Від 1 599 ₴/міс</span>
+                <span id="sl-savings-max" class="sl-badge sl-badge-ok" style="display:none;"></span>
               </div>
               <div class="sl-price-row">
-                <span id="sl-price-max" class="sl-price-num">3 599 ₴</span>
-                <span id="sl-suffix-max" class="sl-mono" style="font-size:12.5px;color:var(--ink-muted);">/ 3 міс.</span>
+                <span id="sl-price-max" class="sl-price-num">1 599 грн</span>
+                <span id="sl-suffix-max" class="sl-mono sl-price-suffix">/міс</span>
               </div>
-              <p id="sl-meta-max" style="margin:6px 0 0;font-size:12.5px;color:var(--ink-muted);">1 учень · 1 200 ₴/міс</p>
+              <p id="sl-counterpart-max" class="sl-counterpart-price">Family (2–4): 2 999 грн/міс</p>
+              <p id="sl-meta-max" class="sl-billing-meta">Щомісячна оплата · 1 користувач</p>
             </div>
-            <ul class="sl-feature-list">
+            <ul id="sl-features-max" class="sl-feature-list">
               <li>
                 <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
-                <span>Пріоритетний серверний шлюз для розширених доведень із параметрами</span>
+                <span>Усе зі StrictPass Pro</span>
               </li>
               <li>
                 <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
-                <span>Синхронізація сімейного кабінету та індивідуальний темп на 190+ балів</span>
+                <span>Відеовиклик із 2D-аватаром Панди</span>
               </li>
               <li>
                 <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
-                <span>Повний аудит кожної помилки в журналі та веб + Android APK доступ</span>
+                <span>Жива інтерактивна дошка</span>
+              </li>
+              <li>
+                <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
+                <span>Режим «Поясни своїми словами»</span>
+              </li>
+              <li>
+                <span class="sl-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 13L9 17L19 7"/></svg></span>
+                <span>Унікальні скіни та голоси</span>
               </li>
             </ul>
             <a href="/app/?demo=1" class="sl-btn sl-btn-secondary" style="width:100%;">Спробувати демо безкоштовно</a>
           </article>
+        </div>
+
+        <div class="sl-family-bar" role="note">
+          <span class="sl-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+              <circle cx="9" cy="7" r="4"/>
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+            </svg>
+          </span>
+          <span>FAMILY (2–4): вигідніше вже від 2 дітей • Спільний пул лімітів • Спільні сімейні цілі та батли знань • Вигідніші тарифи Season і Annual</span>
         </div>
       </div>
     </section>
@@ -466,6 +509,7 @@
     </div>
   </footer>
 
+  <script src="./app/js/strictpass-3d.js"></script>
   <script src="./js/landing.js"></script>
 </body>
 </html>

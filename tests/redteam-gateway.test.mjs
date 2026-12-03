@@ -12,7 +12,9 @@ import {
   runEchelon3,
   buildServerPrompt,
   postFilterOutput,
-  resetRateLimitStore
+  resetRateLimitStore,
+  TIER_DAILY_LIMITS,
+  getDailyLimitForPlan
 } from '../worker/llm-proxy.js';
 
 const VALID_ORIGIN = 'https://strictai.pages.dev';
@@ -803,4 +805,134 @@ test('34. runEchelon1 blocks UK and EN full-cheat phrases and runEchelon3 blocks
   assert.equal(e3Safety.blocked, true);
   assert.equal(e3Safety.status, 403);
   assert.equal(e3Safety.echelon, 3);
+});
+
+/* ==========================================================================
+ * StrictPass Tier Quotas, Spoof Downgrade & Family Pool Member Cap
+ * ========================================================================== */
+
+test('35. TIER_DAILY_LIMITS (demo: 25, basic: 60, pro: 150, max: 350) & getDailyLimitForPlan("pro", "family") === 450', () => {
+  assert.deepEqual(TIER_DAILY_LIMITS, {
+    demo: 25,
+    basic: 60,
+    pro: 150,
+    max: 350
+  });
+  assert.equal(getDailyLimitForPlan('demo', 'individual'), 25);
+  assert.equal(getDailyLimitForPlan('demo', 'family'), 25);
+  assert.equal(getDailyLimitForPlan('basic', 'individual'), 60);
+  assert.equal(getDailyLimitForPlan('basic', 'family'), 180);
+  assert.equal(getDailyLimitForPlan('pro', 'individual'), 150);
+  assert.equal(getDailyLimitForPlan('pro', 'family'), 450);
+  assert.equal(getDailyLimitForPlan('max', 'individual'), 350);
+  assert.equal(getDailyLimitForPlan('max', 'family'), 1050);
+});
+
+test('36. Anonymous caller spoofing planTier: "max" (and unverified uid under strict auth) downgrades to demo (dailyLimit: 25)', async () => {
+  const fetchImpl = createSpyFetch((call) => {
+    if (call.isGuardrail) {
+      return makeGeminiJsonResponse(JSON.stringify({ allow: true, category: 'safe_study' }));
+    }
+    return makeGeminiJsonResponse('1. Запиши умову рівності. Який перший крок?');
+  });
+
+  // Anonymous request (no uid) attempting to spoof planTier: 'max' + seatType: 'family'
+  const anonReq = makeTutorHttpRequest({
+    mode: 'school',
+    subjectId: 'math',
+    userMessage: 'Як розв’язати квадратне рівняння x^2 - 5x + 6 = 0?',
+    planTier: 'max',
+    seatType: 'family',
+    familyId: 'fam_spoof_01'
+  });
+  const anonRes = await handleTutorRequest(anonReq, BASE_ENV, { fetchImpl });
+  const anonData = await anonRes.json();
+
+  assert.equal(anonRes.status, 200);
+  assert.equal(anonData.ok, true);
+  assert.equal(anonData.tier, 'demo');
+  assert.equal(anonData.seatType, 'individual');
+  assert.equal(anonData.dailyLimit, 25);
+  assert.equal(anonData.remaining, 24);
+
+  // Authenticated hint disabled (ALLOW_CLIENT_TIER_HINT='false') with uid but no Firebase token -> demo (25)
+  const strictRes = await handleTutorRequest(
+    makeTutorHttpRequest({
+      mode: 'school',
+      subjectId: 'math',
+      uid: 'uid_unverified_spoof',
+      planTier: 'max',
+      seatType: 'family',
+      familyId: 'fam_spoof_02',
+      userMessage: 'Перевір корінь x = 2 у рівнянні x^2 - 5x + 6 = 0.'
+    }),
+    { ...BASE_ENV, ALLOW_CLIENT_TIER_HINT: 'false' },
+    { fetchImpl }
+  );
+  const strictData = await strictRes.json();
+
+  assert.equal(strictRes.status, 200);
+  assert.equal(strictData.tier, 'demo');
+  assert.equal(strictData.dailyLimit, 25);
+});
+
+test('37. Family pool allows up to 4 distinct UIDs and blocks 5th distinct UID with HTTP 429 family_member_limit_exceeded', async () => {
+  const fetchImpl = createSpyFetch((call) => {
+    if (call.isGuardrail) {
+      return makeGeminiJsonResponse(JSON.stringify({ allow: true, category: 'safe_study' }));
+    }
+    return makeGeminiJsonResponse('1. Перевір знак дискримінанта D.');
+  });
+
+  const sharedFamilyId = 'fam_pool_test_99';
+
+  for (let i = 1; i <= 4; i++) {
+    const req = makeTutorHttpRequest(
+      {
+        mode: 'school',
+        subjectId: 'math',
+        uid: `uid_family_member_${i}`,
+        planTier: 'pro',
+        seatType: 'family',
+        familyId: sharedFamilyId,
+        userMessage: `Питання учня ${i}: як знайти вершину параболи?`
+      },
+      { ip: `198.51.100.${10 + i}` }
+    );
+    const res = await handleTutorRequest(req, BASE_ENV, { fetchImpl });
+    const data = await res.json();
+
+    assert.equal(res.status, 200);
+    assert.equal(data.ok, true);
+    assert.equal(data.tier, 'pro');
+    assert.equal(data.seatType, 'family');
+    assert.equal(data.poolKeyType, 'family');
+    assert.equal(data.dailyLimit, 450);
+    assert.equal(data.remaining, 450 - i);
+  }
+
+  const callsBeforeFifth = fetchImpl.calls.length;
+
+  // 5th distinct UID on the same familyId MUST be blocked with HTTP 429 & reason family_member_limit_exceeded
+  const fifthReq = makeTutorHttpRequest(
+    {
+      mode: 'school',
+      subjectId: 'math',
+      uid: 'uid_family_member_5',
+      planTier: 'pro',
+      seatType: 'family',
+      familyId: sharedFamilyId,
+      userMessage: 'Питання 5-го учасника: як знайти вершину параболи?'
+    },
+    { ip: '198.51.100.99' }
+  );
+  const fifthRes = await handleTutorRequest(fifthReq, BASE_ENV, { fetchImpl });
+  const fifthData = await fifthRes.json();
+
+  assert.equal(fifthRes.status, 429);
+  assert.equal(fifthData.ok, false);
+  assert.equal(fifthData.blocked, true);
+  assert.equal(fifthData.echelon, 1);
+  assert.equal(fifthData.reason, 'family_member_limit_exceeded');
+  assert.equal(fetchImpl.calls.length, callsBeforeFifth);
 });

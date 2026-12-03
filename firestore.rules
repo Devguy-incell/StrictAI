@@ -45,8 +45,8 @@ service cloud.firestore {
     //    Fields:
     //      - parentUid: string (required, == request.auth.uid on create, immutable on update)
     //      - inviteCode: string (required, 6..32 chars matching ^[A-Za-z0-9_-]{6,32}$)
-    //      - planSeatType: string (required, enum: ['single', 'duo', 'family'])
-    //      - memberUids: list<string> (required, unique UIDs, max 6 and <= seat limit for planSeatType)
+    //      - planSeatType: string (required, enum: ['individual', 'family'])
+    //      - memberUids: list<string> (required, unique UIDs, max 5 and <= seat limit for planSeatType: individual=1+parentIncluded, family=4+parentIncluded)
     //      - parentPinHash: string (required, hashed PIN, 16..128 chars)
     //      - contractTerms: string (<= 2000 chars) | map (strict keys) | null (required or nullable)
     //      - dailyScheduleTime: string | null (optional/nullable, HH:MM or HH:MM:SS)
@@ -94,10 +94,10 @@ service cloud.firestore {
     //    Client CANNOT update or delete orders (handled by server/webhook Admin SDK).
     //    Fields:
     //      - buyerUid: string (required, == request.auth.uid on create)
-    //      - tier: string (required, enum: ['strictpass', 'pro', 'max'])
-    //      - seatType: string (required, enum: ['single', 'duo', 'family'])
+    //      - tier: string (required, enum: ['basic', 'pro', 'max'])
+    //      - seatType: string (required, enum: ['individual', 'family'])
     //      - billingCycle: string (required, enum: ['monthly', 'season', 'annual'])
-    //      - amountUah: number (required, 0 < amountUah <= 100000)
+    //      - amountUah: int (required, exact price from 18-SKU StrictPass matrix)
     //      - status: string (required, MUST be 'pending_verification' on client create)
     //      - createdAt: timestamp (required, recent on create)
     //
@@ -210,34 +210,32 @@ service cloud.firestore {
              validStringItemAt(items, 19, minLen, maxLen);
     }
 
-    // Validates unique UID list of up to 6 entries
-    function hasUniqueItemsMax6(items) {
+    // Validates unique UID list of up to 5 entries
+    function hasUniqueItemsMax5(items) {
       let n = items.size();
       return n <= 1 || (
         (n < 2 || items[0] != items[1]) &&
         (n < 3 || (items[0] != items[2] && items[1] != items[2])) &&
         (n < 4 || (items[0] != items[3] && items[1] != items[3] && items[2] != items[3])) &&
-        (n < 5 || (items[0] != items[4] && items[1] != items[4] && items[2] != items[4] && items[3] != items[4])) &&
-        (n < 6 || (items[0] != items[5] && items[1] != items[5] && items[2] != items[5] && items[3] != items[5] && items[4] != items[5]))
+        (n < 5 || (items[0] != items[4] && items[1] != items[4] && items[2] != items[4] && items[3] != items[4]))
       );
     }
 
     function isValidMemberUids(items) {
       return items is list &&
-             items.size() <= 6 &&
+             items.size() <= 5 &&
              validStringItemAt(items, 0, 1, 128) &&
              validStringItemAt(items, 1, 1, 128) &&
              validStringItemAt(items, 2, 1, 128) &&
              validStringItemAt(items, 3, 1, 128) &&
              validStringItemAt(items, 4, 1, 128) &&
-             validStringItemAt(items, 5, 1, 128) &&
-             hasUniqueItemsMax6(items);
+             hasUniqueItemsMax5(items);
     }
 
     function maxMembersForSeatType(seatType, parentUid, memberUids) {
       let parentIncluded = parentUid in memberUids ? 1 : 0;
-      return seatType == 'single' ? (1 + parentIncluded) :
-             (seatType == 'duo' ? (2 + parentIncluded) : 6);
+      return seatType == 'individual' ? (1 + parentIncluded) :
+             (seatType == 'family' ? (4 + parentIncluded) : 0);
     }
 
     // =========================================================================
@@ -446,7 +444,7 @@ service cloud.firestore {
              ]) &&
              isValidString(data.parentUid, 1, 128) &&
              data.inviteCode is string && data.inviteCode.matches("^[A-Za-z0-9_-]{6,32}$") &&
-             data.planSeatType in ['single', 'duo', 'family'] &&
+             data.planSeatType in ['individual', 'family'] &&
              isValidMemberUids(data.memberUids) &&
              data.memberUids.size() <= maxMembersForSeatType(data.planSeatType, data.parentUid, data.memberUids) &&
              isValidString(data.parentPinHash, 16, 128) &&
@@ -557,7 +555,49 @@ service cloud.firestore {
              request.resource.data.trustScore <= resource.data.trustScore;
     }
 
-    // 6. StrictPass Orders Validator
+    // 6. StrictPass Orders Validator (18-Variant Pricing Matrix)
+    function expectedStrictPassAmountUah(tier, seatType, billingCycle) {
+      return seatType == 'individual' ? (
+               tier == 'basic' ? (
+                 billingCycle == 'monthly' ? 749 :
+                 (billingCycle == 'season' ? 1699 :
+                 (billingCycle == 'annual' ? 5999 : -1))
+               ) : (
+                 tier == 'pro' ? (
+                   billingCycle == 'monthly' ? 1099 :
+                   (billingCycle == 'season' ? 2399 :
+                   (billingCycle == 'annual' ? 8799 : -1))
+                 ) : (
+                   tier == 'max' ? (
+                     billingCycle == 'monthly' ? 1599 :
+                     (billingCycle == 'season' ? 3599 :
+                     (billingCycle == 'annual' ? 13299 : -1))
+                   ) : -1
+                 )
+               )
+             ) : (
+               seatType == 'family' ? (
+                 tier == 'basic' ? (
+                   billingCycle == 'monthly' ? 1399 :
+                   (billingCycle == 'season' ? 3199 :
+                   (billingCycle == 'annual' ? 11299 : -1))
+                 ) : (
+                   tier == 'pro' ? (
+                     billingCycle == 'monthly' ? 2049 :
+                     (billingCycle == 'season' ? 4499 :
+                     (billingCycle == 'annual' ? 16499 : -1))
+                   ) : (
+                     tier == 'max' ? (
+                       billingCycle == 'monthly' ? 2999 :
+                       (billingCycle == 'season' ? 6799 :
+                       (billingCycle == 'annual' ? 24999 : -1))
+                     ) : -1
+                   )
+                 )
+               ) : -1
+             );
+    }
+
     function isValidStrictPassOrderCreate(data) {
       return hasOnlyAllowedFields([
                'buyerUid', 'tier', 'seatType', 'billingCycle',
@@ -568,10 +608,12 @@ service cloud.firestore {
                'amountUah', 'status', 'createdAt'
              ]) &&
              uidUnchanged('buyerUid') &&
-             data.tier in ['strictpass', 'pro', 'max'] &&
-             data.seatType in ['single', 'duo', 'family'] &&
+             data.tier in ['basic', 'pro', 'max'] &&
+             data.seatType in ['individual', 'family'] &&
              data.billingCycle in ['monthly', 'season', 'annual'] &&
-             data.amountUah is number && data.amountUah > 0 && data.amountUah <= 100000 &&
+             data.amountUah is int &&
+             data.amountUah > 0 &&
+             data.amountUah == expectedStrictPassAmountUah(data.tier, data.seatType, data.billingCycle) &&
              data.status == 'pending_verification' &&
              isRecentTimestamp(data.createdAt);
     }

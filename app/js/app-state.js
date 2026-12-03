@@ -228,10 +228,49 @@
     );
   }
 
+  function getTodayDateKey() {
+    var d = new Date();
+    var yyyy = d.getFullYear();
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return yyyy + '-' + mm + '-' + dd;
+  }
+
+  function normalizePlanSeat(raw) {
+    var cat = getCatalogApi();
+    if (cat && typeof cat.normalizeSeatKey === 'function') {
+      return cat.normalizeSeatKey(raw);
+    }
+    var val = String(raw || '').trim().toLowerCase();
+    return val === 'family' || val === 'duo' ? 'family' : 'individual';
+  }
+
+  function normalizePlanCycle(raw) {
+    var cat = getCatalogApi();
+    if (cat && typeof cat.normalizeCycleKey === 'function') {
+      return cat.normalizeCycleKey(raw);
+    }
+    var val = String(raw || '').trim().toLowerCase();
+    if (val === 'season' || val === 'annual') return val;
+    return 'monthly';
+  }
+
+  function normalizePlanTier(raw) {
+    var cat = getCatalogApi();
+    if (cat && typeof cat.normalizeTierKey === 'function') {
+      return cat.normalizeTierKey(raw);
+    }
+    var val = String(raw || '').trim().toLowerCase();
+    if (val.indexOf('max') !== -1) return 'max';
+    if (val.indexOf('pro') !== -1) return 'pro';
+    if (val === 'basic' || val.indexOf('strictpass') !== -1) return 'basic';
+    return 'pro';
+  }
+
   function resolveSkuDetails(seats, cycle, tier) {
-    var s = seats || 'single';
-    var c = cycle || 'season';
-    var t = tier || 'strictpass';
+    var s = normalizePlanSeat(seats || 'individual');
+    var c = normalizePlanCycle(cycle || 'monthly');
+    var t = normalizePlanTier(tier || 'pro');
     var cat = getCatalogApi();
     if (cat && typeof cat.getSKU === 'function') {
       var sku = cat.getSKU(s, c, t);
@@ -248,12 +287,22 @@
       }
     }
     var fallbackPricing = {
-      single: { strictpass: { monthly: 749, season: 1699, annual: 5999 }, pro: { monthly: 1099, season: 2399, annual: 8799 }, max: { monthly: 1599, season: 3599, annual: 13299 } },
-      duo: { strictpass: { monthly: 1299, season: 2999, annual: 10499 }, pro: { monthly: 1999, season: 4199, annual: 15399 }, max: { monthly: 2799, season: 6299, annual: 23299 } },
-      family: { strictpass: { monthly: 2399, season: 5399, annual: 19199 }, pro: { monthly: 3499, season: 7599, annual: 28099 }, max: { monthly: 5099, season: 11499, annual: 42499 } }
+      individual: {
+        basic: { monthly: 749, season: 1699, annual: 5999 },
+        pro: { monthly: 1099, season: 2399, annual: 8799 },
+        max: { monthly: 1599, season: 3599, annual: 13299 }
+      },
+      family: {
+        basic: { monthly: 1399, season: 3199, annual: 11299 },
+        pro: { monthly: 2049, season: 4499, annual: 16499 },
+        max: { monthly: 2999, season: 6799, annual: 24999 }
+      }
     };
     var price =
-      (fallbackPricing[s] && fallbackPricing[s][t] && fallbackPricing[s][t][c]) || 1699;
+      (fallbackPricing[s] && fallbackPricing[s][t] && fallbackPricing[s][t][c]) || 1099;
+    var filePrefix = t === 'max' ? 'StrictPass_MAX' : t === 'pro' ? 'StrictPass_Pro' : 'StrictPass';
+    var fileSeat = s === 'family' ? 'Family' : 'Single';
+    var fileCycle = c === 'annual' ? 'Annual' : c === 'season' ? 'Season' : 'Monthly';
     return {
       seats: s,
       cycle: c,
@@ -261,7 +310,80 @@
       skuId: t + '-' + s + '-' + c,
       priceUah: price,
       tierName: t === 'max' ? 'StrictPass MAX' : t === 'pro' ? 'StrictPass Pro' : 'StrictPass',
-      imageFilename: (t === 'max' ? 'StrictPass_MAX' : t === 'pro' ? 'StrictPass_Pro' : 'StrictPass') + '_' + s + '_' + c + '.webp'
+      imageFilename: filePrefix + '_' + fileSeat + '_' + fileCycle + '.webp'
+    };
+  }
+
+  function resolveActiveEntitlement(st) {
+    var src = st || {};
+    var auth = src.auth || {};
+    var activePass = auth.activePass || null;
+    var family = auth.family || null;
+    var user = auth.user || null;
+    var familyId = (family && family.familyId) || (user && user.familyId) || null;
+
+    if (activePass && activePass.status === 'active') {
+      var passTier = normalizePlanTier(activePass.tier || 'basic');
+      var passSeat = normalizePlanSeat(activePass.seatType || activePass.seats || 'individual');
+      var rawMemberCount =
+        family && Array.isArray(family.memberUids) && family.memberUids.length
+          ? family.memberUids.length
+          : (Array.isArray(src.children) && src.children.length ? src.children.length : 1);
+      var memberCount = passSeat === 'family' ? Math.max(2, Math.min(4, rawMemberCount)) : 1;
+      return {
+        tier: passTier,
+        seatType: passSeat,
+        familyId: familyId,
+        memberCount: memberCount,
+        isPaid: true
+      };
+    }
+
+    return {
+      tier: 'demo',
+      seatType: 'individual',
+      familyId: familyId,
+      memberCount: 1,
+      isPaid: false
+    };
+  }
+
+  function computeTutorQuotaStatus(st) {
+    var src = st || {};
+    var ent = resolveActiveEntitlement(src);
+    var cat = getCatalogApi();
+    var dailyLimit = DEMO_AI_LIMIT;
+    if (cat && typeof cat.getTierQuota === 'function') {
+      dailyLimit = cat.getTierQuota(ent.tier, ent.seatType, ent.memberCount);
+    } else {
+      var quotaTable = { demo: 8, basic: 60, pro: 150, max: 350 };
+      var base = quotaTable[ent.tier] || DEMO_AI_LIMIT;
+      dailyLimit = ent.seatType === 'family' && ent.tier !== 'demo' ? base * 3 : base;
+    }
+
+    var today = getTodayDateKey();
+    var usedToday = 0;
+    var remaining = dailyLimit;
+    if (ent.tier === 'demo') {
+      remaining = typeof src.demoAiRemaining === 'number'
+        ? Math.max(0, Math.min(dailyLimit, Math.round(src.demoAiRemaining)))
+        : dailyLimit;
+      usedToday = Math.max(0, dailyLimit - remaining);
+    } else {
+      var quotaObj = src.aiQuota || {};
+      usedToday = quotaObj.dateKey === today ? Math.max(0, Math.round(Number(quotaObj.usedToday) || 0)) : 0;
+      remaining = Math.max(0, dailyLimit - usedToday);
+    }
+
+    return {
+      tier: ent.tier,
+      seatType: ent.seatType,
+      familyId: ent.familyId,
+      memberCount: ent.memberCount,
+      isFamilyPool: ent.seatType === 'family' && ent.tier !== 'demo',
+      dailyLimit: dailyLimit,
+      usedToday: usedToday,
+      remaining: remaining
     };
   }
 
@@ -341,7 +463,7 @@
   }
 
   function createDefaultState() {
-    var defaultPlan = resolveSkuDetails('single', 'season', 'strictpass');
+    var defaultPlan = resolveSkuDetails('individual', 'monthly', 'pro');
     return {
       initialized: false,
       theme: 'light',
@@ -352,6 +474,10 @@
       onboardingCompleted: false,
       demoMode: false,
       demoAiRemaining: DEMO_AI_LIMIT,
+      aiQuota: {
+        dateKey: getTodayDateKey(),
+        usedToday: 0
+      },
       demoNmtAvailable: true,
       deviceId: getOrCreateDeviceId(),
       toast: null,
@@ -528,6 +654,12 @@
     base.demoAiRemaining = typeof raw.demoAiRemaining === 'number'
       ? Math.max(0, Math.min(DEMO_AI_LIMIT, Math.round(raw.demoAiRemaining)))
       : DEMO_AI_LIMIT;
+    if (raw.aiQuota && typeof raw.aiQuota === 'object' && raw.aiQuota.dateKey === getTodayDateKey()) {
+      base.aiQuota = {
+        dateKey: raw.aiQuota.dateKey,
+        usedToday: Math.max(0, Math.round(Number(raw.aiQuota.usedToday) || 0))
+      };
+    }
     base.demoNmtAvailable = raw.demoNmtAvailable !== undefined ? Boolean(raw.demoNmtAvailable) : true;
     base.deviceId = raw.deviceId ? String(raw.deviceId) : getOrCreateDeviceId();
 
@@ -655,6 +787,7 @@
         onboardingCompleted: nextState.onboardingCompleted,
         demoMode: Boolean(nextState.demoMode),
         demoAiRemaining: typeof nextState.demoAiRemaining === 'number' ? nextState.demoAiRemaining : DEMO_AI_LIMIT,
+        aiQuota: nextState.aiQuota || { dateKey: getTodayDateKey(), usedToday: 0 },
         demoNmtAvailable: nextState.demoNmtAvailable !== false,
         deviceId: nextState.deviceId || getOrCreateDeviceId(),
         handoffStatus: nextState.handoffStatus,
@@ -1062,6 +1195,66 @@
       });
       showToast('Демо-режим активовано: 8 запитів ШІ та 1 міні-тест НМТ', 'info');
       return getState();
+    }
+
+    function getTutorQuotaStatus() {
+      return computeTutorQuotaStatus(getState());
+    }
+
+    function getTutorRequestContext() {
+      var ent = resolveActiveEntitlement(getState());
+      return {
+        tier: ent.tier,
+        seatType: ent.seatType,
+        familyId: ent.familyId
+      };
+    }
+
+    function consumeAiTurn() {
+      var today = getTodayDateKey();
+      commit(function (draft) {
+        var ent = resolveActiveEntitlement(draft);
+        if (ent.tier === 'demo') {
+          if (draft.demoMode && (!draft.auth || !draft.auth.user)) {
+            var curDemo = typeof draft.demoAiRemaining === 'number' ? draft.demoAiRemaining : DEMO_AI_LIMIT;
+            draft.demoAiRemaining = Math.max(0, curDemo - 1);
+          }
+        } else {
+          var prevQuota = draft.aiQuota && draft.aiQuota.dateKey === today
+            ? Math.max(0, Math.round(Number(draft.aiQuota.usedToday) || 0))
+            : 0;
+          draft.aiQuota = {
+            dateKey: today,
+            usedToday: prevQuota + 1
+          };
+        }
+        return draft;
+      });
+      return getTutorQuotaStatus();
+    }
+
+    async function requestTutorReply(params) {
+      var curriculum =
+        (typeof window !== 'undefined' && window.StrictCurriculum) ||
+        globalScope.StrictCurriculum ||
+        null;
+      if (!curriculum || typeof curriculum.generateTutorReplyAsync !== 'function') {
+        return null;
+      }
+      var quota = getTutorQuotaStatus();
+      var ctx = getTutorRequestContext();
+      var reqParams = Object.assign({}, params || {}, {
+        tier: ctx.tier,
+        seatType: ctx.seatType,
+        familyId: ctx.familyId,
+        quotaRemaining: quota.remaining,
+        quotaDailyLimit: quota.dailyLimit
+      });
+      var reply = await curriculum.generateTutorReplyAsync(reqParams);
+      if (reply && reply.source === 'cloud-ai') {
+        consumeAiTurn();
+      }
+      return reply;
     }
 
     function consumeDemoAiTurn() {
@@ -2059,9 +2252,9 @@
 
     function selectPlanSku(patch) {
       var p = patch || {};
-      var seats = p.seats || state.planSelection.seats || 'single';
-      var cycle = p.cycle || state.planSelection.cycle || 'season';
-      var tier = p.tier || state.planSelection.tier || 'strictpass';
+      var seats = p.seats || state.planSelection.seats || 'individual';
+      var cycle = p.cycle || state.planSelection.cycle || 'monthly';
+      var tier = p.tier || state.planSelection.tier || 'pro';
       var resolved = resolveSkuDetails(seats, cycle, tier);
 
       commit(function (draft) {
@@ -2086,7 +2279,7 @@
       var resolved = resolveSkuDetails(sel.seats, sel.cycle, sel.tier);
       try {
         var res = await authApi.activateStrictPass({
-          tier: resolved.tierName,
+          tier: resolved.tier,
           seatType: resolved.seats,
           cycle: resolved.cycle,
           priceUah: resolved.priceUah
@@ -2154,6 +2347,10 @@
       setControlSubTab: setControlSubTab,
       setOnboardingStep: setOnboardingStep,
       enterDemoMode: enterDemoMode,
+      getTutorQuotaStatus: getTutorQuotaStatus,
+      getTutorRequestContext: getTutorRequestContext,
+      consumeAiTurn: consumeAiTurn,
+      requestTutorReply: requestTutorReply,
       consumeDemoAiTurn: consumeDemoAiTurn,
       consumeDemoNmtRun: consumeDemoNmtRun,
       showToast: showToast,
