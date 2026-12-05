@@ -692,6 +692,10 @@
     var orderConsentErr = _orderConsentErr[0];
     var setOrderConsentErr = _orderConsentErr[1];
 
+    var _invoiceErr = useState('');
+    var invoiceErr = _invoiceErr[0];
+    var setInvoiceErr = _invoiceErr[1];
+
     useEffect(function () {
       if (stateConsentAccepted) {
         setOrderConsent(true);
@@ -867,14 +871,71 @@
         return;
       }
       setOrderConsentErr('');
+      setInvoiceErr('');
       if (!stateConsentAccepted && typeof store.acceptLegalConsent === 'function') {
         store.acceptLegalConsent();
       }
-      if (typeof store.activateSelectedPass !== 'function') return;
+      if (typeof store.createMonobankInvoice !== 'function') {
+        var unavailMsg = 'Платіжний модуль недоступний.';
+        setInvoiceErr(unavailMsg);
+        notifyToast(store, unavailMsg, 'danger');
+        return;
+      }
+
       setActivating(true);
-      Promise.resolve(store.activateSelectedPass()).finally(function () {
-        setActivating(false);
-      });
+      Promise.resolve(
+        store.createMonobankInvoice({
+          tier: tier,
+          seatType: seats,
+          billingCycle: cycle
+        })
+      )
+        .then(function (invoiceRes) {
+          if (!invoiceRes || !invoiceRes.ok) {
+            var errMsg =
+              (invoiceRes && (invoiceRes.message || invoiceRes.error)) ||
+              'Не вдалося створити рахунок Monobank.';
+            setInvoiceErr(errMsg);
+            notifyToast(store, errMsg, 'danger');
+            return null;
+          }
+
+          if (invoiceRes.mode === 'sandbox' && invoiceRes.activated === true) {
+            if (typeof store.activateSelectedPass === 'function') {
+              return store.activateSelectedPass();
+            }
+            return null;
+          }
+
+          if (
+            invoiceRes.mode === 'live' &&
+            invoiceRes.pageUrl &&
+            /^https?:\/\//i.test(String(invoiceRes.pageUrl))
+          ) {
+            var targetUrl = String(invoiceRes.pageUrl);
+            var opened = null;
+            try {
+              if (typeof global.open === 'function') {
+                opened = global.open(targetUrl, '_blank', 'noopener,noreferrer');
+              }
+            } catch (_openErr) {
+              opened = null;
+            }
+            if (!opened && global.location) {
+              global.location.href = targetUrl;
+            }
+          }
+          return null;
+        })
+        .catch(function (err) {
+          var fallbackErr =
+            (err && err.message) || 'Помилка підключення до платіжного шлюзу.';
+          setInvoiceErr(fallbackErr);
+          notifyToast(store, fallbackErr, 'danger');
+        })
+        .finally(function () {
+          setActivating(false);
+        });
     }
 
     function handleOpenSponsorShare() {
@@ -1065,6 +1126,8 @@
     var activePassTierLabel = activePass
       ? (activePass.tierName || getTierDisplayName(normalizeTierKey(activePass.tier)))
       : 'StrictPass';
+    var paymentStatus = state.paymentStatus || null;
+    var activeOrderId = (activePass && activePass.orderId) || null;
 
     return h('div', { className: 'sa-stack' },
       h('div', { className: 'sa-segmented', style: { width: '100%' } },
@@ -1088,6 +1151,59 @@
 
       controlTab === 'wallet'
         ? h('div', { className: 'sa-stack' },
+            paymentStatus && paymentStatus.mode !== 'error'
+              ? h('div', {
+                  className: paymentStatus.mode === 'live' && paymentStatus.paid !== true && paymentStatus.status !== 'paid'
+                    ? 'sa-banner is-warn'
+                    : 'sa-banner is-ok',
+                  id: 'sa-payment-confirmation-banner'
+                },
+                  uiIcon(
+                    paymentStatus.mode === 'live' && paymentStatus.paid !== true && paymentStatus.status !== 'paid'
+                      ? 'clock'
+                      : 'checkCircle',
+                    16
+                  ),
+                  h('div', { className: 'sa-stack-sm', style: { gap: '4px', flex: '1 1 auto' } },
+                    h('div', { className: 'sa-row-wrap', style: { gap: '6px', alignItems: 'center' } },
+                      h('strong', { style: { fontSize: '12.5px' } },
+                        paymentStatus.mode === 'sandbox'
+                          ? 'Замовлення StrictPass підтверджено'
+                          : (paymentStatus.paid === true || paymentStatus.status === 'paid'
+                              ? 'Оплату Monobank підтверджено'
+                              : 'Рахунок Monobank сформовано')
+                      ),
+                      h('span', {
+                        className: paymentStatus.mode === 'sandbox' ? 'sa-badge sa-badge-warn' : 'sa-badge sa-badge-ok'
+                      }, paymentStatus.mode === 'sandbox' ? 'Тестова оплата (Sandbox)' : 'Monobank Live')
+                    ),
+                    (paymentStatus.invoiceId || paymentStatus.orderId || activeOrderId)
+                      ? h('span', { className: 'sa-muted sa-mono', style: { fontSize: '11px' } },
+                          (paymentStatus.invoiceId ? 'Invoice: ' + paymentStatus.invoiceId : '') +
+                          ((paymentStatus.orderId || activeOrderId)
+                            ? (paymentStatus.invoiceId ? ' · ' : '') + 'Order: ' + (paymentStatus.orderId || activeOrderId)
+                            : '')
+                        )
+                      : null,
+                    h('span', { className: 'sa-muted', style: { fontSize: '11.5px' } },
+                      paymentStatus.mode === 'sandbox'
+                        ? 'Підписку активовано та збережено у strictPassOrders.'
+                        : (paymentStatus.paid === true || paymentStatus.status === 'paid'
+                            ? 'Підписку активовано та підтверджено сервером.'
+                            : 'Очікуємо підтвердження оплати від Monobank...')
+                    )
+                  ),
+                  typeof store.clearPaymentStatus === 'function'
+                    ? h('button', {
+                        type: 'button',
+                        className: 'sa-icon-btn',
+                        'aria-label': 'Закрити сповіщення оплати',
+                        onClick: function () { store.clearPaymentStatus(); }
+                      }, uiIcon('x', 14))
+                    : null
+                )
+              : null,
+
             /* 3D Interactive Metallic Card Pedestal */
             h('div', { className: 'sa-wallet-stage' },
               h('div', { className: 'sa-row-between', style: { width: '100%' } },
@@ -1250,17 +1366,26 @@
                       h('span', { style: { fontSize: '12px' } }, orderConsentErr)
                     )
                   : null,
+                (invoiceErr || (paymentStatus && paymentStatus.mode === 'error' && paymentStatus.message))
+                  ? h('div', { className: 'sa-banner is-danger', id: 'sa-payment-error-banner' },
+                      uiIcon('alertCircle', 15),
+                      h('span', { style: { fontSize: '12px' } },
+                        invoiceErr || (paymentStatus && paymentStatus.message)
+                      )
+                    )
+                  : null,
                 h('button', {
+                  id: 'sa-monobank-pay-btn',
                   type: 'button',
                   className: 'sa-btn sa-btn-primary',
                   disabled: activating,
                   style: { width: '100%' },
                   onClick: handleActivatePass
                 },
-                  uiIcon('shieldCheck', 16),
+                  uiIcon('creditCard', 16),
                   activating
-                    ? 'Активація...'
-                    : (isSelectedActive ? 'Оновити активний StrictPass' : 'Активувати StrictPass')
+                    ? 'Створення рахунку...'
+                    : 'Оплатити через Monobank / Apple Pay / Google Pay'
                 ),
                 h('button', {
                   type: 'button',

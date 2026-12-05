@@ -761,10 +761,69 @@
       activePass: null
     };
 
+    function parseTimestampIso(val) {
+      if (!val) return null;
+      if (typeof val === 'string') return val;
+      if (val instanceof Date) return val.toISOString();
+      if (typeof val === 'object') {
+        if (typeof val.toDate === 'function') {
+          try {
+            return val.toDate().toISOString();
+          } catch (_err) {
+            return null;
+          }
+        }
+        if (typeof val.seconds === 'number') {
+          return new Date(val.seconds * 1000).toISOString();
+        }
+      }
+      return null;
+    }
+
+    function buildActivePassFromFirestoreUser(record) {
+      if (!record || record.strictPassVerified !== true) {
+        return null;
+      }
+      var rawTier = typeof record.entitlementTier === 'string'
+        ? record.entitlementTier.trim().toLowerCase()
+        : '';
+      if (!rawTier || rawTier === 'demo') {
+        return null;
+      }
+      var normTier = normalizeTierForCloud(rawTier);
+      var normSeat = normalizeSeatTypeForCloud(record.seatType || 'individual');
+      var normCycle = normalizeCycleForCloud(record.billingCycle || 'monthly');
+      var expiresIso = parseTimestampIso(record.strictPassExpiresAt);
+      if (expiresIso) {
+        var expMs = Date.parse(expiresIso);
+        if (Number.isFinite(expMs) && expMs <= Date.now()) {
+          return null;
+        }
+      }
+      var amountUah = resolveExpectedAmountUah(normTier, normSeat, normCycle) || 0;
+      var tierName = normTier === 'max'
+        ? 'StrictPass MAX'
+        : (normTier === 'pro' ? 'StrictPass Pro' : 'StrictPass');
+      return {
+        orderId: record.strictPassOrderId || null,
+        tier: normTier,
+        tierName: tierName,
+        seatType: normSeat,
+        cycle: normCycle,
+        priceUah: amountUah,
+        amountUah: amountUah,
+        status: 'active',
+        strictPassVerified: true,
+        activatedAt: parseTimestampIso(record.strictPassUpdatedAt || record.updatedAt),
+        expiresAt: expiresIso
+      };
+    }
+
     function sanitizePublicUser(record) {
       if (!record) {
         return null;
       }
+      var verifiedPass = buildActivePassFromFirestoreUser(record);
       return {
         uid: record.uid,
         email: record.email || null,
@@ -774,8 +833,13 @@
         emailVerified: Boolean(record.emailVerified),
         familyId: record.familyId || null,
         inviteCode: record.inviteCode || null,
+        entitlementTier: record.entitlementTier || null,
+        strictPassVerified: Boolean(record.strictPassVerified),
+        seatType: record.seatType || null,
+        billingCycle: record.billingCycle || null,
+        strictPassExpiresAt: parseTimestampIso(record.strictPassExpiresAt),
         latestDiagnostic: record.latestDiagnostic ? cloneData(record.latestDiagnostic) : null,
-        activePass: record.activePass ? cloneData(record.activePass) : null,
+        activePass: verifiedPass || (record.activePass ? cloneData(record.activePass) : null),
         legalConsentVersion: record.legalConsentVersion || null,
         legalConsentAcceptedAt: record.legalConsentAcceptedAt || null,
         createdAt: record.createdAt || null,
@@ -856,8 +920,9 @@
         return;
       }
 
+      var verifiedPass = buildActivePassFromFirestoreUser(userRec);
       state.user = sanitizePublicUser(userRec);
-      state.activePass = userRec.activePass ? cloneData(userRec.activePass) : null;
+      state.activePass = verifiedPass || (userRec.activePass ? cloneData(userRec.activePass) : null);
 
       if (userRec.familyId) {
         var fam = await readFamilyRecord(userRec.familyId);
@@ -1129,6 +1194,7 @@
         (storedMetaConsent && storedMetaConsent.acceptedAt) ||
         null;
 
+      var verifiedPass = buildActivePassFromFirestoreUser(existing);
       var merged = {
         uid: fbUser.uid,
         email: fbUser.email || existing.email || null,
@@ -1138,8 +1204,15 @@
         emailVerified: Boolean(fbUser.emailVerified),
         familyId: existing.familyId || null,
         inviteCode: existing.inviteCode || null,
+        entitlementTier: existing.entitlementTier || null,
+        strictPassVerified: Boolean(existing.strictPassVerified),
+        seatType: existing.seatType || null,
+        billingCycle: existing.billingCycle || null,
+        strictPassOrderId: existing.strictPassOrderId || null,
+        strictPassUpdatedAt: parseTimestampIso(existing.strictPassUpdatedAt),
+        strictPassExpiresAt: parseTimestampIso(existing.strictPassExpiresAt),
         latestDiagnostic: existing.latestDiagnostic || null,
-        activePass: existing.activePass || null,
+        activePass: verifiedPass || existing.activePass || null,
         legalConsentVersion: mergedConsentVersion,
         legalConsentAcceptedAt: mergedConsentAt,
         createdAt: existing.createdAt || nowIso(),

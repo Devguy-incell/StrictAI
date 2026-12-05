@@ -158,6 +158,179 @@
     }
   }
 
+  function readFileAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      if (typeof FileReader !== 'function') {
+        reject(new Error('FileReader unavailable'));
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        var result = typeof reader.result === 'string' ? reader.result : '';
+        var commaIdx = result.indexOf(',');
+        var base64 = commaIdx !== -1 ? result.slice(commaIdx + 1) : result;
+        var mime = (file && file.type) || 'image/jpeg';
+        var headerMatch = result.match(/^data:([^;]+);base64,/i);
+        if (headerMatch && headerMatch[1]) {
+          mime = headerMatch[1];
+        }
+        resolve({
+          dataUrl: result,
+          base64: base64,
+          mimeType: mime,
+          fileName: (file && file.name) || 'homework.jpg',
+          sizeBytes: (file && file.size) || Math.round((base64.length * 3) / 4),
+          width: null,
+          height: null
+        });
+      };
+      reader.onerror = function () {
+        reject(new Error('Не вдалося прочитати файл'));
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function compressImageToJpeg(file, maxDim, quality) {
+    var limitDim = typeof maxDim === 'number' && maxDim > 0 ? maxDim : 1280;
+    var jpegQuality = typeof quality === 'number' && quality > 0 && quality <= 1 ? quality : 0.82;
+
+    if (!file) {
+      return Promise.reject(new Error('Файл не вибрано'));
+    }
+
+    var canCanvas =
+      typeof document !== 'undefined' &&
+      typeof Image !== 'undefined' &&
+      typeof URL !== 'undefined' &&
+      typeof URL.createObjectURL === 'function';
+
+    if (!canCanvas) {
+      return readFileAsDataUrl(file);
+    }
+
+    return new Promise(function (resolve, reject) {
+      var objectUrl = null;
+      try {
+        objectUrl = URL.createObjectURL(file);
+      } catch (_urlErr) {
+        readFileAsDataUrl(file).then(resolve, reject);
+        return;
+      }
+
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var srcW = img.naturalWidth || img.width || 0;
+          var srcH = img.naturalHeight || img.height || 0;
+          if (!srcW || !srcH) {
+            URL.revokeObjectURL(objectUrl);
+            readFileAsDataUrl(file).then(resolve, reject);
+            return;
+          }
+          var encodeCanvasAt = function (maxEdge, q) {
+            var scale = Math.min(1, maxEdge / Math.max(srcW, srcH));
+            var targetW = Math.max(1, Math.round(srcW * scale));
+            var targetH = Math.max(1, Math.round(srcH * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            var ctx = canvas.getContext ? canvas.getContext('2d') : null;
+            if (!ctx) return null;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            var url = canvas.toDataURL('image/jpeg', q);
+            if (!url || url.indexOf('data:image/jpeg;base64,') !== 0) return null;
+            var b64 = url.split(',')[1] || '';
+            var unpaddedLen = b64.replace(/=+$/, '').length;
+            var byteLen = Math.max(1, Math.floor((unpaddedLen * 3) / 4));
+            return {
+              dataUrl: url,
+              base64: b64,
+              byteLen: byteLen,
+              width: targetW,
+              height: targetH
+            };
+          };
+
+          var MAX_COMPRESSED_BYTES = 1450000;
+          var attempts = [
+            { dim: limitDim, q: jpegQuality },
+            { dim: limitDim, q: Math.min(jpegQuality, 0.78) },
+            { dim: limitDim, q: 0.62 },
+            { dim: limitDim, q: 0.5 },
+            { dim: Math.min(limitDim, 960), q: 0.5 }
+          ];
+          var best = null;
+          for (var ai = 0; ai < attempts.length; ai++) {
+            var candidate = encodeCanvasAt(attempts[ai].dim, attempts[ai].q);
+            if (!candidate) {
+              best = null;
+              break;
+            }
+            best = candidate;
+            if (candidate.byteLen <= MAX_COMPRESSED_BYTES) {
+              break;
+            }
+          }
+          URL.revokeObjectURL(objectUrl);
+          if (!best) {
+            readFileAsDataUrl(file).then(resolve, reject);
+            return;
+          }
+          resolve({
+            dataUrl: best.dataUrl,
+            base64: best.base64,
+            mimeType: 'image/jpeg',
+            fileName: (file && file.name) || 'homework.jpg',
+            sizeBytes: best.byteLen,
+            width: best.width,
+            height: best.height
+          });
+        } catch (_canvasErr) {
+          try {
+            URL.revokeObjectURL(objectUrl);
+          } catch (_revErr) {
+            /* ignore */
+          }
+          readFileAsDataUrl(file).then(resolve, reject);
+        }
+      };
+      img.onerror = function () {
+        try {
+          URL.revokeObjectURL(objectUrl);
+        } catch (_revErr) {
+          /* ignore */
+        }
+        readFileAsDataUrl(file).then(resolve, reject);
+      };
+      img.src = objectUrl;
+    });
+  }
+
+  function getTutorPhotoGatewayUrl(store) {
+    if (store && typeof store.resolveGatewayEndpoint === 'function') {
+      return store.resolveGatewayEndpoint('/api/tutor/photo');
+    }
+    var gw = '';
+    if (typeof window !== 'undefined' && typeof window.STRICT_AI_GATEWAY_URL === 'string') {
+      gw = window.STRICT_AI_GATEWAY_URL.trim();
+    } else if (global && typeof global.STRICT_AI_GATEWAY_URL === 'string') {
+      gw = global.STRICT_AI_GATEWAY_URL.trim();
+    }
+    if (gw) {
+      if (gw.indexOf('/api/tutor') !== -1) {
+        return gw.replace(/\/api\/tutor.*$/, '/api/tutor/photo');
+      }
+      return gw.replace(/\/+$/, '') + '/api/tutor/photo';
+    }
+    if (typeof window !== 'undefined' && window.Capacitor) {
+      return 'https://strictai.onrender.com/api/tutor/photo';
+    }
+    return '/api/tutor/photo';
+  }
+
   /* ------------------------------------------------------------------------
      Curriculum Normalization & Safe Fallbacks
      ------------------------------------------------------------------------ */
@@ -1361,7 +1534,26 @@
     var [exerciseAnswers, setExerciseAnswers] = useState({});
     var [topicCompleted, setTopicCompleted] = useState(false);
     var [wakingServer, setWakingServer] = useState(false);
+    var [attachedPhoto, setAttachedPhoto] = useState(null);
+    var [photoCompressing, setPhotoCompressing] = useState(false);
+    var [photoUploading, setPhotoUploading] = useState(false);
     var activeTutorReqRef = useRef(0);
+    var fileInputRef = useRef(null);
+
+    var photoQuota = store && typeof store.getPhotoQuotaStatus === 'function'
+      ? store.getPhotoQuotaStatus()
+      : (function () {
+          var rem = typeof state.demoPhotoRemaining === 'number' ? state.demoPhotoRemaining : 2;
+          return {
+            tier: 'demo',
+            dailyLimit: 2,
+            usedToday: Math.max(0, 2 - rem),
+            remaining: Math.max(0, rem),
+            isUnlimitedDisplay: false,
+            displayLabel: Math.max(0, rem) + '/2',
+            pillLabel: 'Фото ДЗ: ' + Math.max(0, rem) + '/2'
+          };
+        })();
 
     var effectivePersonaId = isStrictLocked ? 'strict' : personaId;
     var activePersona = useMemo(function () {
@@ -1526,7 +1718,243 @@
       setMessages(isReset ? [firstTurn] : messages.concat([firstTurn]));
     }
 
+    function handlePhotoFileChange(e) {
+      var inputEl = e && e.target ? e.target : null;
+      var file = inputEl && inputEl.files && inputEl.files[0] ? inputEl.files[0] : null;
+      if (inputEl) {
+        try {
+          inputEl.value = '';
+        } catch (_resetErr) {
+          /* ignore */
+        }
+      }
+      if (!file) return;
+      setPhotoCompressing(true);
+      compressImageToJpeg(file, 1280, 0.82)
+        .then(function (compressed) {
+          var kb = Math.max(1, Math.round((compressed.sizeBytes || file.size || 1024) / 1024));
+          setAttachedPhoto({
+            dataUrl: compressed.dataUrl,
+            base64: compressed.base64,
+            mimeType: compressed.mimeType || 'image/jpeg',
+            fileName: compressed.fileName || file.name || 'homework.jpg',
+            sizeBytes: compressed.sizeBytes || file.size || 0,
+            sizeKb: kb,
+            width: compressed.width,
+            height: compressed.height
+          });
+        })
+        .catch(function (err) {
+          notifyToast(store, (err && err.message) || 'Не вдалося обробити фото');
+        })
+        .finally(function () {
+          setPhotoCompressing(false);
+        });
+    }
+
+    async function sendPhotoMessage(rawText) {
+      if (!attachedPhoto || photoUploading) return;
+      var trimmed = String(rawText || '').trim();
+      var currentPhotoQuota = store && typeof store.getPhotoQuotaStatus === 'function'
+        ? store.getPhotoQuotaStatus()
+        : photoQuota;
+
+      if (currentPhotoQuota && currentPhotoQuota.remaining <= 0) {
+        notifyToast(
+          store,
+          'Денний ліміт Фото ДЗ вичерпано (' + currentPhotoQuota.dailyLimit + '/' + currentPhotoQuota.dailyLimit + '). Оновіть StrictPass.'
+        );
+        setMessages(function (prev) {
+          return prev.concat([
+            {
+              id: 't_quota_' + Date.now(),
+              role: 'tutor',
+              personaId: activePersona.id,
+              personaName: activePersona.name,
+              source: 'local-socratic',
+              text: 'Денний ліміт перевірки зошитів по фото вичерпано (' + currentPhotoQuota.dailyLimit + '/' + currentPhotoQuota.dailyLimit + '). Перейдіть на вкладку StrictPass для розширення ліміту або опишіть задачу текстом.',
+              steps: null,
+              exercise: null
+            }
+          ]);
+        });
+        return;
+      }
+
+      var photo = attachedPhoto;
+      var displayPrompt = trimmed || 'Перевір моє розвʼязання на фото';
+      var userMsg = {
+        id: 'u_photo_' + Date.now(),
+        role: 'user',
+        text: displayPrompt,
+        photoPreviewUrl: photo.dataUrl,
+        photoName: photo.fileName,
+        photoSizeKb: photo.sizeKb
+      };
+
+      setAttachedPhoto(null);
+      if (trimmed) setInputText('');
+      setMessages(function (prev) {
+        return prev.concat([userMsg]);
+      });
+      setPhotoUploading(true);
+
+      var resolvedTopic = selectedTopic || (activeTopicObj ? activeTopicObj.title : '') || (topics[0] ? topics[0].title : '');
+      var resolvedTopicId = activeTopicObj ? activeTopicObj.id : (draft.topicId || '');
+      var apiCtx = buildTutorApiParams({
+        mode: mode,
+        subject: subject,
+        level: activeLevel,
+        topic: resolvedTopic,
+        topicId: resolvedTopicId,
+        persona: activePersona,
+        scenario: selectedScenario,
+        userText: displayPrompt,
+        history: messages
+      }, state);
+
+      var payload = {
+        imageBase64: photo.base64,
+        mimeType: photo.mimeType || 'image/jpeg',
+        subjectId: apiCtx.subjectId,
+        gradeBand: apiCtx.gradeBand,
+        userMessage: displayPrompt,
+        uid: apiCtx.uid,
+        deviceId: apiCtx.deviceId,
+        planTier: apiCtx.tier,
+        seatType: apiCtx.seatType,
+        familyId: apiCtx.familyId
+      };
+
+      var headers = { 'Content-Type': 'application/json' };
+      var authApi = global.StrictAuth || null;
+      if (authApi && typeof authApi.getIdToken === 'function') {
+        try {
+          var idToken = await authApi.getIdToken();
+          if (idToken) {
+            headers.Authorization = 'Bearer ' + idToken;
+          }
+        } catch (_tokErr) {
+          /* continue without bearer header */
+        }
+      }
+
+      var photoUrl = getTutorPhotoGatewayUrl(store);
+      try {
+        if (typeof fetch !== 'function') {
+          throw new Error('fetch_unavailable');
+        }
+        var res = await fetch(photoUrl, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(payload)
+        });
+        var data = null;
+        try {
+          data = await res.json();
+        } catch (_parseErr) {
+          data = null;
+        }
+
+        if (
+          res.status === 413 ||
+          (data && (data.reason === 'image_too_large' || data.category === 'image_too_large'))
+        ) {
+          var tooLargeMsg =
+            (data && data.message) ||
+            'Файл завеликий. Зменшіть фото до 1.5 МБ і спробуйте знову.';
+          notifyToast(store, tooLargeMsg);
+          setMessages(function (prev) {
+            return prev.concat([
+              {
+                id: 't_photo_413_' + Date.now(),
+                role: 'tutor',
+                personaId: activePersona.id,
+                personaName: activePersona.name,
+                source: 'local-socratic',
+                text: tooLargeMsg,
+                steps: null,
+                exercise: null
+              }
+            ]);
+          });
+          return;
+        }
+
+        if (data && data.blocked) {
+          setMessages(function (prev) {
+            return prev.concat([
+              {
+                id: 't_photo_blk_' + Date.now(),
+                role: 'tutor',
+                blocked: true,
+                echelon: Number(data.echelon) || 1,
+                source: 'blocked',
+                personaName: 'Щит StrictAI',
+                text: String(data.reply || data.text || data.message || 'Запит із зображенням заблоковано щитом Анти-Джейлбрейк StrictAI.').trim(),
+                steps: Array.isArray(data.steps) ? data.steps : [],
+                exercise: null
+              }
+            ]);
+          });
+          return;
+        }
+
+        if (res.ok && data && !data.fallback && (data.reply || data.text || data.message)) {
+          if (store && typeof store.consumePhotoScan === 'function') {
+            store.consumePhotoScan();
+          }
+          var visionReply = String(data.reply || data.text || data.message).trim();
+          var visionSteps = Array.isArray(data.steps) && data.steps.length ? data.steps : null;
+          setMessages(function (prev) {
+            return prev.concat([
+              {
+                id: 't_photo_' + Date.now(),
+                role: 'tutor',
+                personaId: activePersona.id,
+                personaName: activePersona.name,
+                source: 'cloud-ai',
+                isVision: true,
+                text: visionReply,
+                steps: visionSteps,
+                exercise: data.exercise || null
+              }
+            ]);
+          });
+          return;
+        }
+
+        throw new Error((data && data.error) || ('http_' + res.status));
+      } catch (_photoErr) {
+        setMessages(function (prev) {
+          return prev.concat([
+            {
+              id: 't_photo_fb_' + Date.now(),
+              role: 'tutor',
+              personaId: activePersona.id,
+              personaName: activePersona.name,
+              source: 'local-socratic',
+              isVisionFallback: true,
+              text: 'Локальний режим (Gemini Vision тимчасово недоступний): фото «' + photo.fileName + '» прийнято локально. Назвіть рядок або крок, у якому виник сумнів — перевіримо разом без готової відповіді.',
+              steps: [
+                'Перевірте перший рядок розв\'язання та область допустимих значень (ОДЗ).',
+                'Звірте знаки при перенесенні доданків або розкритті дужок.',
+                'Напишіть ваш проміжний вираз, щоб я поставив навідне запитання.'
+              ],
+              exercise: null
+            }
+          ]);
+        });
+      } finally {
+        setPhotoUploading(false);
+      }
+    }
+
     function sendUserText(rawText, actionOverride) {
+      if (attachedPhoto && (!actionOverride || actionOverride === 'user_message')) {
+        sendPhotoMessage(rawText);
+        return;
+      }
       var trimmed = String(rawText || '').trim();
       if (!trimmed && !actionOverride) return;
       var resolvedTopic = selectedTopic || (activeTopicObj ? activeTopicObj.title : '') || (topics[0] ? topics[0].title : '');
@@ -1903,8 +2331,22 @@
           if (msg.role === 'user') {
             return h(
               'div',
-              { key: msg.id, className: 'sa-bubble sa-bubble-user' },
-              msg.text
+              { key: msg.id, className: 'sa-bubble sa-bubble-user sa-stack-sm' },
+              msg.photoPreviewUrl
+                ? h(
+                    'div',
+                    { className: 'sa-bubble-photo-wrap' },
+                    h('img', {
+                      src: msg.photoPreviewUrl,
+                      alt: msg.photoName || 'Фото зошита',
+                      className: 'sa-bubble-photo-img'
+                    }),
+                    msg.photoName
+                      ? h('span', { className: 'sa-bubble-photo-meta sa-mono' }, msg.photoName + (msg.photoSizeKb ? ' · ' + msg.photoSizeKb + ' KB' : ''))
+                      : null
+                  )
+                : null,
+              h('div', null, msg.text)
             );
           }
 
@@ -1915,7 +2357,7 @@
           var badgeLabel = isBlockedMsg
             ? ('Щит Анти-Джейлбрейк · Ешелон ' + (msg.echelon || 1))
             : (msg.source === 'cloud-ai'
-              ? 'Хмарний ШІ (Захищено)'
+              ? (msg.isVision ? 'Gemini Vision (Захищено)' : 'Хмарний ШІ (Захищено)')
               : (msg.source === 'pending'
                 ? 'Шлюз ШІ...'
                 : 'Локальний Сократівський режим'));
@@ -2048,10 +2490,19 @@
           )
         : null,
 
-      /* Quick Prompt Chips */
+      /* Quick Prompt Chips + Photo Quota Status */
       h(
         'div',
         { className: 'sa-chip-scroll' },
+        h(
+          'span',
+          {
+            className: 'sa-badge sa-photo-quota-pill' + (photoQuota.remaining === 0 && !photoQuota.isUnlimitedDisplay ? ' sa-badge-warn' : ''),
+            title: photoQuota.displayLabel
+          },
+          renderIcon('camera', 12),
+          h('span', null, photoQuota.pillLabel)
+        ),
         h(
           'button',
           {
@@ -2081,15 +2532,102 @@
         )
       ),
 
+      /* Photo Upload / Vision Analysis Progress Bar */
+      photoUploading
+        ? h(
+            'div',
+            { className: 'sa-photo-progress', role: 'status', 'aria-live': 'polite' },
+            h(
+              'div',
+              { className: 'sa-row-between', style: { gap: '8px' } },
+              h(
+                'div',
+                { className: 'sa-row', style: { gap: '6px' } },
+                renderIcon('upload', 14),
+                h('span', { className: 'sa-photo-progress-label' }, 'Аналізуємо фото зошита (Gemini Vision)...')
+              ),
+              h('span', { className: 'sa-badge' }, 'Vision')
+            ),
+            h(
+              'div',
+              { className: 'sa-photo-progress-track' },
+              h('div', { className: 'sa-photo-progress-bar' })
+            )
+          )
+        : null,
+
+      /* Attached Photo Preview Bar */
+      attachedPhoto
+        ? h(
+            'div',
+            { className: 'sa-photo-preview-bar' },
+            attachedPhoto.dataUrl
+              ? h('img', {
+                  src: attachedPhoto.dataUrl,
+                  alt: attachedPhoto.fileName || 'Прев\'ю фото ДЗ',
+                  className: 'sa-photo-preview-thumb'
+                })
+              : h('div', { className: 'sa-photo-preview-thumb is-fallback' }, renderIcon('image', 18)),
+            h(
+              'div',
+              { className: 'sa-photo-preview-info' },
+              h('div', { className: 'sa-photo-preview-name' }, attachedPhoto.fileName || 'homework.jpg'),
+              h(
+                'div',
+                { className: 'sa-row-wrap', style: { gap: '6px' } },
+                h('span', { className: 'sa-muted sa-mono', style: { fontSize: '11px' } }, (attachedPhoto.sizeKb || 1) + ' KB'),
+                h('span', { className: 'sa-badge sa-photo-quota-pill' }, photoQuota.pillLabel)
+              )
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'sa-icon-btn sa-photo-remove-btn',
+                'aria-label': 'Видалити фото',
+                onClick: function () { setAttachedPhoto(null); }
+              },
+              renderIcon('x', 14)
+            )
+          )
+        : null,
+
       /* Composer Bar */
       h(
         'div',
         { className: 'sa-chat-composer' },
         h('input', {
+          ref: fileInputRef,
+          id: 'sa-photo-file-input',
+          type: 'file',
+          accept: 'image/*',
+          capture: 'environment',
+          style: { display: 'none' },
+          onChange: handlePhotoFileChange
+        }),
+        h(
+          'button',
+          {
+            id: 'sa-photo-upload-btn',
+            type: 'button',
+            className: 'sa-btn sa-btn-secondary sa-btn-sm sa-photo-upload-btn',
+            disabled: photoCompressing || photoUploading,
+            title: 'Завантажити фото зошита',
+            onClick: function () {
+              if (fileInputRef.current) {
+                fileInputRef.current.click();
+              }
+            }
+          },
+          renderIcon('camera', 16),
+          h('span', null, photoCompressing ? 'Стискаємо...' : 'Фото ДЗ')
+        ),
+        h('input', {
           type: 'text',
           className: 'sa-input',
+          style: { minWidth: 0, flex: '1 1 auto' },
           value: inputText,
-          placeholder: 'Напишіть ваш крок або запитання...',
+          placeholder: attachedPhoto ? 'Уточніть питання до фото (необов\'язково)...' : 'Напишіть ваш крок або запитання...',
           onChange: function (e) { setInputText(e.target.value); },
           onKeyDown: function (e) {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -2102,7 +2640,9 @@
           'button',
           {
             type: 'button',
-            className: 'sa-btn sa-btn-primary',
+            className: 'sa-btn sa-btn-primary sa-btn-sm',
+            style: { flexShrink: 0 },
+            disabled: photoUploading,
             onClick: function () { sendUserText(inputText, 'user_message'); }
           },
           renderIcon('send', 15),

@@ -52,6 +52,20 @@ function createMockGeminiFetch() {
   return async (url, init) => {
     const u = String(url);
     const body = init?.body ? JSON.parse(init.body) : {};
+    const hasVisionImage = Boolean(
+      body?.contents?.[0]?.parts?.some((part) => Boolean(part?.inlineData))
+    );
+    if (hasVisionImage) {
+      return makeGeminiJsonResponse(
+        JSON.stringify({
+          status: 'OK',
+          problemSummary: 'Квадратне рівняння x^2 - 5x + 6 = 0',
+          mistakeStep: 'Перевір знак перед 4ac у дискримінанті',
+          reply:
+            'На фото видно розбір квадратного рівняння. Перевір крок 2: з яким знаком ти підставив коефіцієнт c у формулу b^2 - 4ac?'
+        })
+      );
+    }
     if (
       u.includes('gemini-2.0-flash-lite') ||
       body?.generationConfig?.responseMimeType === 'application/json'
@@ -142,6 +156,8 @@ async function run() {
   }
 
   let allowExpectedTutor403 = false;
+  let allowExpectedAdmin403 = false;
+  let allowExpectedPayment502 = false;
   const consoleErrors = [];
   const pageErrors = [];
   const httpErrors = [];
@@ -172,6 +188,8 @@ async function run() {
       if (msg.type() === 'error') {
         const txt = msg.text();
         if (allowExpectedTutor403 && txt.includes('403')) return;
+        if (allowExpectedAdmin403 && (txt.includes('403') || txt.includes('401'))) return;
+        if (allowExpectedPayment502 && txt.includes('502')) return;
         consoleErrors.push(txt);
       }
     });
@@ -183,6 +201,8 @@ async function run() {
       const url = res.url();
       if (status >= 400) {
         if (allowExpectedTutor403 && url.includes('/api/tutor') && status === 403) return;
+        if (allowExpectedAdmin403 && url.includes('/api/telemetry/summary') && (status === 401 || status === 403)) return;
+        if (allowExpectedPayment502 && url.includes('/api/payments/create-invoice') && status === 502) return;
         httpErrors.push(`${status} ${url}`);
       }
     });
@@ -569,6 +589,67 @@ async function run() {
         path: path.join(SCREENSHOT_DIR, 'unified_app_tutor_shield.png'),
         fullPage: false
       });
+
+      // 5c. Tutor Photo Homework Upload (#sa-photo-file-input -> preview bar -> /api/tutor/photo -> Socratic reply)
+      const jpegDataUrl = await page.evaluate(() => {
+        const c = document.createElement('canvas');
+        c.width = 240;
+        c.height = 120;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#FAFAFA';
+        ctx.fillRect(0, 0, 240, 120);
+        ctx.strokeStyle = '#E4E4E7';
+        ctx.lineWidth = 1;
+        for (let y = 24; y < 120; y += 24) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(240, y);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#09090B';
+        ctx.font = '600 15px monospace';
+        ctx.fillText('1) x^2 - 5x + 6 = 0', 16, 44);
+        ctx.fillText('2) D = 25 + 24 = 49 ?', 16, 76);
+        return c.toDataURL('image/jpeg', 0.85);
+      });
+      const jpegBuffer = Buffer.from(jpegDataUrl.split(',')[1], 'base64');
+      await page.setInputFiles('#sa-photo-file-input', {
+        name: 'homework_quadratics.jpg',
+        mimeType: 'image/jpeg',
+        buffer: jpegBuffer
+      });
+
+      await page.waitForSelector('.sa-photo-preview-bar', { state: 'visible', timeout: 10000 });
+      const previewName = await page.textContent('.sa-photo-preview-name');
+      assert.match(previewName || '', /homework_quadratics\.jpg/);
+      await page.waitForFunction(() => {
+        const img = document.querySelector('.sa-photo-preview-thumb');
+        return Boolean(img && img.complete && img.naturalWidth > 0);
+      });
+
+      await page.fill('.sa-chat-composer input.sa-input', 'Перевір крок 2 у квадратному рівнянні');
+      await page.click('.sa-chat-composer button:has-text("Надіслати")');
+
+      await page.waitForSelector('.sa-bubble-tutor .sa-badge-ok:has-text("Gemini Vision (Захищено)")', {
+        timeout: 10000
+      });
+      await page.waitForFunction(() => {
+        const img = document.querySelector('.sa-bubble-photo-img');
+        return Boolean(img && img.complete && img.naturalWidth > 0);
+      });
+      const visionBubbleText = await page.textContent('.sa-bubble-tutor:has(.sa-badge-ok:has-text("Gemini Vision (Захищено)"))');
+      assert.match(visionBubbleText || '', /Перевір крок 2/);
+
+      const photoQuotaText = await page.textContent('.sa-photo-quota-pill');
+      assert.match(photoQuotaText || '', /1\/2/);
+
+      const photoOverflow = await page.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(photoOverflow <= 392, `Tutor photo tab overflow: scrollWidth=${photoOverflow}`);
+
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'v340_photo_tutor.png'),
+        fullPage: false
+      });
     });
 
     /* ----------------------------------------------------------------------
@@ -629,12 +710,16 @@ async function run() {
       const maxFamilyAnnualText = await page.evaluate(() => (document.body.innerText || '').replace(/\u00A0/g, ' '));
       assert.match(maxFamilyAnnualText, /24 999 грн/);
 
-      // Mandatory Consent Gate: clicking Activate BEFORE checking #sa-order-consent-checkbox MUST block order
+      // Mandatory Consent Gate: clicking Monobank pay button BEFORE checking #sa-order-consent-checkbox MUST block order
+      const payBtn = page.locator('#sa-monobank-pay-btn');
+      await payBtn.scrollIntoViewIfNeeded();
+      assert.match((await payBtn.textContent()) || '', /Оплатити через Monobank \/ Apple Pay \/ Google Pay/);
+
       const consentCheckbox = page.locator('#sa-order-consent-checkbox');
       await consentCheckbox.scrollIntoViewIfNeeded();
       assert.equal(await consentCheckbox.isChecked(), false, 'Consent checkbox must initially be unchecked');
 
-      await page.click('button:has-text("Активувати StrictPass")');
+      await payBtn.click();
       await page.waitForSelector('.sa-banner.is-danger', { state: 'visible', timeout: 5000 });
       const consentErrorText = await page.textContent('.sa-banner.is-danger');
       assert.match(
@@ -649,11 +734,37 @@ async function run() {
       });
       assert.equal(blockedOrderCheck, 0, 'Order must be blocked when consent checkbox is unchecked');
 
-      // Check #sa-order-consent-checkbox and activate StrictPass
+      // Check #sa-order-consent-checkbox and verify failed invoice (502) does NOT unlock StrictPass locally
       await consentCheckbox.check();
       assert.equal(await consentCheckbox.isChecked(), true);
-      await page.click('button:has-text("Активувати StrictPass")');
+
+      allowExpectedPayment502 = true;
+      await page.route('**/api/payments/create-invoice', (route) =>
+        route.fulfill({
+          status: 502,
+          contentType: 'application/json',
+          body: JSON.stringify({ ok: false, error: 'monobank_upstream_error' })
+        })
+      );
+      await payBtn.click();
+      await page.waitForSelector('#sa-payment-error-banner', { state: 'visible', timeout: 10000 });
+      const failedPassCheck = await page.evaluate(() => ({
+        activePass: window.StrictAuth?.getState()?.activePass || null,
+        hasConfirmBanner: Boolean(document.getElementById('sa-payment-confirmation-banner'))
+      }));
+      assert.equal(failedPassCheck.activePass, null, 'Failed invoice creation must NOT unlock StrictPass');
+      assert.equal(failedPassCheck.hasConfirmBanner, false, 'Failed invoice must NOT render confirmation banner');
+      await page.unroute('**/api/payments/create-invoice');
+      allowExpectedPayment502 = false;
+
+      // Normal sandbox server 200 unlocks preview & renders #sa-payment-confirmation-banner
+      await payBtn.click();
+      await page.waitForSelector('#sa-payment-confirmation-banner', { state: 'visible', timeout: 10000 });
       await page.waitForSelector('.sa-badge-ok:has-text("Активний")', { timeout: 10000 });
+
+      const confirmBannerText = await page.textContent('#sa-payment-confirmation-banner');
+      assert.match(confirmBannerText || '', /Замовлення StrictPass підтверджено/);
+      assert.match(confirmBannerText || '', /Invoice:\s*sbx_/);
 
       // Wait for async recordLegalConsent to persist legalConsentVersion === '2026-12-v1' in vault & state
       await page.waitForFunction(() => {
@@ -698,6 +809,14 @@ async function run() {
       await page.waitForTimeout(160);
       await page.screenshot({
         path: path.join(SCREENSHOT_DIR, 'legal_consent_wallet.png'),
+        fullPage: false
+      });
+
+      const confirmBanner = page.locator('#sa-payment-confirmation-banner');
+      await confirmBanner.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(160);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'v340_monobank_wallet.png'),
         fullPage: false
       });
 
@@ -759,15 +878,169 @@ async function run() {
           `Expected telemetry funnel.${evName} >= 1, got ${JSON.stringify(summary.funnel)}`
         );
       }
-      assert.ok(summary.aiGateway.total >= 2, `Expected aiGateway.total >= 2, got ${summary.aiGateway.total}`);
-      assert.ok(summary.aiGateway.liveOk >= 1, `Expected aiGateway.liveOk >= 1, got ${summary.aiGateway.liveOk}`);
+      assert.ok(summary.aiGateway.total >= 3, `Expected aiGateway.total >= 3, got ${summary.aiGateway.total}`);
+      assert.ok(summary.aiGateway.photoScans >= 1, `Expected aiGateway.photoScans >= 1, got ${summary.aiGateway.photoScans}`);
+      assert.ok(summary.aiGateway.liveOk >= 2, `Expected aiGateway.liveOk >= 2, got ${summary.aiGateway.liveOk}`);
       assert.ok(summary.aiGateway.echelon1Blocks >= 1, `Expected aiGateway.echelon1Blocks >= 1, got ${summary.aiGateway.echelon1Blocks}`);
+    });
+
+    /* ----------------------------------------------------------------------
+     * Protected /admin Dashboard E2E & XSS Verification
+     * ---------------------------------------------------------------------- */
+    await step('10. Protected /admin: rejects wrong key (401/403), unlocks with ADMIN_TELEMETRY_KEY, renders KPIs, funnel, photoScans & orders safely', async () => {
+      // Seed an XSS-probe client_error event to ensure admin.html renders via textContent without executing HTML
+      const xssProbePayload = '<img src=x onerror="window.__adminXssFired=true">';
+      const xssTelRes = await fetch(`${baseUrl}/api/telemetry`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: baseUrl },
+        body: JSON.stringify({
+          events: [
+            {
+              event: 'client_error',
+              platform: 'web_pwa',
+              sessionId: 'sess_xss_probe_340',
+              props: { source: 'e2e-probe.js', message: xssProbePayload }
+            }
+          ]
+        })
+      });
+      assert.equal(xssTelRes.status, 200);
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`${baseUrl}/admin`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#admin-auth-card', { state: 'visible' });
+
+      // Invalid key must trigger error alert and stay locked
+      allowExpectedAdmin403 = true;
+      await page.fill('#admin-key-input', 'wrong-admin-key-340');
+      await page.click('#admin-login-btn');
+      await page.waitForSelector('#admin-auth-error', { state: 'visible', timeout: 5000 });
+      allowExpectedAdmin403 = false;
+
+      const authErrText = await page.textContent('#admin-auth-error-text');
+      assert.match(authErrText || '', /Невірний ADMIN_TELEMETRY_KEY/);
+
+      const dashHiddenAfterFail = await page.evaluate(() => {
+        const dash = document.getElementById('admin-dashboard');
+        return !dash || getComputedStyle(dash).display === 'none';
+      });
+      assert.equal(dashHiddenAfterFail, true, 'Dashboard must remain hidden on invalid key');
+
+      // Valid key unlocks dashboard
+      await page.fill('#admin-key-input', ADMIN_TELEMETRY_KEY);
+      await page.click('#admin-login-btn');
+      await page.waitForSelector('#admin-dashboard', { state: 'visible', timeout: 10000 });
+
+      const adminAudit = await page.evaluate(() => {
+        const kpiSessions = Number((document.getElementById('kpi-sessions')?.textContent || '0').replace(/\s+/g, ''));
+        const kpiEvents = Number((document.getElementById('kpi-events')?.textContent || '0').replace(/\s+/g, ''));
+        const gwPhoto = Number((document.getElementById('gw-photo')?.textContent || '0').replace(/\s+/g, ''));
+        const gwTotal = Number((document.getElementById('gw-total')?.textContent || '0').replace(/\s+/g, ''));
+        const funnelRows = document.querySelectorAll('#funnel-tbody tr').length;
+        const ordersText = (document.getElementById('orders-tbody')?.textContent || '').replace(/\u00A0/g, ' ');
+        const errorsText = document.getElementById('errors-tbody')?.textContent || '';
+        const xssImgs = document.querySelectorAll('#errors-tbody img, #orders-tbody img').length;
+        const bodyText = document.body.innerText || '';
+        return {
+          kpiSessions,
+          kpiEvents,
+          gwPhoto,
+          gwTotal,
+          funnelRows,
+          ordersText,
+          errorsText,
+          xssImgs,
+          xssFired: Boolean(window.__adminXssFired),
+          hasEmoji: /[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u.test(bodyText)
+        };
+      });
+
+      assert.ok(adminAudit.kpiSessions >= 1, `Expected kpiSessions >= 1, got ${adminAudit.kpiSessions}`);
+      assert.ok(adminAudit.kpiEvents >= 1, `Expected kpiEvents >= 1, got ${adminAudit.kpiEvents}`);
+      assert.ok(adminAudit.gwPhoto >= 1, `Expected photoScans >= 1 in /admin, got ${adminAudit.gwPhoto}`);
+      assert.ok(adminAudit.gwTotal >= 3, `Expected gwTotal >= 3, got ${adminAudit.gwTotal}`);
+      assert.equal(adminAudit.funnelRows, 7, 'Conversion funnel must render 7 rows');
+      assert.match(adminAudit.ordersText, /24 999/, 'strictPassOrders table must display created 24 999 UAH order');
+      assert.match(adminAudit.ordersText, /sandbox/i, 'strictPassOrders table must display sandbox mode');
+      assert.ok(adminAudit.errorsText.includes('<img src=x'), 'XSS probe string should render safely as escaped text');
+      assert.equal(adminAudit.xssImgs, 0, 'XSS probe must not inject raw <img> DOM elements');
+      assert.equal(adminAudit.xssFired, false, 'XSS onerror handler must never execute');
+      assert.equal(adminAudit.hasEmoji, false, '/admin dashboard must contain 0 emojis');
+
+      await page.waitForTimeout(160);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'v340_admin_dashboard.png'),
+        fullPage: false
+      });
+
+      // Verify ?payment=return&orderId=... queries /api/payments/order-status and shows pending status without self-activating
+      const pendingInvRes = await fetch(`${baseUrl}/api/payments/create-invoice`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: baseUrl },
+        body: JSON.stringify({
+          tier: 'pro',
+          seatType: 'individual',
+          billingCycle: 'monthly',
+          uid: 'e2e_pending_return_user',
+          legalConsentVersion: '2026-12-v1'
+        })
+      });
+      assert.equal(pendingInvRes.status, 200);
+      const pendingInv = await pendingInvRes.json();
+
+      // Verify real server order-status endpoint returns status: 'pending', paid: false
+      const realOrderStatusRes = await fetch(
+        `${baseUrl}/api/payments/order-status?orderId=${encodeURIComponent(pendingInv.orderId)}`
+      );
+      assert.equal(realOrderStatusRes.status, 200);
+      const realOrderStatus = await realOrderStatusRes.json();
+      assert.equal(realOrderStatus.ok, true);
+      assert.equal(realOrderStatus.paid, false);
+      assert.equal(realOrderStatus.status, 'pending');
+
+      const returnCtx = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        locale: 'uk-UA'
+      });
+      const returnPage = await returnCtx.newPage();
+      let sawOrderStatusReq = false;
+      await returnPage.route('**/api/payments/order-status*', (route) => {
+        sawOrderStatusReq = true;
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ok: true,
+            orderId: pendingInv.orderId,
+            invoiceId: 'mono_pending_e2e',
+            status: 'pending',
+            paid: false,
+            mode: 'live',
+            tier: 'pro',
+            seatType: 'individual',
+            billingCycle: 'monthly',
+            amountUah: 1099
+          })
+        });
+      });
+      await returnPage.goto(`${baseUrl}/app/?payment=return&orderId=${encodeURIComponent(pendingInv.orderId)}`, {
+        waitUntil: 'domcontentloaded'
+      });
+      await returnPage.waitForSelector('#sa-payment-confirmation-banner', { state: 'visible', timeout: 10000 });
+      await returnPage.waitForFunction(() => {
+        const el = document.getElementById('sa-payment-confirmation-banner');
+        return Boolean(el && /Очікуємо підтвердження оплати від Monobank/.test(el.textContent || ''));
+      }, { timeout: 10000 });
+      assert.equal(sawOrderStatusReq, true, 'Expected ?payment=return&orderId=... to query /api/payments/order-status');
+      const returnActivePass = await returnPage.evaluate(() => window.StrictAuth?.getState()?.activePass || null);
+      assert.equal(returnActivePass, null, 'Unpaid order return must NOT self-activate activePass');
+      await returnCtx.close();
     });
 
     /* ----------------------------------------------------------------------
      * Final zero-error audit across entire journey
      * ---------------------------------------------------------------------- */
-    await step('10. Zero console errors, zero uncaught pageerrors, zero unexpected HTTP >=400 errors', async () => {
+    await step('11. Zero console errors, zero uncaught pageerrors, zero unexpected HTTP >=400 errors', async () => {
       assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join(' | ')}`);
       assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors.join(' | ')}`);
       assert.deepEqual(httpErrors, [], `HTTP >=400 errors: ${httpErrors.join(' | ')}`);

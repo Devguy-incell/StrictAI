@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#F6F6F7" />
+  <title>Адмін-панель телеметрії — StrictAI</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2309090B' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z'/%3E%3Cpath d='M8.5 11.2H9.6M14.4 11.2H15.5'/%3E%3Cpath d='M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z'/%3E%3Cpath d='M12 15.6V17'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/landing.css" />
+  <style>
+    .sa-admin-main {
+      padding: 36px 0 72px;
+      min-height: calc(100vh - 180px);
+    }
+
+    .sa-admin-auth-wrap {
+      max-width: 460px;
+      margin: 44px auto 24px;
+    }
+
+    .sa-admin-auth-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-xl);
+      padding: 28px;
+      box-shadow: var(--shadow-lg);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .sa-admin-auth-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .sa-admin-icon-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-subtle);
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .sa-admin-auth-title {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .sa-admin-auth-sub {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ink-secondary);
+      line-height: 1.5;
+    }
+
+    .sa-admin-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .sa-admin-field-label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+      margin-bottom: 6px;
+    }
+
+    .sa-admin-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sa-admin-input-wrap .sl-input {
+      height: 42px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+
+    .sa-admin-alert {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--status-danger-border);
+      background-color: var(--status-danger-bg);
+      color: var(--status-danger);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.45;
+    }
+
+    .sa-admin-alert .sl-icon {
+      margin-top: 2px;
+    }
+
+    .sa-admin-alert.is-warn {
+      border-color: var(--status-warn-border);
+      background-color: var(--status-warn-bg);
+      color: var(--status-warn);
+    }
+
+    .sa-admin-dashboard {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .sa-admin-topbar {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-xl);
+      padding: 20px 24px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .sa-admin-title {
+      margin: 4px 0 4px;
+      font-size: clamp(21px, 2.5vw, 26px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.18;
+    }
+
+    .sa-admin-meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--ink-muted);
+    }
+
+    .sa-admin-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sa-admin-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .sa-admin-kpi-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .sa-admin-kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+    }
+
+    .sa-admin-kpi-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--ink-primary);
+      overflow-wrap: anywhere;
+    }
+
+    .sa-admin-kpi-sub {
+      font-size: 12px;
+      color: var(--ink-secondary);
+    }
+
+    .sa-admin-section {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-xl);
+      padding: 22px 24px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .sa-admin-section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sa-admin-section-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .sa-admin-section-sub {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--ink-muted);
+    }
+
+    .sa-admin-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      background-color: var(--bg-canvas);
+    }
+
+    .sa-admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      text-align: left;
+    }
+
+    .sa-admin-table th {
+      padding: 10px 14px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+      background-color: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-hairline);
+      white-space: nowrap;
+    }
+
+    .sa-admin-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      color: var(--ink-primary);
+      vertical-align: middle;
+    }
+
+    .sa-admin-table tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .sa-admin-table tbody tr {
+      background-color: var(--bg-surface);
+    }
+
+    .sa-admin-table tbody tr:hover {
+      background-color: var(--bg-subtle);
+    }
+
+    .sa-admin-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .sa-admin-bar-cell {
+      min-width: 160px;
+    }
+
+    .sa-admin-bar-track {
+      width: 100%;
+      height: 8px;
+      border-radius: var(--radius-pill);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+    }
+
+    .sa-admin-bar-svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .sa-admin-gateway-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .sa-admin-stat-tile {
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-canvas);
+      border-radius: var(--radius-md);
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .sa-admin-stat-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+    }
+
+    .sa-admin-stat-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+
+    .sa-admin-platform-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding-top: 4px;
+    }
+
+    .sa-admin-empty {
+      text-align: center;
+      color: var(--ink-muted);
+      padding: 24px 14px !important;
+      font-size: 13px;
+    }
+
+    .sa-admin-badge-warn {
+      color: var(--status-warn);
+      background-color: var(--status-warn-bg);
+      border-color: var(--status-warn-border);
+    }
+
+    .sa-admin-error-msg {
+      max-width: 440px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      word-break: break-word;
+    }
+
+    @media (max-width: 1100px) {
+      .sa-admin-kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .sa-admin-gateway-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .sa-admin-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .sa-admin-gateway-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .sa-admin-topbar,
+      .sa-admin-section {
+        padding: 18px 16px;
+      }
+    }
+
+    @media (max-width: 460px) {
+      .sa-admin-kpi-grid,
+      .sa-admin-gateway-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="sl-header">
+    <div class="sl-container sl-header-inner">
+      <a href="/" class="sl-brand">
+        <span class="sl-brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z"/>
+            <path d="M8.5 11.2H9.6M14.4 11.2H15.5"/>
+            <path d="M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z"/>
+            <path d="M12 15.6V17"/>
+          </svg>
+        </span>
+        <span>StrictAI</span>
+      </a>
+
+      <nav class="sl-nav" aria-label="Навігація">
+        <a href="/">Головна</a>
+        <a href="/app/?demo=1">Застосунок</a>
+        <span class="sl-badge sl-mono">ADMIN TELEMETRY</span>
+      </nav>
+
+      <div class="sl-header-actions">
+        <button type="button" id="sl-theme-toggle" class="sl-icon-btn" aria-label="Увімкнути темну тему">
+          <span class="sl-icon" data-icon="moon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6A8.5 8.5 0 1 0 20.4 14.6Z"/>
+            </svg>
+          </span>
+          <span class="sl-icon" data-icon="sun" style="display:none;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2V4.2M12 19.8V22M4.93 4.93L6.49 6.49M17.51 17.51L19.07 19.07M2 12H4.2M19.8 12H22M4.93 19.07L6.49 17.51M17.51 6.49L19.07 4.93"/>
+            </svg>
+          </span>
+        </button>
+        <a href="/" class="sl-btn sl-btn-secondary sl-btn-sm">
+          <span>На головну</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="sa-admin-main">
+    <div class="sl-container">
+      <!-- Auth Gate Card -->
+      <section id="admin-auth-card" class="sa-admin-auth-wrap" aria-label="Вхід у панель телеметрії">
+        <div class="sa-admin-auth-card">
+          <div class="sa-admin-auth-head">
+            <span class="sa-admin-icon-box" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/>
+                <path d="M8 10.5V7.5A4 4 0 0 1 16 7.5V10.5"/>
+              </svg>
+            </span>
+            <div>
+              <span class="sl-badge sl-mono" style="margin-bottom:8px;">RESTRICTED ACCESS</span>
+              <h1 class="sa-admin-auth-title">Панель аналітики StrictAI</h1>
+              <p class="sa-admin-auth-sub">
+                Доступ захищено серверним ключем <span class="sl-mono">ADMIN_TELEMETRY_KEY</span>. Ключ зберігається лише у <span class="sl-mono">sessionStorage</span> поточної вкладки.
+              </p>
+            </div>
+          </div>
+
+          <form id="admin-auth-form" class="sa-admin-form" autocomplete="off">
+            <div>
+              <label for="admin-key-input" class="sa-admin-field-label">Ключ адміністратора</label>
+              <div class="sa-admin-input-wrap">
+                <input
+                  type="password"
+                  id="admin-key-input"
+                  class="sl-input"
+                  placeholder="Введіть ADMIN_TELEMETRY_KEY"
+                  required
+                />
+                <button type="button" id="admin-key-toggle" class="sl-icon-btn" aria-label="Показати ключ">
+                  <span class="sl-icon" data-eye="show">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/>
+                      <circle cx="12" cy="12" r="3"/>
+                    </svg>
+                  </span>
+                  <span class="sl-icon" data-eye="hide" style="display:none;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M3 3l18 18"/>
+                      <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+                      <path d="M9.4 5.2A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a17.6 17.6 0 0 1-3.3 4.3"/>
+                      <path d="M6.6 6.6A17.7 17.7 0 0 0 2 12s3.6 7 10 7a10.5 10.5 0 0 0 4.3-.9"/>
+                    </svg>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div id="admin-auth-error" class="sa-admin-alert" role="alert" style="display:none;">
+              <span class="sl-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9.25"/>
+                  <path d="M12 8v5M12 16h.01"/>
+                </svg>
+              </span>
+              <span id="admin-auth-error-text"></span>
+            </div>
+
+            <button type="submit" id="admin-login-btn" class="sl-btn sl-btn-primary" style="width:100%;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                <path d="M10 17l5-5-5-5"/>
+                <path d="M15 12H3"/>
+              </svg>
+              <span>Увійти в панель</span>
+            </button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Protected Admin Dashboard -->
+      <section id="admin-dashboard" class="sa-admin-dashboard" style="display:none;" aria-label="Аналітика та моніторинг StrictAI">
+        <div class="sa-admin-topbar">
+          <div>
+            <span class="sl-eyebrow">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 3v18h18"/>
+                <path d="M7 15l4-4 3 3 5-6"/>
+              </svg>
+              <span>TELEMETRY · AI GATEWAY · STRICTPASS ORDERS</span>
+            </span>
+            <h1 class="sa-admin-title">Операційна панель StrictAI</h1>
+            <div class="sa-admin-meta-line">
+              <span>Версія: <strong id="admin-meta-version" class="sl-mono">—</strong></span>
+              <span>Аптайм: <strong id="admin-meta-uptime" class="sl-mono">—</strong></span>
+              <span>Оновлено: <strong id="admin-meta-updated" class="sl-mono">—</strong></span>
+            </div>
+          </div>
+
+          <div class="sa-admin-actions">
+            <button type="button" id="admin-refresh-btn" class="sl-btn sl-btn-secondary sl-btn-sm">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                <path d="M21 3v6h-6"/>
+              </svg>
+              <span>Оновити</span>
+            </button>
+            <button type="button" id="admin-logout-btn" class="sl-btn sl-btn-primary sl-btn-sm">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                <path d="M16 17l5-5-5-5"/>
+                <path d="M21 12H9"/>
+              </svg>
+              <span>Вийти</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="admin-runtime-error" class="sa-admin-alert is-warn" role="alert" style="display:none;">
+          <span class="sl-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3L21 19H3L12 3Z"/>
+              <path d="M12 9v4M12 16.5h.01"/>
+            </svg>
+          </span>
+          <span id="admin-runtime-error-text"></span>
+        </div>
+
+        <!-- 1. KPI Row -->
+        <div class="sa-admin-kpi-grid">
+          <article class="sa-admin-kpi-card">
+            <div class="sa-admin-kpi-head">
+              <span>Унікальні сесії</span>
+              <span class="sl-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+              </span>
+            </div>
+            <div id="kpi-sessions" class="sa-admin-kpi-val">0</div>
+            <div id="kpi-sessions-sub" class="sa-admin-kpi-sub">Анонімні sessionId</div>
+          </article>
+
+          <article class="sa-admin-kpi-card">
+            <div class="sa-admin-kpi-head">
+              <span>Всього подій</span>
+              <span class="sl-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                </svg>
+              </span>
+            </div>
+            <div id="kpi-events" class="sa-admin-kpi-val">0</div>
+            <div id="kpi-events-sub" class="sa-admin-kpi-sub">Telemetry SDK без PII</div>
+          </article>
+
+          <article class="sa-admin-kpi-card">
+            <div class="sa-admin-kpi-head">
+              <span>Блокувань AI (E1/E2)</span>
+              <span class="sl-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2.75L4.5 5.8V11.6C4.5 16.4 7.7 20.2 12 21.5C16.3 20.2 19.5 16.4 19.5 11.6V5.8L12 2.75Z"/>
+                  <path d="M9.5 9.5l5 5M14.5 9.5l-5 5"/>
+                </svg>
+              </span>
+            </div>
+            <div id="kpi-blocks" class="sa-admin-kpi-val">0</div>
+            <div id="kpi-blocks-sub" class="sa-admin-kpi-sub sl-mono">E1: 0 · E2: 0</div>
+          </article>
+
+          <article class="sa-admin-kpi-card">
+            <div class="sa-admin-kpi-head">
+              <span>Середній Cold Start (мс)</span>
+              <span class="sl-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9.25"/>
+                  <path d="M12 7v5l3.5 2"/>
+                </svg>
+              </span>
+            </div>
+            <div id="kpi-coldstart" class="sa-admin-kpi-val">0 мс</div>
+            <div class="sa-admin-kpi-sub">Прогрів /health при старті</div>
+          </article>
+
+          <article class="sa-admin-kpi-card">
+            <div class="sa-admin-kpi-head">
+              <span>Статус сховища</span>
+              <span class="sl-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <ellipse cx="12" cy="6" rx="8" ry="3"/>
+                  <path d="M4 6v6c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/>
+                  <path d="M4 12v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>
+                </svg>
+              </span>
+            </div>
+            <div id="kpi-storage-wrap">
+              <span id="kpi-storage-badge" class="sl-badge sl-mono">In-Memory</span>
+            </div>
+            <div id="kpi-storage-sub" class="sa-admin-kpi-sub">Локальний буфер процесу</div>
+          </article>
+        </div>
+
+        <!-- 2. Conversion Funnel -->
+        <section class="sa-admin-section">
+          <div class="sa-admin-section-head">
+            <div>
+              <h2 class="sa-admin-section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3 5h18l-7 8v5l-4 2v-7L3 5Z"/>
+                </svg>
+                <span>Воронка конверсії</span>
+              </h2>
+              <p class="sa-admin-section-sub">
+                Шлях користувача: <span class="sl-mono">landing -&gt; /app/ -&gt; onboarding -&gt; tutor -&gt; nmt -&gt; strictpass -&gt; paid</span>
+              </p>
+            </div>
+            <span id="funnel-overall-badge" class="sl-badge sl-mono">0% landing -&gt; paid</span>
+          </div>
+
+          <div class="sa-admin-table-wrap">
+            <table class="sa-admin-table">
+              <thead>
+                <tr>
+                  <th>Крок</th>
+                  <th>Подія</th>
+                  <th>Подій / Сесій</th>
+                  <th>Пропорція</th>
+                  <th>Крок-до-кроку %</th>
+                  <th>Від старту %</th>
+                </tr>
+              </thead>
+              <tbody id="funnel-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 3. AI Gateway & Anti-Cheat Stats -->
+        <section class="sa-admin-section">
+          <div class="sa-admin-section-head">
+            <div>
+              <h2 class="sa-admin-section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 2.75L4.5 5.8V11.6C4.5 16.4 7.7 20.2 12 21.5C16.3 20.2 19.5 16.4 19.5 11.6V5.8L12 2.75Z"/>
+                  <path d="M8.8 12.2L11 14.4L15.4 9.8"/>
+                </svg>
+                <span>AI Gateway &amp; Анти-чит статистика</span>
+              </h2>
+              <p class="sa-admin-section-sub">
+                Показники 3-ешелонного шлюзу <span class="sl-mono">/api/tutor</span>, фото-сканів та платформ доступу
+              </p>
+            </div>
+          </div>
+
+          <div class="sa-admin-gateway-grid">
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">Total requests</span>
+              <span id="gw-total" class="sa-admin-stat-val">0</span>
+            </div>
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">Live OK</span>
+              <span id="gw-live-ok" class="sa-admin-stat-val">0</span>
+            </div>
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">Echelon 1 blocks</span>
+              <span id="gw-e1" class="sa-admin-stat-val">0</span>
+            </div>
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">Echelon 2 blocks</span>
+              <span id="gw-e2" class="sa-admin-stat-val">0</span>
+            </div>
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">Photo scans</span>
+              <span id="gw-photo" class="sa-admin-stat-val">0</span>
+            </div>
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">Fallbacks</span>
+              <span id="gw-fallbacks" class="sa-admin-stat-val">0</span>
+            </div>
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">Avg Latency</span>
+              <span id="gw-latency" class="sa-admin-stat-val">0 мс</span>
+            </div>
+          </div>
+
+          <div id="admin-platform-strip" class="sa-admin-platform-strip"></div>
+        </section>
+
+        <!-- 4. Top Client Errors -->
+        <section class="sa-admin-section">
+          <div class="sa-admin-section-head">
+            <div>
+              <h2 class="sa-admin-section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3L21 19H3L12 3Z"/>
+                  <path d="M12 9v4M12 16.5h.01"/>
+                </svg>
+                <span>Топ клієнтських помилок (<span class="sl-mono">topClientErrors</span>)</span>
+              </h2>
+              <p class="sa-admin-section-sub">Санітизовані повідомлення про збої клієнта без персональних даних</p>
+            </div>
+            <span id="errors-count-badge" class="sl-badge sl-mono">0 записів</span>
+          </div>
+
+          <div class="sa-admin-table-wrap">
+            <table class="sa-admin-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Повідомлення</th>
+                  <th>Джерело</th>
+                  <th>Кількість</th>
+                  <th>Востаннє</th>
+                </tr>
+              </thead>
+              <tbody id="errors-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 5. Recent StrictPass Orders -->
+        <section class="sa-admin-section">
+          <div class="sa-admin-section-head">
+            <div>
+              <h2 class="sa-admin-section-title">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="2.5" y="5" width="19" height="14" rx="2.5"/>
+                  <path d="M2.5 9.5H21.5"/>
+                  <path d="M6.5 14.5H10.5"/>
+                </svg>
+                <span>Останні заявки <span class="sl-mono">strictPassOrders</span></span>
+              </h2>
+              <p class="sa-admin-section-sub">Останні чекаути та замовлення StrictPass (Monobank / Apple Pay / Google Pay / Demo)</p>
+            </div>
+            <span id="orders-count-badge" class="sl-badge sl-mono">0 заявок</span>
+          </div>
+
+          <div class="sa-admin-table-wrap">
+            <table class="sa-admin-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Тариф</th>
+                  <th>Формат</th>
+                  <th>Цикл</th>
+                  <th>Сума (грн)</th>
+                  <th>Режим</th>
+                  <th>Статус</th>
+                  <th>Час</th>
+                </tr>
+              </thead>
+              <tbody id="orders-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <footer class="sl-footer">
+    <div class="sl-container sl-footer-grid">
+      <div>
+        <div class="sl-brand" style="margin-bottom:8px;">
+          <span class="sl-brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z"/>
+              <path d="M8.5 11.2H9.6M14.4 11.2H15.5"/>
+              <path d="M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z"/>
+            </svg>
+          </span>
+          <span>StrictAI Admin</span>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--ink-muted);max-width:460px;">
+          Закритий інтерфейс операційної аналітики. Вміст сторінки захищено заголовком авторизації <span class="sl-mono">X-Admin-Key</span>.
+        </p>
+      </div>
+
+      <div class="sl-footer-links">
+        <a href="/">Головна сторінка (/)</a>
+        <a href="/app/?demo=1">Демо у браузері (/app/?demo=1)</a>
+        <a href="/offer">Публічна оферта</a>
+        <a href="/privacy">Політика конфіденційності</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var THEME_KEY = 'strictai_landing_theme';
+      var ADMIN_KEY_STORAGE = 'strictai_admin_key';
+      var SUMMARY_ENDPOINT = '/api/telemetry/summary';
+
+      var activeKey = '';
+      var isLoading = false;
+
+      function getEl(id) {
+        return document.getElementById(id);
+      }
+
+      function formatInt(val) {
+        var n = Math.round(Number(val) || 0);
+        return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      }
+
+      function formatPct(num, den) {
+        if (!den || den <= 0) return '0%';
+        var pct = Math.round((num / den) * 1000) / 10;
+        return pct + '%';
+      }
+
+      function formatDuration(sec) {
+        var s = Math.max(0, Math.floor(Number(sec) || 0));
+        var h = Math.floor(s / 3600);
+        var m = Math.floor((s % 3600) / 60);
+        var rem = s % 60;
+        if (h > 0) return h + 'г ' + m + 'хв ' + rem + 'с';
+        if (m > 0) return m + 'хв ' + rem + 'с';
+        return rem + 'с';
+      }
+
+      function formatTimestamp(raw) {
+        if (!raw) return '—';
+        var d = typeof raw === 'number' ? new Date(raw) : new Date(String(raw));
+        if (isNaN(d.getTime())) return String(raw);
+        try {
+          return d.toLocaleString('uk-UA', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          });
+        } catch (_err) {
+          return d.toISOString();
+        }
+      }
+
+      function applyTheme(theme) {
+        var resolved = theme === 'dark' ? 'dark' : 'light';
+        var root = document.documentElement;
+        root.classList.add('sl-theme-switching');
+        root.setAttribute('data-theme', resolved);
+        void root.offsetHeight;
+        root.classList.remove('sl-theme-switching');
+
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute('content', resolved === 'dark' ? '#09090B' : '#F6F6F7');
+        }
+        try {
+          window.localStorage.setItem(THEME_KEY, resolved);
+        } catch (_err) {
+          /* ignore */
+        }
+
+        var btn = getEl('sl-theme-toggle');
+        if (btn) {
+          btn.setAttribute('aria-label', resolved === 'dark' ? 'Увімкнути світлу тему' : 'Увімкнути темну тему');
+          var sunEl = btn.querySelector('[data-icon="sun"]');
+          var moonEl = btn.querySelector('[data-icon="moon"]');
+          if (sunEl) sunEl.style.display = resolved === 'dark' ? 'inline-flex' : 'none';
+          if (moonEl) moonEl.style.display = resolved === 'dark' ? 'none' : 'inline-flex';
+        }
+      }
+
+      function readStoredKey() {
+        try {
+          return String(window.sessionStorage.getItem(ADMIN_KEY_STORAGE) || '').trim();
+        } catch (_err) {
+          return '';
+        }
+      }
+
+      function writeStoredKey(key) {
+        try {
+          window.sessionStorage.setItem(ADMIN_KEY_STORAGE, key);
+        } catch (_err) {
+          /* ignore */
+        }
+      }
+
+      function clearStoredKey() {
+        activeKey = '';
+        try {
+          window.sessionStorage.removeItem(ADMIN_KEY_STORAGE);
+        } catch (_err) {
+          /* ignore */
+        }
+      }
+
+      function showAuthError(msg) {
+        var box = getEl('admin-auth-error');
+        var text = getEl('admin-auth-error-text');
+        if (!box || !text) return;
+        if (msg) {
+          text.textContent = msg;
+          box.style.display = 'flex';
+        } else {
+          text.textContent = '';
+          box.style.display = 'none';
+        }
+      }
+
+      function showRuntimeError(msg) {
+        var box = getEl('admin-runtime-error');
+        var text = getEl('admin-runtime-error-text');
+        if (!box || !text) return;
+        if (msg) {
+          text.textContent = msg;
+          box.style.display = 'flex';
+        } else {
+          text.textContent = '';
+          box.style.display = 'none';
+        }
+      }
+
+      function lockDashboard(errorMsg) {
+        clearStoredKey();
+        var authCard = getEl('admin-auth-card');
+        var dash = getEl('admin-dashboard');
+        var input = getEl('admin-key-input');
+        if (dash) dash.style.display = 'none';
+        if (authCard) authCard.style.display = 'block';
+        if (input) {
+          input.value = '';
+          input.type = 'password';
+        }
+        var toggleBtn = getEl('admin-key-toggle');
+        if (toggleBtn) {
+          var showEye = toggleBtn.querySelector('[data-eye="show"]');
+          var hideEye = toggleBtn.querySelector('[data-eye="hide"]');
+          if (showEye) showEye.style.display = 'inline-flex';
+          if (hideEye) hideEye.style.display = 'none';
+        }
+        clearTables();
+        showRuntimeError('');
+        showAuthError(errorMsg || '');
+      }
+
+      function clearTables() {
+        ['funnel-tbody', 'errors-tbody', 'orders-tbody', 'admin-platform-strip'].forEach(function (id) {
+          var el = getEl(id);
+          if (el) el.innerHTML = '';
+        });
+      }
+
+      function createBarSvg(pct) {
+        var safePct = Math.max(0, Math.min(100, Number(pct) || 0));
+        var svgNS = 'http://www.w3.org/2000/svg';
+        var track = document.createElement('div');
+        track.className = 'sa-admin-bar-track';
+
+        var svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('class', 'sa-admin-bar-svg');
+        svg.setAttribute('viewBox', '0 0 100 8');
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.setAttribute('aria-hidden', 'true');
+
+        var fill = document.createElementNS(svgNS, 'rect');
+        fill.setAttribute('x', '0');
+        fill.setAttribute('y', '0');
+        fill.setAttribute('height', '8');
+        fill.setAttribute('width', safePct.toFixed(1));
+        fill.setAttribute('rx', '4');
+        fill.setAttribute('fill', 'currentColor');
+        svg.style.color = 'var(--ink-primary)';
+
+        svg.appendChild(fill);
+        track.appendChild(svg);
+        return track;
+      }
+
+      function resolveStorageInfo(data) {
+        var raw = String(
+          data.storageBackend ||
+          data.storageMode ||
+          data.storageStatus ||
+          data.storage ||
+          data.persistence ||
+          ''
+        ).toLowerCase();
+        var isRedis =
+          data.redisConfigured === true ||
+          data.upstash === true ||
+          data.upstashRedis === true ||
+          raw.indexOf('redis') !== -1 ||
+          raw.indexOf('upstash') !== -1;
+
+        return {
+          isRedis: isRedis,
+          label: isRedis ? 'Upstash Redis' : 'In-Memory',
+          sub: isRedis ? 'Персистентне REST-сховище активне' : 'Тимчасове сховище у памʼяті процесу'
+        };
+      }
+
+      function renderFunnel(data) {
+        var tbody = getEl('funnel-tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        var f = data.funnel && typeof data.funnel === 'object' ? data.funnel : {};
+        var orders = Array.isArray(data.strictPassOrders)
+          ? data.strictPassOrders
+          : (Array.isArray(data.orders) ? data.orders : []);
+
+        var paidFromOrders = 0;
+        for (var i = 0; i < orders.length; i++) {
+          var st = String((orders[i] && orders[i].status) || '').toLowerCase();
+          if (st === 'paid' || st === 'success' || st === 'active' || st === 'completed') {
+            paidFromOrders += 1;
+          }
+        }
+
+        var paidCount = 0;
+        var paidEventKey = 'strictpass_paid';
+        if (typeof f.strictpass_paid === 'number') {
+          paidCount = f.strictpass_paid;
+        } else if (typeof f.strictpass_order_paid === 'number') {
+          paidCount = f.strictpass_order_paid;
+          paidEventKey = 'strictpass_order_paid';
+        } else if (typeof f.payment_paid === 'number') {
+          paidCount = f.payment_paid;
+          paidEventKey = 'payment_paid';
+        } else if (paidFromOrders > 0) {
+          paidCount = paidFromOrders;
+          paidEventKey = 'strictPassOrders (paid)';
+        } else {
+          paidCount = Number(f.strictpass_order_created || 0);
+          paidEventKey = 'strictpass_order_created';
+        }
+
+        var steps = [
+          { stage: '1. landing', eventKey: 'landing_view', count: Number(f.landing_view || 0) },
+          { stage: '2. /app/', eventKey: 'app_boot', count: Number(f.app_boot || 0) },
+          { stage: '3. onboarding', eventKey: 'onboarding_complete', count: Number(f.onboarding_complete || 0) },
+          { stage: '4. tutor', eventKey: 'tutor_message_sent', count: Number(f.tutor_message_sent || 0) },
+          { stage: '5. nmt', eventKey: 'nmt_exam_started', count: Number(f.nmt_exam_started || 0) },
+          { stage: '6. strictpass', eventKey: 'strictpass_viewed', count: Number(f.strictpass_viewed || 0) },
+          { stage: '7. paid', eventKey: paidEventKey, count: paidCount }
+        ];
+
+        var maxCount = 0;
+        for (var m = 0; m < steps.length; m++) {
+          if (steps[m].count > maxCount) maxCount = steps[m].count;
+        }
+        var baseline = steps[0].count;
+
+        var overallBadge = getEl('funnel-overall-badge');
+        if (overallBadge) {
+          overallBadge.textContent = formatPct(paidCount, baseline) + ' landing -> paid';
+        }
+
+        for (var idx = 0; idx < steps.length; idx++) {
+          var step = steps[idx];
+          var prevCount = idx === 0 ? step.count : steps[idx - 1].count;
+          var stepPct = idx === 0 ? (step.count > 0 ? '100%' : '—') : formatPct(step.count, prevCount);
+          var fromStartPct = idx === 0 ? (step.count > 0 ? '100%' : '—') : formatPct(step.count, baseline);
+          var barWidth = maxCount > 0 ? (step.count / maxCount) * 100 : 0;
+
+          var tr = document.createElement('tr');
+
+          var tdStage = document.createElement('td');
+          tdStage.style.fontWeight = '600';
+          tdStage.textContent = step.stage;
+
+          var tdEvent = document.createElement('td');
+          tdEvent.className = 'sl-mono';
+          tdEvent.style.color = 'var(--ink-secondary)';
+          tdEvent.textContent = step.eventKey;
+
+          var tdCount = document.createElement('td');
+          tdCount.className = 'sa-admin-num';
+          tdCount.style.fontWeight = '700';
+          tdCount.textContent = formatInt(step.count);
+
+          var tdBar = document.createElement('td');
+          tdBar.className = 'sa-admin-bar-cell';
+          tdBar.appendChild(createBarSvg(barWidth));
+
+          var tdStepPct = document.createElement('td');
+          tdStepPct.className = 'sa-admin-num';
+          tdStepPct.textContent = stepPct;
+
+          var tdStartPct = document.createElement('td');
+          tdStartPct.className = 'sa-admin-num';
+          tdStartPct.textContent = fromStartPct;
+
+          tr.appendChild(tdStage);
+          tr.appendChild(tdEvent);
+          tr.appendChild(tdCount);
+          tr.appendChild(tdBar);
+          tr.appendChild(tdStepPct);
+          tr.appendChild(tdStartPct);
+          tbody.appendChild(tr);
+        }
+      }
+
+      function renderGateway(data) {
+        var gw = data.aiGateway && typeof data.aiGateway === 'object' ? data.aiGateway : {};
+        var f = data.funnel && typeof data.funnel === 'object' ? data.funnel : {};
+
+        var photoScans =
+          gw.photoScans !== undefined ? gw.photoScans :
+          (gw.photo_scans !== undefined ? gw.photo_scans :
+          (gw.visionScans !== undefined ? gw.visionScans :
+          (gw.vision !== undefined ? gw.vision : (f.photo_scan_used || 0))));
+
+        var totalEl = getEl('gw-total');
+        var liveEl = getEl('gw-live-ok');
+        var e1El = getEl('gw-e1');
+        var e2El = getEl('gw-e2');
+        var photoEl = getEl('gw-photo');
+        var fbEl = getEl('gw-fallbacks');
+        var latEl = getEl('gw-latency');
+
+        if (totalEl) totalEl.textContent = formatInt(gw.total || 0);
+        if (liveEl) liveEl.textContent = formatInt(gw.liveOk || 0);
+        if (e1El) e1El.textContent = formatInt(gw.echelon1Blocks || 0);
+        if (e2El) e2El.textContent = formatInt(gw.echelon2Blocks || 0);
+        if (photoEl) photoEl.textContent = formatInt(photoScans || 0);
+        if (fbEl) fbEl.textContent = formatInt(gw.fallbacks || 0);
+        if (latEl) latEl.textContent = formatInt(gw.avgLatencyMs || 0) + ' мс';
+
+        var strip = getEl('admin-platform-strip');
+        if (!strip) return;
+        strip.innerHTML = '';
+
+        var platforms = data.platforms && typeof data.platforms === 'object' ? data.platforms : {};
+        var items = [
+          { label: 'web_landing', val: platforms.web_landing || 0 },
+          { label: 'web_pwa', val: platforms.web_pwa || 0 },
+          { label: 'android_apk', val: platforms.android_apk || 0 },
+          { label: 'anticheat_violation', val: f.anticheat_violation || 0 },
+          { label: 'nmt_exam_finished', val: f.nmt_exam_finished || 0 }
+        ];
+
+        items.forEach(function (item) {
+          var badge = document.createElement('span');
+          badge.className = 'sl-badge sl-mono';
+          badge.textContent = item.label + ': ' + formatInt(item.val);
+          strip.appendChild(badge);
+        });
+      }
+
+      function renderClientErrors(data) {
+        var tbody = getEl('errors-tbody');
+        var countBadge = getEl('errors-count-badge');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        var list = Array.isArray(data.topClientErrors) ? data.topClientErrors : [];
+        if (countBadge) {
+          countBadge.textContent = formatInt(list.length) + ' записів';
+        }
+
+        if (list.length === 0) {
+          var emptyTr = document.createElement('tr');
+          var emptyTd = document.createElement('td');
+          emptyTd.colSpan = 5;
+          emptyTd.className = 'sa-admin-empty';
+          emptyTd.textContent = 'Клієнтських помилок не зафіксовано.';
+          emptyTr.appendChild(emptyTd);
+          tbody.appendChild(emptyTr);
+          return;
+        }
+
+        list.forEach(function (errItem, idx) {
+          var tr = document.createElement('tr');
+
+          var tdIdx = document.createElement('td');
+          tdIdx.className = 'sa-admin-num';
+          tdIdx.textContent = String(idx + 1);
+
+          var tdMsg = document.createElement('td');
+          tdMsg.className = 'sa-admin-error-msg';
+          tdMsg.textContent = String((errItem && (errItem.message || errItem.error)) || 'unknown_error');
+
+          var tdSrc = document.createElement('td');
+          tdSrc.className = 'sl-mono';
+          tdSrc.style.color = 'var(--ink-secondary)';
+          tdSrc.textContent = String((errItem && errItem.source) || 'unknown');
+
+          var tdCount = document.createElement('td');
+          tdCount.className = 'sa-admin-num';
+          tdCount.style.fontWeight = '700';
+          tdCount.textContent = formatInt((errItem && errItem.count) || 0);
+
+          var tdTime = document.createElement('td');
+          tdTime.className = 'sa-admin-num';
+          tdTime.style.color = 'var(--ink-muted)';
+          tdTime.textContent = formatTimestamp(errItem && (errItem.lastSeenAt || errItem.updatedAt));
+
+          tr.appendChild(tdIdx);
+          tr.appendChild(tdMsg);
+          tr.appendChild(tdSrc);
+          tr.appendChild(tdCount);
+          tr.appendChild(tdTime);
+          tbody.appendChild(tr);
+        });
+      }
+
+      function resolveStatusBadgeClass(statusRaw) {
+        var st = String(statusRaw || '').toLowerCase();
+        if (st === 'paid' || st === 'success' || st === 'active' || st === 'completed') {
+          return 'sl-badge sl-badge-ok sl-mono';
+        }
+        if (st === 'failed' || st === 'failure' || st === 'expired' || st === 'rejected' || st === 'cancelled') {
+          return 'sl-badge sl-badge-danger sl-mono';
+        }
+        return 'sl-badge sa-admin-badge-warn sl-mono';
+      }
+
+      function renderOrders(data) {
+        var tbody = getEl('orders-tbody');
+        var countBadge = getEl('orders-count-badge');
+        if (!tbody) return;
+        tbody.innerHTML = '';
+
+        var orders = Array.isArray(data.strictPassOrders)
+          ? data.strictPassOrders
+          : (Array.isArray(data.orders)
+            ? data.orders
+            : (Array.isArray(data.recentOrders) ? data.recentOrders : []));
+
+        if (countBadge) {
+          countBadge.textContent = formatInt(orders.length) + ' заявок';
+        }
+
+        if (orders.length === 0) {
+          var emptyTr = document.createElement('tr');
+          var emptyTd = document.createElement('td');
+          emptyTd.colSpan = 8;
+          emptyTd.className = 'sa-admin-empty';
+          emptyTd.textContent = 'Заявок strictPassOrders поки немає.';
+          emptyTr.appendChild(emptyTd);
+          tbody.appendChild(emptyTr);
+          return;
+        }
+
+        orders.forEach(function (ord) {
+          var row = ord && typeof ord === 'object' ? ord : {};
+          var tr = document.createElement('tr');
+
+          var idVal = row.id || row.orderId || row.invoiceId || '—';
+          var tierVal = row.tierName || row.tier || row.planTier || '—';
+          var formatVal = row.seatType || row.seats || row.format || '—';
+          var cycleVal = row.billingCycle || row.cycle || '—';
+          var amountRaw = row.amountUah !== undefined ? row.amountUah : (row.amount !== undefined ? row.amount : row.priceUah);
+          var amountVal = amountRaw !== undefined && amountRaw !== null ? formatInt(amountRaw) : '—';
+          var modeVal = row.mode || row.paymentMode || row.provider || '—';
+          var statusVal = row.status || 'created';
+          var timeVal = formatTimestamp(row.updatedAt || row.createdAt || row.ts || row.time);
+
+          var tdId = document.createElement('td');
+          tdId.className = 'sl-mono';
+          tdId.textContent = String(idVal);
+
+          var tdTier = document.createElement('td');
+          tdTier.style.fontWeight = '600';
+          tdTier.textContent = String(tierVal);
+
+          var tdFormat = document.createElement('td');
+          tdFormat.textContent = String(formatVal);
+
+          var tdCycle = document.createElement('td');
+          tdCycle.textContent = String(cycleVal);
+
+          var tdAmount = document.createElement('td');
+          tdAmount.className = 'sa-admin-num';
+          tdAmount.style.fontWeight = '700';
+          tdAmount.textContent = amountVal;
+
+          var tdMode = document.createElement('td');
+          tdMode.className = 'sl-mono';
+          tdMode.textContent = String(modeVal);
+
+          var tdStatus = document.createElement('td');
+          var badge = document.createElement('span');
+          badge.className = resolveStatusBadgeClass(statusVal);
+          badge.textContent = String(statusVal);
+          tdStatus.appendChild(badge);
+
+          var tdTime = document.createElement('td');
+          tdTime.className = 'sa-admin-num';
+          tdTime.style.color = 'var(--ink-muted)';
+          tdTime.textContent = timeVal;
+
+          tr.appendChild(tdId);
+          tr.appendChild(tdTier);
+          tr.appendChild(tdFormat);
+          tr.appendChild(tdCycle);
+          tr.appendChild(tdAmount);
+          tr.appendChild(tdMode);
+          tr.appendChild(tdStatus);
+          tr.appendChild(tdTime);
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderDashboard(data) {
+        var authCard = getEl('admin-auth-card');
+        var dash = getEl('admin-dashboard');
+        if (authCard) authCard.style.display = 'none';
+        if (dash) dash.style.display = 'flex';
+        showAuthError('');
+        showRuntimeError('');
+
+        var verEl = getEl('admin-meta-version');
+        var upEl = getEl('admin-meta-uptime');
+        var updEl = getEl('admin-meta-updated');
+        if (verEl) verEl.textContent = data.version ? 'v' + String(data.version) : '—';
+        if (upEl) upEl.textContent = formatDuration(data.uptimeSec);
+        if (updEl) updEl.textContent = formatTimestamp(Date.now());
+
+        var gw = data.aiGateway && typeof data.aiGateway === 'object' ? data.aiGateway : {};
+        var e1 = Number(gw.echelon1Blocks || 0);
+        var e2 = Number(gw.echelon2Blocks || 0);
+
+        var sessEl = getEl('kpi-sessions');
+        var evEl = getEl('kpi-events');
+        var blkEl = getEl('kpi-blocks');
+        var blkSubEl = getEl('kpi-blocks-sub');
+        var csEl = getEl('kpi-coldstart');
+        var stBadge = getEl('kpi-storage-badge');
+        var stSub = getEl('kpi-storage-sub');
+
+        if (sessEl) sessEl.textContent = formatInt(data.uniqueSessions || 0);
+        if (evEl) evEl.textContent = formatInt(data.totalEvents || 0);
+        if (blkEl) blkEl.textContent = formatInt(e1 + e2);
+        if (blkSubEl) blkSubEl.textContent = 'E1: ' + formatInt(e1) + ' · E2: ' + formatInt(e2);
+        if (csEl) csEl.textContent = formatInt(data.coldStartAvgMs || 0) + ' мс';
+
+        var storage = resolveStorageInfo(data);
+        if (stBadge) {
+          stBadge.textContent = storage.label;
+          stBadge.className = storage.isRedis
+            ? 'sl-badge sl-badge-ok sl-mono'
+            : 'sl-badge sa-admin-badge-warn sl-mono';
+        }
+        if (stSub) stSub.textContent = storage.sub;
+
+        renderFunnel(data);
+        renderGateway(data);
+        renderClientErrors(data);
+        renderOrders(data);
+      }
+
+      async function fetchSummary(key, fromManualSubmit) {
+        var cleanKey = String(key || '').trim();
+        if (!cleanKey) {
+          lockDashboard(fromManualSubmit ? 'Введіть ADMIN_TELEMETRY_KEY.' : '');
+          return;
+        }
+        if (isLoading) return;
+        isLoading = true;
+
+        var loginBtn = getEl('admin-login-btn');
+        var refreshBtn = getEl('admin-refresh-btn');
+        if (loginBtn) loginBtn.disabled = true;
+        if (refreshBtn) refreshBtn.disabled = true;
+
+        try {
+          var res = await window.fetch(SUMMARY_ENDPOINT, {
+            method: 'GET',
+            headers: {
+              'X-Admin-Key': cleanKey
+            },
+            cache: 'no-store'
+          });
+
+          if (res.status === 401 || res.status === 403) {
+            lockDashboard('Невірний ADMIN_TELEMETRY_KEY або доступ заборонено');
+            return;
+          }
+
+          if (!res.ok) {
+            var errMsg = 'Помилка сервера (' + res.status + '). Спробуйте ще раз.';
+            var dashVisible = getEl('admin-dashboard') && getEl('admin-dashboard').style.display !== 'none';
+            if (dashVisible) {
+              showRuntimeError(errMsg);
+            } else {
+              showAuthError(errMsg);
+            }
+            return;
+          }
+
+          var payload = await res.json();
+          if (!payload || payload.ok !== true) {
+            throw new Error('invalid_summary_payload');
+          }
+
+          activeKey = cleanKey;
+          writeStoredKey(cleanKey);
+          renderDashboard(payload);
+        } catch (_err) {
+          var dashOpen = getEl('admin-dashboard') && getEl('admin-dashboard').style.display !== 'none';
+          var netMsg = 'Не вдалося отримати дані з /api/telemetry/summary.';
+          if (dashOpen) {
+            showRuntimeError(netMsg);
+          } else {
+            showAuthError(netMsg);
+          }
+        } finally {
+          isLoading = false;
+          if (loginBtn) loginBtn.disabled = false;
+          if (refreshBtn) refreshBtn.disabled = false;
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        var savedTheme = 'light';
+        try {
+          var storedTheme = window.localStorage.getItem(THEME_KEY);
+          if (storedTheme === 'dark' || storedTheme === 'light') {
+            savedTheme = storedTheme;
+          }
+        } catch (_err) {
+          /* ignore */
+        }
+        applyTheme(savedTheme);
+
+        var themeBtn = getEl('sl-theme-toggle');
+        if (themeBtn) {
+          themeBtn.addEventListener('click', function () {
+            var curr = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            applyTheme(curr === 'dark' ? 'light' : 'dark');
+          });
+        }
+
+        var toggleKeyBtn = getEl('admin-key-toggle');
+        var keyInput = getEl('admin-key-input');
+        if (toggleKeyBtn && keyInput) {
+          toggleKeyBtn.addEventListener('click', function () {
+            var isHidden = keyInput.type === 'password';
+            keyInput.type = isHidden ? 'text' : 'password';
+            toggleKeyBtn.setAttribute('aria-label', isHidden ? 'Приховати ключ' : 'Показати ключ');
+            var showEye = toggleKeyBtn.querySelector('[data-eye="show"]');
+            var hideEye = toggleKeyBtn.querySelector('[data-eye="hide"]');
+            if (showEye) showEye.style.display = isHidden ? 'none' : 'inline-flex';
+            if (hideEye) hideEye.style.display = isHidden ? 'inline-flex' : 'none';
+          });
+        }
+
+        var authForm = getEl('admin-auth-form');
+        if (authForm && keyInput) {
+          authForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            showAuthError('');
+            fetchSummary(keyInput.value, true);
+          });
+        }
+
+        var refreshBtn = getEl('admin-refresh-btn');
+        if (refreshBtn) {
+          refreshBtn.addEventListener('click', function () {
+            var k = activeKey || readStoredKey();
+            fetchSummary(k, false);
+          });
+        }
+
+        var logoutBtn = getEl('admin-logout-btn');
+        if (logoutBtn) {
+          logoutBtn.addEventListener('click', function () {
+            lockDashboard('');
+          });
+        }
+
+        var storedKey = readStoredKey();
+        if (storedKey) {
+          activeKey = storedKey;
+          fetchSummary(storedKey, false);
+        } else {
+          lockDashboard('');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

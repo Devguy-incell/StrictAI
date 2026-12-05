@@ -387,6 +387,22 @@
         if (featuresEl) {
           renderFeatureList(featuresEl, sku.features);
         }
+
+        var payCtaEl = document.getElementById('sl-cta-pay-' + tier);
+        if (payCtaEl) {
+          payCtaEl.setAttribute(
+            'href',
+            '/app/?demo=1&tab=control&tier=' +
+              encodeURIComponent(tier) +
+              '&seats=' +
+              encodeURIComponent(seatState) +
+              '&cycle=' +
+              encodeURIComponent(cycleState)
+          );
+          payCtaEl.setAttribute('data-selected-tier', tier);
+          payCtaEl.setAttribute('data-selected-seats', seatState);
+          payCtaEl.setAttribute('data-selected-cycle', cycleState);
+        }
       });
     }
 
@@ -421,7 +437,14 @@
     document.querySelectorAll('a[href*="/app/?demo=1"]').forEach(function (link) {
       link.addEventListener('click', function () {
         var source = link.getAttribute('data-cta-source') || 'landing';
-        trackTelemetry('cta_open_app', { source: source });
+        var props = { source: source };
+        var selTier = link.getAttribute('data-selected-tier');
+        var selSeats = link.getAttribute('data-selected-seats');
+        var selCycle = link.getAttribute('data-selected-cycle');
+        if (selTier) props.tier = selTier;
+        if (selSeats) props.seats = selSeats;
+        if (selCycle) props.cycle = selCycle;
+        trackTelemetry('cta_open_app', props);
         if (
           window.StrictTelemetry &&
           typeof window.StrictTelemetry.flush === 'function'

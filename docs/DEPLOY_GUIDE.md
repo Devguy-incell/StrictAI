@@ -36,7 +36,7 @@
 
 ### Крок 1.3. Перевірка після деплою та Firebase Authorized Domains
 
-1. Перевірте `https://<your-app>.onrender.com/health` — очікується відповідь `200 OK` із `{"ok":true,"service":"strictai","version":"3.3.0","gateway":"3-echelon","render":true}`.
+1. Перевірте `https://<your-app>.onrender.com/health` — очікується відповідь `200 OK` із `{"ok":true,"service":"strictai","version":"3.4.0","gateway":"3-echelon","render":true,"storage":{"persistent":true,"backend":"upstash-redis"}}` (або `"backend":"memory"`, якщо Upstash ще не підключено).
 2. Відкрийте [Firebase Console](https://console.firebase.google.com/) -> **Authentication** -> **Settings** -> **Authorized domains** -> **Add domain** та обов'язково додайте `<your-app>.onrender.com` (наприклад, `strictai.onrender.com`), щоб працював вхід через Google / Email.
 
 ### Крок 1.4. Налаштування `ADMIN_TELEMETRY_KEY` та перевірка приватної телеметрії
@@ -50,7 +50,24 @@
    ```
    *(Якщо `ADMIN_TELEMETRY_KEY` не задано або ключ невірний/відсутній, endpoint повертає `401`/`403` fail-closed).*
 
-### Крок 1.5. Заповнення юридичних реквізитів (`offer.html` та `privacy.html`)
+### Крок 1.5. Підключення Upstash Redis Free (персистентна телеметрія, rate-limit та ідемпотентність оплат)
+
+Без Upstash сервер працює у режимі `memory` (лічильники скидаються при рестарті). Щоб увімкнути персистентність безкоштовно ($0/міс):
+
+1. Зареєструйтеся на [Upstash Console](https://console.upstash.com/) -> **Redis** -> **Create Database** (оберіть безкоштовний тариф Free та регіон поблизу `frankfurt`).
+2. На сторінці бази перейдіть у блок **REST API** та скопіюйте `UPSTASH_REDIS_REST_URL` і `UPSTASH_REDIS_REST_TOKEN`.
+3. У Render Dashboard (`strictai` -> **Environment**) додайте обидві змінні (`sync: false` у `render.yaml`). Після перезапуску `/health` покаже `"storage":{"persistent":true,"backend":"upstash-redis"}`.
+
+### Крок 1.6. Підключення Monobank Acquiring та автоактивації StrictPass у Firestore
+
+Без `MONOBANK_TOKEN` endpoint `POST /api/payments/create-invoice` працює у безпечному `sandbox`-режимі. Для реальних платежів:
+
+1. У кабінеті [Monobank Acquiring](https://web.monobank.ua/) випустіть API-токен (`X-Token`) та додайте його в Render як `MONOBANK_TOKEN`.
+2. Переконайтеся, що публічний URL сервісу доступний для webhook-запитів `POST /api/payments/monobank/webhook` (або `/api/payments/webhook`). Сервер автоматично формує `webHookUrl` із `RENDER_EXTERNAL_URL` або `MONOBANK_WEBHOOK_URL` та перевіряє підпис `X-Sign` (ECDSA P-256 SHA-256).
+3. Для автоматичної активації `entitlementTier` та `strictPassVerified: true` у `users/{uid}` Firestore після успішного платежу згенеруйте ключ сервіс-акаунта у **Firebase Console** -> **Project settings** -> **Service accounts** -> **Generate new private key**, та вставте JSON одним рядком у змінну `FIREBASE_SERVICE_ACCOUNT_JSON` на Render.
+4. Адмін-панель телеметрії та останніх замовлень доступна на `/admin` (захищено `ADMIN_TELEMETRY_KEY`).
+
+### Крок 1.7. Заповнення юридичних реквізитів (`offer.html` та `privacy.html`)
 
 Перед публічним комерційним запуском обов'язково замініть плейсхолдери `[НАЗВА ФОП / ЄДРПОУ / EMAIL]` у файлах [`offer.html`](../offer.html) та [`privacy.html`](../privacy.html) на актуальні реквізити суб'єкта господарювання та контактну адресу електронної пошти. Роути `/offer` (`/offer.html`) та `/privacy` (`/privacy.html`) автоматично обслуговуються сервером `server.mjs`.
 

@@ -10,6 +10,13 @@
   var STORAGE_KEY_DEVICE = 'strictai_device_id_v1';
   var LEGAL_CONSENT_VERSION = '2026-12-v1';
   var DEMO_AI_LIMIT = 8;
+  var DEMO_PHOTO_LIMIT = 2;
+  var PHOTO_QUOTA_LIMITS = {
+    demo: 2,
+    basic: 15,
+    pro: 60,
+    max: 120
+  };
   var QUEST_REWARDS = {
     quest_focus_sprint: 30,
     quest_tutor_topic: 40,
@@ -512,6 +519,70 @@
     };
   }
 
+  function computePhotoQuotaStatus(st) {
+    var src = st || {};
+    var ent = resolveActiveEntitlement(src);
+    var tier = ent.tier || 'demo';
+    var dailyLimit = PHOTO_QUOTA_LIMITS[tier] || DEMO_PHOTO_LIMIT;
+    var today = getTodayDateKey();
+    var usedToday = 0;
+    var remaining = dailyLimit;
+
+    if (tier === 'demo') {
+      var isSameDay = !src.photoScansDateKey || src.photoScansDateKey === today;
+      remaining = isSameDay && typeof src.demoPhotoRemaining === 'number'
+        ? Math.max(0, Math.min(dailyLimit, Math.round(src.demoPhotoRemaining)))
+        : dailyLimit;
+      usedToday = Math.max(0, dailyLimit - remaining);
+    } else {
+      usedToday = src.photoScansDateKey === today
+        ? Math.max(0, Math.round(Number(src.photoScansToday) || 0))
+        : 0;
+      remaining = Math.max(0, dailyLimit - usedToday);
+    }
+
+    var isUnlimitedDisplay = tier === 'pro' || tier === 'max';
+    var displayLabel = isUnlimitedDisplay
+      ? 'Безліміт (fair-use)'
+      : (remaining + '/' + dailyLimit);
+    var pillLabel = isUnlimitedDisplay
+      ? 'Фото ДЗ: Безліміт'
+      : ('Фото ДЗ: ' + remaining + '/' + dailyLimit);
+
+    return {
+      tier: tier,
+      seatType: ent.seatType,
+      familyId: ent.familyId,
+      dailyLimit: dailyLimit,
+      usedToday: usedToday,
+      remaining: remaining,
+      isUnlimitedDisplay: isUnlimitedDisplay,
+      displayLabel: displayLabel,
+      pillLabel: pillLabel
+    };
+  }
+
+  function resolveGatewayEndpoint(pathSuffix) {
+    var suffix = String(pathSuffix || '/api/tutor');
+    if (suffix.charAt(0) !== '/') suffix = '/' + suffix;
+    var gw = '';
+    if (typeof window !== 'undefined' && typeof window.STRICT_AI_GATEWAY_URL === 'string') {
+      gw = window.STRICT_AI_GATEWAY_URL.trim();
+    } else if (globalScope && typeof globalScope.STRICT_AI_GATEWAY_URL === 'string') {
+      gw = globalScope.STRICT_AI_GATEWAY_URL.trim();
+    }
+    if (gw) {
+      if (gw.indexOf('/api/tutor') !== -1) {
+        return gw.replace(/\/api\/tutor.*$/, suffix);
+      }
+      return gw.replace(/\/+$/, '') + suffix;
+    }
+    if (typeof window !== 'undefined' && window.Capacitor) {
+      return 'https://strictai.onrender.com' + suffix;
+    }
+    return suffix;
+  }
+
   function applyThemeToDom(theme) {
     var t = theme === 'dark' ? 'dark' : 'light';
     if (typeof document !== 'undefined') {
@@ -599,10 +670,14 @@
       onboardingCompleted: false,
       demoMode: false,
       demoAiRemaining: DEMO_AI_LIMIT,
+      demoPhotoRemaining: DEMO_PHOTO_LIMIT,
+      photoScansToday: 0,
+      photoScansDateKey: getTodayDateKey(),
       aiQuota: {
         dateKey: getTodayDateKey(),
         usedToday: 0
       },
+      paymentStatus: null,
       demoNmtAvailable: true,
       deviceId: getOrCreateDeviceId(),
       toast: null,
@@ -785,7 +860,16 @@
     base.demoAiRemaining = typeof raw.demoAiRemaining === 'number'
       ? Math.max(0, Math.min(DEMO_AI_LIMIT, Math.round(raw.demoAiRemaining)))
       : DEMO_AI_LIMIT;
-    if (raw.aiQuota && typeof raw.aiQuota === 'object' && raw.aiQuota.dateKey === getTodayDateKey()) {
+    var todayKey = getTodayDateKey();
+    var samePhotoDay = !raw.photoScansDateKey || raw.photoScansDateKey === todayKey;
+    base.photoScansDateKey = todayKey;
+    base.photoScansToday = samePhotoDay && typeof raw.photoScansToday === 'number'
+      ? Math.max(0, Math.round(raw.photoScansToday))
+      : 0;
+    base.demoPhotoRemaining = samePhotoDay && typeof raw.demoPhotoRemaining === 'number'
+      ? Math.max(0, Math.min(DEMO_PHOTO_LIMIT, Math.round(raw.demoPhotoRemaining)))
+      : DEMO_PHOTO_LIMIT;
+    if (raw.aiQuota && typeof raw.aiQuota === 'object' && raw.aiQuota.dateKey === todayKey) {
       base.aiQuota = {
         dateKey: raw.aiQuota.dateKey,
         usedToday: Math.max(0, Math.round(Number(raw.aiQuota.usedToday) || 0))
@@ -927,6 +1011,9 @@
         onboardingCompleted: nextState.onboardingCompleted,
         demoMode: Boolean(nextState.demoMode),
         demoAiRemaining: typeof nextState.demoAiRemaining === 'number' ? nextState.demoAiRemaining : DEMO_AI_LIMIT,
+        demoPhotoRemaining: typeof nextState.demoPhotoRemaining === 'number' ? nextState.demoPhotoRemaining : DEMO_PHOTO_LIMIT,
+        photoScansToday: typeof nextState.photoScansToday === 'number' ? nextState.photoScansToday : 0,
+        photoScansDateKey: nextState.photoScansDateKey || getTodayDateKey(),
         aiQuota: nextState.aiQuota || { dateKey: getTodayDateKey(), usedToday: 0 },
         demoNmtAvailable: nextState.demoNmtAvailable !== false,
         deviceId: nextState.deviceId || getOrCreateDeviceId(),
@@ -1215,6 +1302,75 @@
 
         var searchStr =
           typeof window !== 'undefined' && window.location ? String(window.location.search || '') : '';
+        var urlParams = typeof URLSearchParams === 'function' ? new URLSearchParams(searchStr) : null;
+        var tabParam = urlParams ? String(urlParams.get('tab') || '').trim().toLowerCase() : '';
+        var tierParam = urlParams ? String(urlParams.get('tier') || '').trim().toLowerCase() : '';
+        var seatsParam = urlParams ? String(urlParams.get('seats') || '').trim().toLowerCase() : '';
+        var cycleParam = urlParams ? String(urlParams.get('cycle') || '').trim().toLowerCase() : '';
+        var paymentParam = urlParams ? String(urlParams.get('payment') || '').trim().toLowerCase() : '';
+        var invoiceParam = urlParams ? String(urlParams.get('invoiceId') || '').trim() : '';
+        var orderIdParam = urlParams ? String(urlParams.get('orderId') || '').trim() : '';
+
+        function applyBootUrlParams(draft, userObj) {
+          if (tierParam || seatsParam || cycleParam) {
+            var resolvedPlan = resolveSkuDetails(
+              seatsParam || (draft.planSelection && draft.planSelection.seats) || 'individual',
+              cycleParam || (draft.planSelection && draft.planSelection.cycle) || 'monthly',
+              tierParam || (draft.planSelection && draft.planSelection.tier) || 'pro'
+            );
+            draft.planSelection = {
+              seats: resolvedPlan.seats,
+              cycle: resolvedPlan.cycle,
+              tier: resolvedPlan.tier,
+              skuId: resolvedPlan.skuId,
+              priceUah: resolvedPlan.priceUah
+            };
+          }
+
+          if (tabParam) {
+            var mappedTab = tabParam === 'control' ? 'pass' : tabParam;
+            if (['today', 'tutor', 'exams', 'focus', 'pass'].indexOf(mappedTab) !== -1) {
+              draft.activeTab = mappedTab;
+              if (mappedTab === 'pass') {
+                draft.controlSubTab = 'wallet';
+              }
+              draft.onboardingCompleted = true;
+              draft.onboardingStep = 4;
+              if (!userObj) {
+                draft.demoMode = true;
+              }
+            }
+          }
+
+          if (paymentParam === 'return' || paymentParam === 'success' || paymentParam === 'sandbox') {
+            var selPlan = draft.planSelection || {};
+            draft.activeTab = 'pass';
+            draft.controlSubTab = 'wallet';
+            draft.onboardingCompleted = true;
+            draft.onboardingStep = 4;
+            if (!userObj) {
+              draft.demoMode = true;
+            }
+            var initialMode = paymentParam === 'sandbox' ? 'sandbox' : 'live';
+            var initialStatus = paymentParam === 'sandbox'
+              ? 'sandbox'
+              : (orderIdParam ? 'pending_verification' : 'pending');
+            draft.paymentStatus = {
+              mode: initialMode,
+              status: initialStatus,
+              paid: false,
+              orderId: orderIdParam || null,
+              invoiceId: invoiceParam || null,
+              tier: selPlan.tier || 'pro',
+              seatType: selPlan.seats || 'individual',
+              cycle: selPlan.cycle || 'monthly',
+              amountUah: selPlan.priceUah || 1099,
+              confirmedAt: nowIso(),
+              fromRedirect: true
+            };
+          }
+        }
+
         var hasHandoffParam =
           searchStr.indexOf('ht=') !== -1 || searchStr.indexOf('sid=') !== -1;
         var hasDemoParam = searchStr.indexOf('demo=1') !== -1;
@@ -1231,6 +1387,7 @@
                 importedAt: handoffRes.importedAt,
                 sourceUrl: window.location.href
               });
+              applyBootUrlParams(draft, freshAuth.user);
               return draft;
             });
             showToast('Діагностику та профіль успішно перенесено', 'success');
@@ -1243,6 +1400,7 @@
                 sourceUrl: searchStr,
                 error: err && err.message ? err.message : 'Не вдалося імпортувати токен'
               };
+              applyBootUrlParams(draft, draft.auth && draft.auth.user);
               return draft;
             });
             showToast(
@@ -1263,12 +1421,36 @@
               if (typeof draft.demoAiRemaining !== 'number') {
                 draft.demoAiRemaining = DEMO_AI_LIMIT;
               }
+              if (typeof draft.demoPhotoRemaining !== 'number') {
+                draft.demoPhotoRemaining = DEMO_PHOTO_LIMIT;
+              }
             }
+            applyBootUrlParams(draft, currentSnap.user);
             return draft;
           });
+          if ((paymentParam === 'return' || paymentParam === 'success' || paymentParam === 'sandbox') && orderIdParam) {
+            checkOrderStatus(orderIdParam).then(function (statusRes) {
+              if (statusRes && statusRes.ok && (statusRes.paid || statusRes.mode === 'sandbox')) {
+                showToast(
+                  statusRes.mode === 'sandbox'
+                    ? 'Тестова оплата (Sandbox) підтверджена'
+                    : 'Оплату через Monobank підтверджено',
+                  'success'
+                );
+              } else {
+                showToast('Очікуємо підтвердження оплати від Monobank...', 'info');
+              }
+            }).catch(function () {});
+          } else if (paymentParam === 'sandbox') {
+            showToast('Тестова оплата (Sandbox) підтверджена', 'success');
+          } else if (paymentParam === 'return' || paymentParam === 'success') {
+            showToast('Очікуємо підтвердження оплати від Monobank...', 'info');
+          }
           emitTelemetry('app_boot', {
             hasHandoff: false,
-            demoParam: Boolean(hasDemoParam)
+            demoParam: Boolean(hasDemoParam),
+            tabParam: tabParam || null,
+            paymentParam: paymentParam || null
           });
           var telemetryApiNoHt = getTelemetryApi();
           if (telemetryApiNoHt && typeof telemetryApiNoHt.warmupHealth === 'function') {
@@ -1281,6 +1463,25 @@
           draft.initialized = true;
           return draft;
         });
+
+        if ((paymentParam === 'return' || paymentParam === 'success' || paymentParam === 'sandbox') && orderIdParam) {
+          checkOrderStatus(orderIdParam).then(function (statusRes) {
+            if (statusRes && statusRes.ok && (statusRes.paid || statusRes.mode === 'sandbox')) {
+              showToast(
+                statusRes.mode === 'sandbox'
+                  ? 'Тестова оплата (Sandbox) підтверджена'
+                  : 'Оплату через Monobank підтверджено',
+                'success'
+              );
+            } else {
+              showToast('Очікуємо підтвердження оплати від Monobank...', 'info');
+            }
+          }).catch(function () {});
+        } else if (paymentParam === 'sandbox') {
+          showToast('Тестова оплата (Sandbox) підтверджена', 'success');
+        } else if (paymentParam === 'return' || paymentParam === 'success') {
+          showToast('Очікуємо підтвердження оплати від Monobank...', 'info');
+        }
 
         emitTelemetry('app_boot', {
           hasHandoff: Boolean(hasHandoffParam),
@@ -1376,6 +1577,29 @@
 
     function getTutorQuotaStatus() {
       return computeTutorQuotaStatus(getState());
+    }
+
+    function getPhotoQuotaStatus() {
+      return computePhotoQuotaStatus(getState());
+    }
+
+    function consumePhotoScan() {
+      var today = getTodayDateKey();
+      commit(function (draft) {
+        var ent = resolveActiveEntitlement(draft);
+        var sameDay = draft.photoScansDateKey === today;
+        var prevScans = sameDay ? Math.max(0, Math.round(Number(draft.photoScansToday) || 0)) : 0;
+        draft.photoScansDateKey = today;
+        draft.photoScansToday = prevScans + 1;
+        if (ent.tier === 'demo') {
+          var curDemoPhoto = sameDay && typeof draft.demoPhotoRemaining === 'number'
+            ? draft.demoPhotoRemaining
+            : DEMO_PHOTO_LIMIT;
+          draft.demoPhotoRemaining = Math.max(0, curDemoPhoto - 1);
+        }
+        return draft;
+      });
+      return getPhotoQuotaStatus();
     }
 
     function getTutorRequestContext() {
@@ -2551,6 +2775,285 @@
       return getState().planSelection;
     }
 
+    async function createMonobankInvoice(params) {
+      var p = params || {};
+      var sel = state.planSelection || {};
+      var resolved = resolveSkuDetails(
+        p.seatType || p.seats || sel.seats || 'individual',
+        p.billingCycle || p.cycle || sel.cycle || 'monthly',
+        p.tier || sel.tier || 'pro'
+      );
+      var authApi = getAuthApi();
+      var userObj = state.auth && state.auth.user ? state.auth.user : null;
+      var uid = p.uid || (userObj && userObj.uid) || null;
+      var invoiceUrl = resolveGatewayEndpoint('/api/payments/create-invoice');
+
+      var headers = { 'Content-Type': 'application/json' };
+      if (authApi && typeof authApi.getIdToken === 'function') {
+        try {
+          var idToken = await authApi.getIdToken();
+          if (idToken) {
+            headers.Authorization = 'Bearer ' + idToken;
+          }
+        } catch (_tokErr) {
+          /* continue without bearer header */
+        }
+      }
+
+      var payload = {
+        tier: resolved.tier,
+        seatType: resolved.seats,
+        billingCycle: resolved.cycle,
+        uid: uid,
+        legalConsentVersion: LEGAL_CONSENT_VERSION
+      };
+
+      if (typeof fetch !== 'function') {
+        return {
+          ok: false,
+          status: 0,
+          error: 'fetch_unavailable',
+          message: 'Немає зʼєднання з платіжним сервером.'
+        };
+      }
+
+      var res;
+      var data = null;
+      try {
+        res = await fetch(invoiceUrl, {
+          method: 'POST',
+          headers: headers,
+          body: JSON.stringify(payload)
+        });
+        try {
+          data = await res.json();
+        } catch (_parseErr) {
+          data = null;
+        }
+      } catch (_fetchErr) {
+        var netMsg = 'Не вдалося звʼязатися із сервером оплати. Перевірте інтернет-зʼєднання.';
+        commit(function (draft) {
+          draft.paymentStatus = {
+            mode: 'error',
+            status: 'error',
+            paid: false,
+            error: 'network_error',
+            message: netMsg,
+            tier: resolved.tier,
+            seatType: resolved.seats,
+            cycle: resolved.cycle,
+            amountUah: resolved.priceUah,
+            serverReachable: false,
+            confirmedAt: nowIso(),
+            fromRedirect: false
+          };
+          return draft;
+        });
+        return {
+          ok: false,
+          status: 0,
+          error: 'network_error',
+          message: netMsg
+        };
+      }
+
+      if (!res.ok || !data || data.ok === false) {
+        var errCode = (data && data.error) || 'invoice_error';
+        var errMsg = (data && data.message) || (
+          errCode === 'auth_required' || errCode === 'invalid_auth_token'
+            ? 'Увійдіть у профіль StrictAI, щоб оформити рахунок Monobank.'
+            : 'Помилка створення рахунку (' + (res.status || 500) + '). Спробуйте ще раз.'
+        );
+        commit(function (draft) {
+          draft.paymentStatus = {
+            mode: 'error',
+            status: 'error',
+            paid: false,
+            error: errCode,
+            message: errMsg,
+            tier: resolved.tier,
+            seatType: resolved.seats,
+            cycle: resolved.cycle,
+            amountUah: resolved.priceUah,
+            serverReachable: true,
+            confirmedAt: nowIso(),
+            fromRedirect: false
+          };
+          return draft;
+        });
+        return {
+          ok: false,
+          status: res.status || 0,
+          error: errCode,
+          message: errMsg
+        };
+      }
+
+      var pageUrl = data.pageUrl || data.url || null;
+      var invoiceId = data.invoiceId || data.id || null;
+      var orderId = data.orderId || null;
+      var resultMode = data.mode === 'sandbox' ? 'sandbox' : 'live';
+      var isSandboxActivated = resultMode === 'sandbox';
+
+      var statusRecord = {
+        mode: resultMode,
+        status: isSandboxActivated ? 'sandbox' : 'pending_payment',
+        paid: isSandboxActivated,
+        orderId: orderId,
+        invoiceId: invoiceId,
+        pageUrl: pageUrl,
+        tier: resolved.tier,
+        seatType: resolved.seats,
+        cycle: resolved.cycle,
+        amountUah: resolved.priceUah,
+        serverReachable: true,
+        confirmedAt: nowIso(),
+        fromRedirect: false
+      };
+
+      commit(function (draft) {
+        draft.paymentStatus = statusRecord;
+        return draft;
+      });
+
+      emitTelemetry('monobank_invoice_created', {
+        mode: resultMode,
+        skuId: resolved.skuId,
+        tier: resolved.tier,
+        seatType: resolved.seats,
+        cycle: resolved.cycle,
+        amountUah: resolved.priceUah,
+        serverReachable: true
+      });
+
+      return {
+        ok: true,
+        mode: resultMode,
+        activated: isSandboxActivated,
+        orderId: orderId,
+        invoiceId: invoiceId,
+        pageUrl: pageUrl,
+        serverReachable: true,
+        sku: resolved
+      };
+    }
+
+    async function checkOrderStatus(orderId) {
+      var cleanOrderId = typeof orderId === 'string' ? orderId.trim() : '';
+      if (!cleanOrderId || typeof fetch !== 'function') {
+        return { ok: false, error: 'missing_order_id' };
+      }
+
+      var authApi = getAuthApi();
+      var statusUrl = resolveGatewayEndpoint(
+        '/api/payments/order-status?orderId=' + encodeURIComponent(cleanOrderId)
+      );
+      var headers = {};
+      if (authApi && typeof authApi.getIdToken === 'function') {
+        try {
+          var idToken = await authApi.getIdToken();
+          if (idToken) {
+            headers.Authorization = 'Bearer ' + idToken;
+          }
+        } catch (_tokErr) {
+          /* continue without bearer header */
+        }
+      }
+
+      try {
+        var res = await fetch(statusUrl, {
+          method: 'GET',
+          headers: headers
+        });
+        var data = null;
+        try {
+          data = await res.json();
+        } catch (_parseErr) {
+          data = null;
+        }
+        if (!res.ok || !data || !data.ok) {
+          return {
+            ok: false,
+            status: res.status || 0,
+            error: (data && data.error) || 'order_status_error'
+          };
+        }
+
+        var isPaid = data.paid === true || data.status === 'paid';
+        var mode = data.mode === 'sandbox' ? 'sandbox' : 'live';
+        var resolved = resolveSkuDetails(
+          data.seatType || 'individual',
+          data.billingCycle || 'monthly',
+          data.tier || 'pro'
+        );
+
+        commit(function (draft) {
+          draft.planSelection = {
+            seats: resolved.seats,
+            cycle: resolved.cycle,
+            tier: resolved.tier,
+            skuId: resolved.skuId,
+            priceUah: resolved.priceUah
+          };
+          draft.paymentStatus = {
+            mode: mode,
+            status: isPaid ? 'paid' : (mode === 'sandbox' ? 'sandbox' : (data.status || 'pending')),
+            paid: isPaid,
+            orderId: data.orderId || cleanOrderId,
+            invoiceId: data.invoiceId || null,
+            tier: resolved.tier,
+            seatType: resolved.seats,
+            cycle: resolved.cycle,
+            amountUah: data.amountUah || resolved.priceUah,
+            serverReachable: true,
+            confirmedAt: nowIso(),
+            fromRedirect: true
+          };
+          return draft;
+        });
+
+        if (isPaid && authApi && typeof authApi.activateStrictPass === 'function') {
+          var existingPass = state.auth && state.auth.activePass;
+          var alreadyMatches = Boolean(
+            existingPass &&
+            existingPass.status === 'active' &&
+            existingPass.orderId === (data.orderId || cleanOrderId)
+          );
+          if (!alreadyMatches) {
+            await authApi.activateStrictPass({
+              tier: resolved.tier,
+              seatType: resolved.seats,
+              cycle: resolved.cycle,
+              priceUah: data.amountUah || resolved.priceUah
+            }).catch(function () {});
+            var freshSnap = buildAuthSnapshot();
+            commit(function (draft) {
+              draft.auth = freshSnap;
+              return draft;
+            });
+          }
+        }
+
+        return {
+          ok: true,
+          paid: isPaid,
+          mode: mode,
+          status: data.status,
+          orderId: data.orderId || cleanOrderId,
+          data: data
+        };
+      } catch (_err) {
+        return { ok: false, status: 0, error: 'network_error' };
+      }
+    }
+
+    function clearPaymentStatus() {
+      commit(function (draft) {
+        draft.paymentStatus = null;
+        return draft;
+      });
+    }
+
     async function activateSelectedPass() {
       var authApi = getAuthApi();
       if (!authApi) {
@@ -2663,6 +3166,9 @@
       trackAntiCheatViolation: trackAntiCheatViolation,
       trackStrictPassViewed: trackStrictPassViewed,
       getTutorQuotaStatus: getTutorQuotaStatus,
+      getPhotoQuotaStatus: getPhotoQuotaStatus,
+      consumePhotoScan: consumePhotoScan,
+      resolveGatewayEndpoint: resolveGatewayEndpoint,
       getTutorRequestContext: getTutorRequestContext,
       consumeAiTurn: consumeAiTurn,
       requestTutorReply: requestTutorReply,
@@ -2695,6 +3201,9 @@
       createOrVerifyParentPin: createOrVerifyParentPin,
       lockParentPanel: lockParentPanel,
       selectPlanSku: selectPlanSku,
+      createMonobankInvoice: createMonobankInvoice,
+      checkOrderStatus: checkOrderStatus,
+      clearPaymentStatus: clearPaymentStatus,
       activateSelectedPass: activateSelectedPass,
       generateParentInvoiceLink: generateParentInvoiceLink
     };

@@ -983,6 +983,7 @@ test('37. Family pool allows up to 4 distinct UIDs and blocks 5th distinct UID w
   });
 
   const sharedFamilyId = 'fam_pool_test_99';
+  const familyHintEnv = { ...BASE_ENV, ALLOW_CLIENT_TIER_HINT: 'true' };
 
   for (let i = 1; i <= 4; i++) {
     const req = makeTutorHttpRequest(
@@ -997,7 +998,7 @@ test('37. Family pool allows up to 4 distinct UIDs and blocks 5th distinct UID w
       },
       { ip: `198.51.100.${10 + i}` }
     );
-    const res = await handleTutorRequest(req, BASE_ENV, { fetchImpl });
+    const res = await handleTutorRequest(req, familyHintEnv, { fetchImpl });
     const data = await res.json();
 
     assert.equal(res.status, 200);
@@ -1024,7 +1025,7 @@ test('37. Family pool allows up to 4 distinct UIDs and blocks 5th distinct UID w
     },
     { ip: '198.51.100.99' }
   );
-  const fifthRes = await handleTutorRequest(fifthReq, BASE_ENV, { fetchImpl });
+  const fifthRes = await handleTutorRequest(fifthReq, familyHintEnv, { fetchImpl });
   const fifthData = await fifthRes.json();
 
   assert.equal(fifthRes.status, 429);

@@ -848,6 +848,47 @@ input {
   color: var(--status-ok);
 }
 
+.sl-tier-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.sl-tier-pay-btn {
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.32;
+  white-space: normal;
+  text-align: center;
+}
+
+.sl-tier-pay-btn svg {
+  flex-shrink: 0;
+}
+
+.sl-tier-demo-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  border-radius: var(--radius-sm);
+  transition: color 0.15s ease, background-color 0.15s ease;
+  text-align: center;
+}
+
+.sl-tier-demo-link:hover {
+  color: var(--ink-primary);
+  background-color: var(--bg-subtle);
+}
+
 .sl-family-bar {
   margin-top: 20px;
   padding: 14px 18px;

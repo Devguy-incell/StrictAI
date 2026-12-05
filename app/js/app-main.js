@@ -1274,6 +1274,7 @@
     var user = state.auth && state.auth.user ? state.auth.user : null;
     var isDemo = Boolean(state.demoMode && !user);
     var demoAiLeft = typeof state.demoAiRemaining === 'number' ? state.demoAiRemaining : 8;
+    var demoPhotoLeft = typeof state.demoPhotoRemaining === 'number' ? state.demoPhotoRemaining : 2;
     var demoNmtText = state.demoNmtAvailable !== false ? '1 міні-тест НМТ' : '0/1 міні-тест НМТ';
     var activePass = state.auth && state.auth.activePass ? state.auth.activePass : null;
     var family = state.auth && state.auth.family ? state.auth.family : null;
@@ -1343,7 +1344,7 @@
       isDemo
         ? h('div', { className: 'sa-demo-bar' },
             h('span', { style: { minWidth: 0, flex: '1 1 auto' } },
-              'Демо-режим · Залишилось ' + demoAiLeft + '/8 запитів ШІ та ' + demoNmtText
+              'Демо-режим · Залишилось ' + demoAiLeft + '/8 запитів ШІ · ' + demoPhotoLeft + '/2 фото та ' + demoNmtText
             ),
             h('button', {
               type: 'button',

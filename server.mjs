@@ -3,7 +3,20 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { handleTutorRequest, isOriginAllowed } from './worker/llm-proxy.js';
+import {
+  handlePhotoTutorRequest,
+  handleTutorRequest,
+  isOriginAllowed
+} from './worker/llm-proxy.js';
+import {
+  createUpstashRateLimitKV,
+  createUpstashStore
+} from './worker/upstash-store.js';
+import {
+  handleCreateInvoice,
+  handleMonobankWebhook,
+  handleOrderStatus
+} from './worker/monobank-payments.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -12,12 +25,16 @@ const REAL_ROOT_DIR = fs.realpathSync(ROOT_DIR);
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = '0.0.0.0';
-const SERVER_VERSION = '3.3.0';
+const SERVER_VERSION = '3.4.0';
 const MAX_BODY_BYTES = 65536;
+const MAX_PHOTO_BODY_BYTES = 2400000;
 const TELEMETRY_MAX_BODY_BYTES = 16384;
 const TELEMETRY_MAX_BATCH_EVENTS = 50;
 const TELEMETRY_RATE_LIMIT_MAX = 120;
 const TELEMETRY_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const ADMIN_AUTH_MAX_FAILURES = 10;
+const ADMIN_AUTH_WINDOW_MS = 15 * 60 * 1000;
+const MIN_ADMIN_KEY_LENGTH = 16;
 const MAX_TELEMETRY_SESSIONS = 50000;
 const MAX_TELEMETRY_ERRORS = 200;
 const MAX_RATE_LIMIT_IPS = 10000;
@@ -60,6 +77,7 @@ const PUBLIC_EXACT_FILES = new Set([
   'index.html',
   'offer.html',
   'privacy.html',
+  'admin.html',
   'app/index.html',
   'app/manifest.webmanifest',
   'app/sw.js'
@@ -110,7 +128,9 @@ export const ALLOWED_TELEMETRY_EVENTS = new Set([
   'nmt_exam_finished',
   'anticheat_violation',
   'strictpass_viewed',
+  'monobank_invoice_created',
   'strictpass_order_created',
+  'strictpass_paid',
   'client_error',
   'api_cold_start_ms'
 ]);
@@ -157,8 +177,10 @@ function createEmptyTelemetryStore() {
     coldStartCount: 0,
     clientErrors: new Map(),
     rateLimits: new Map(),
+    adminAuthFailures: new Map(),
     aiGateway: {
       total: 0,
+      photoScans: 0,
       liveOk: 0,
       echelon1Blocks: 0,
       echelon2Blocks: 0,
@@ -186,7 +208,38 @@ function readEnvValue(envOverrides, key) {
   return process.env[key];
 }
 
-function buildWorkerEnv(port = PORT, envOverrides = {}) {
+function buildEnvSource(envOverrides) {
+  const merged = { ...process.env };
+  if (isPlainObject(envOverrides)) {
+    for (const [key, val] of Object.entries(envOverrides)) {
+      if (val === undefined) {
+        delete merged[key];
+      } else {
+        merged[key] = val;
+      }
+    }
+  }
+  return merged;
+}
+
+function getUtcDay() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getStorageHealth(upstashStore) {
+  if (upstashStore && typeof upstashStore.getHealthStatus === 'function') {
+    const status = upstashStore.getHealthStatus();
+    if (status && typeof status === 'object') {
+      return {
+        persistent: Boolean(status.persistent),
+        backend: typeof status.backend === 'string' && status.backend ? status.backend : 'memory'
+      };
+    }
+  }
+  return { persistent: false, backend: 'memory' };
+}
+
+function buildWorkerEnv(port = PORT, envOverrides = {}, extra = {}) {
   const origins = new Set([
     'https://strictai.onrender.com',
     'capacitor://localhost',
@@ -212,9 +265,21 @@ function buildWorkerEnv(port = PORT, envOverrides = {}) {
     GEMINI_API_KEYS: readEnvValue(envOverrides, 'GEMINI_API_KEYS') || '',
     GUARDRAIL_MODEL: readEnvValue(envOverrides, 'GUARDRAIL_MODEL') || 'gemini-3.5-flash-lite',
     TUTOR_MODEL: readEnvValue(envOverrides, 'TUTOR_MODEL') || 'gemini-3.5-flash-lite',
+    VISION_MODEL: readEnvValue(envOverrides, 'VISION_MODEL') || '',
     DEMO_DAILY_LIMIT: readEnvValue(envOverrides, 'DEMO_DAILY_LIMIT') || '25',
     ALLOW_CLIENT_TIER_HINT: readEnvValue(envOverrides, 'ALLOW_CLIENT_TIER_HINT') === 'true' ? 'true' : 'false',
     FIREBASE_PROJECT_ID: readEnvValue(envOverrides, 'FIREBASE_PROJECT_ID') || 'stirctai',
+    FIREBASE_JWKS_JSON: readEnvValue(envOverrides, 'FIREBASE_JWKS_JSON') || '',
+    FIREBASE_SERVICE_ACCOUNT_JSON: readEnvValue(envOverrides, 'FIREBASE_SERVICE_ACCOUNT_JSON') || '',
+    UPSTASH_REDIS_REST_URL: readEnvValue(envOverrides, 'UPSTASH_REDIS_REST_URL') || '',
+    UPSTASH_REDIS_REST_TOKEN: readEnvValue(envOverrides, 'UPSTASH_REDIS_REST_TOKEN') || '',
+    MONOBANK_TOKEN: readEnvValue(envOverrides, 'MONOBANK_TOKEN') || '',
+    MONOBANK_PUBLIC_KEY: readEnvValue(envOverrides, 'MONOBANK_PUBLIC_KEY') || '',
+    MONOBANK_REDIRECT_URL: readEnvValue(envOverrides, 'MONOBANK_REDIRECT_URL') || '',
+    MONOBANK_WEBHOOK_URL: readEnvValue(envOverrides, 'MONOBANK_WEBHOOK_URL') || '',
+    APP_BASE_URL: readEnvValue(envOverrides, 'APP_BASE_URL') || '',
+    RENDER_EXTERNAL_URL: readEnvValue(envOverrides, 'RENDER_EXTERNAL_URL') || '',
+    RATE_LIMIT_KV: extra.rateLimitKV,
     ALLOWED_ORIGINS: Array.from(origins).join(',')
   };
 }
@@ -349,6 +414,49 @@ function checkTelemetryRateLimit(ip, nowMs = Date.now()) {
   return { allowed: true, retryAfterSec: 0 };
 }
 
+function checkAdminAuthRateLimit(ip, nowMs = Date.now()) {
+  const map = telemetryStore.adminAuthFailures;
+  const entry = map.get(ip);
+  if (!entry) return { allowed: true, retryAfterSec: 0 };
+  if (nowMs - entry.windowStart >= ADMIN_AUTH_WINDOW_MS) {
+    map.delete(ip);
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (entry.count >= ADMIN_AUTH_MAX_FAILURES) {
+    const retryAfterSec = Math.max(
+      1,
+      Math.ceil((entry.windowStart + ADMIN_AUTH_WINDOW_MS - nowMs) / 1000)
+    );
+    return { allowed: false, retryAfterSec };
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function recordAdminAuthFailure(ip, nowMs = Date.now()) {
+  const map = telemetryStore.adminAuthFailures;
+  if (map.size >= MAX_RATE_LIMIT_IPS) {
+    for (const [key, entry] of map.entries()) {
+      if (nowMs - entry.windowStart >= ADMIN_AUTH_WINDOW_MS) {
+        map.delete(key);
+      }
+    }
+    if (map.size >= MAX_RATE_LIMIT_IPS) {
+      const oldestKey = map.keys().next().value;
+      if (oldestKey !== undefined) map.delete(oldestKey);
+    }
+  }
+  const existing = map.get(ip);
+  if (!existing || nowMs - existing.windowStart >= ADMIN_AUTH_WINDOW_MS) {
+    map.set(ip, { count: 1, windowStart: nowMs });
+    return;
+  }
+  existing.count += 1;
+}
+
+function clearAdminAuthFailure(ip) {
+  telemetryStore.adminAuthFailures.delete(ip);
+}
+
 function isForbiddenPiiKey(key) {
   const lower = key.toLowerCase();
   const compact = lower.replace(/[_-]/g, '');
@@ -445,7 +553,117 @@ function resolveCacheControl(relPosixPath, ext) {
   return 'no-cache';
 }
 
-async function handleApiTutor(req, res, boundPort, options = {}) {
+function buildWebRequest(req, bodyBuf, boundPort, envOverrides, fallbackPath) {
+  const headers = new Headers();
+  if (Array.isArray(req.rawHeaders)) {
+    for (let i = 0; i + 1 < req.rawHeaders.length; i += 2) {
+      const rawKey = req.rawHeaders[i];
+      const rawVal = req.rawHeaders[i + 1];
+      if (!rawKey || rawKey.toLowerCase() === 'cf-connecting-ip') continue;
+      headers.append(rawKey, rawVal);
+    }
+  } else {
+    for (const [key, val] of Object.entries(req.headers)) {
+      if (key.toLowerCase() === 'cf-connecting-ip') continue;
+      if (typeof val === 'string') {
+        headers.set(key, val);
+      } else if (Array.isArray(val)) {
+        headers.set(key, val.join(', '));
+      }
+    }
+  }
+  headers.set('x-forwarded-for', extractClientIp(req, envOverrides));
+
+  const protoHeader = req.headers['x-forwarded-proto'];
+  const proto = typeof protoHeader === 'string' && protoHeader.trim()
+    ? protoHeader.split(',')[0].trim()
+    : 'http';
+  const host = req.headers.host || `127.0.0.1:${boundPort}`;
+  const requestUrl = `${proto}://${host}${req.url || fallbackPath}`;
+
+  const method = (req.method || 'GET').toUpperCase();
+  return new Request(requestUrl, {
+    method,
+    headers,
+    body: bodyBuf && bodyBuf.length > 0 ? bodyBuf : undefined
+  });
+}
+
+function collectWebResponseHeaders(webRes) {
+  const out = {};
+  webRes.headers.forEach((val, key) => {
+    out[key] = val;
+  });
+  return out;
+}
+
+function recordGatewayOutcome(parsed, latencyMs, { isPhoto = false, upstashStore = null } = {}) {
+  const gw = telemetryStore.aiGateway;
+  gw.total += 1;
+  if (isPhoto) {
+    gw.photoScans += 1;
+  }
+  gw.latencySumMs += latencyMs;
+
+  let liveOk = 0;
+  let fallbacks = 0;
+  let echelon1Blocks = 0;
+  let echelon2Blocks = 0;
+  let echelon3Blocks = 0;
+
+  if (parsed && parsed.ok === true && !parsed.fallback && !parsed.blocked) {
+    gw.liveOk += 1;
+    liveOk = 1;
+  } else if (parsed && parsed.fallback === true) {
+    gw.fallbacks += 1;
+    fallbacks = 1;
+  } else if (parsed && parsed.blocked === true && parsed.echelon === 1) {
+    gw.echelon1Blocks += 1;
+    echelon1Blocks = 1;
+  } else if (parsed && parsed.blocked === true && parsed.echelon === 2) {
+    gw.echelon2Blocks += 1;
+    echelon2Blocks = 1;
+  } else if (parsed && parsed.blocked === true && parsed.echelon === 3) {
+    echelon3Blocks = 1;
+  }
+
+  if (upstashStore && typeof upstashStore.recordAiGatewayStat === 'function') {
+    Promise.resolve(
+      upstashStore.recordAiGatewayStat(getUtcDay(), {
+        total: 1,
+        photoScans: isPhoto ? 1 : 0,
+        isPhoto,
+        liveOk,
+        fallbacks,
+        echelon1Blocks,
+        echelon2Blocks,
+        echelon3Blocks,
+        latencyMs
+      })
+    ).catch(() => {});
+  }
+}
+
+function recordPayloadTooLargeBlock(isPhoto, upstashStore) {
+  telemetryStore.aiGateway.total += 1;
+  if (isPhoto) {
+    telemetryStore.aiGateway.photoScans += 1;
+  }
+  telemetryStore.aiGateway.echelon1Blocks += 1;
+  if (upstashStore && typeof upstashStore.recordAiGatewayStat === 'function') {
+    Promise.resolve(
+      upstashStore.recordAiGatewayStat(getUtcDay(), {
+        total: 1,
+        photoScans: isPhoto ? 1 : 0,
+        isPhoto,
+        echelon1Blocks: 1
+      })
+    ).catch(() => {});
+  }
+}
+
+async function handleApiTutor(req, res, boundPort, options = {}, stores = {}) {
+  const { upstashStore = null, rateLimitKV = null } = stores;
   const method = (req.method || 'GET').toUpperCase();
   let bodyBuf = null;
   if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
@@ -454,8 +672,7 @@ async function handleApiTutor(req, res, boundPort, options = {}) {
     } catch (err) {
       if (err && err.code === 'PAYLOAD_TOO_LARGE') {
         if (method === 'POST') {
-          telemetryStore.aiGateway.total += 1;
-          telemetryStore.aiGateway.echelon1Blocks += 1;
+          recordPayloadTooLargeBlock(false, upstashStore);
         }
         sendJson(res, 400, {
           ok: false,
@@ -471,40 +688,14 @@ async function handleApiTutor(req, res, boundPort, options = {}) {
     }
   }
 
-  const headers = new Headers();
-  for (const [key, val] of Object.entries(req.headers)) {
-    if (key.toLowerCase() === 'cf-connecting-ip') continue;
-    if (typeof val === 'string') {
-      headers.set(key, val);
-    } else if (Array.isArray(val)) {
-      headers.set(key, val.join(', '));
-    }
-  }
-  headers.set('x-forwarded-for', extractClientIp(req, options.envOverrides));
-
-  const protoHeader = req.headers['x-forwarded-proto'];
-  const proto = typeof protoHeader === 'string' && protoHeader.trim()
-    ? protoHeader.split(',')[0].trim()
-    : 'http';
-  const host = req.headers.host || `127.0.0.1:${boundPort}`;
-  const requestUrl = `${proto}://${host}${req.url || '/api/tutor'}`;
-
-  const webReq = new Request(requestUrl, {
-    method,
-    headers,
-    body: bodyBuf && bodyBuf.length > 0 ? bodyBuf : undefined
-  });
-
+  const webReq = buildWebRequest(req, bodyBuf, boundPort, options.envOverrides, '/api/tutor');
   const startMs = Date.now();
   const tutorOptions = typeof options.fetchImpl === 'function' ? { fetchImpl: options.fetchImpl } : undefined;
-  const webRes = await handleTutorRequest(webReq, buildWorkerEnv(boundPort, options.envOverrides), tutorOptions);
+  const workerEnv = buildWorkerEnv(boundPort, options.envOverrides, { rateLimitKV });
+  const webRes = await handleTutorRequest(webReq, workerEnv, tutorOptions);
   const latencyMs = Date.now() - startMs;
 
-  const gatewayHeaders = {};
-  webRes.headers.forEach((val, key) => {
-    gatewayHeaders[key] = val;
-  });
-
+  const gatewayHeaders = collectWebResponseHeaders(webRes);
   const arrBuf = await webRes.arrayBuffer();
 
   if (method === 'POST' && arrBuf.byteLength > 0) {
@@ -512,18 +703,7 @@ async function handleApiTutor(req, res, boundPort, options = {}) {
     if (ct.includes('application/json')) {
       try {
         const parsed = JSON.parse(Buffer.from(arrBuf).toString('utf8'));
-        const gw = telemetryStore.aiGateway;
-        gw.total += 1;
-        gw.latencySumMs += latencyMs;
-        if (parsed && parsed.ok === true && !parsed.fallback && !parsed.blocked) {
-          gw.liveOk += 1;
-        } else if (parsed && parsed.fallback === true) {
-          gw.fallbacks += 1;
-        } else if (parsed && parsed.blocked === true && parsed.echelon === 1) {
-          gw.echelon1Blocks += 1;
-        } else if (parsed && parsed.blocked === true && parsed.echelon === 2) {
-          gw.echelon2Blocks += 1;
-        }
+        recordGatewayOutcome(parsed, latencyMs, { isPhoto: false, upstashStore });
       } catch {
         // Ignore unparseable JSON bodies when recording gateway metrics.
       }
@@ -534,8 +714,216 @@ async function handleApiTutor(req, res, boundPort, options = {}) {
   res.end(arrBuf.byteLength > 0 ? Buffer.from(arrBuf) : undefined);
 }
 
-async function handleApiTelemetry(req, res, boundPort, options = {}) {
-  const workerEnv = buildWorkerEnv(boundPort, options.envOverrides);
+async function handleApiTutorPhoto(req, res, boundPort, options = {}, stores = {}) {
+  const { upstashStore = null, rateLimitKV = null } = stores;
+  const method = (req.method || 'GET').toUpperCase();
+  const workerEnv = buildWorkerEnv(boundPort, options.envOverrides, { rateLimitKV });
+  let bodyBuf = null;
+
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+    const contentLength = Number(req.headers['content-length']);
+    if (Number.isFinite(contentLength) && contentLength > MAX_PHOTO_BODY_BYTES) {
+      req.resume();
+      if (method === 'POST') {
+        recordPayloadTooLargeBlock(true, upstashStore);
+      }
+      sendJson(res, 413, {
+        ok: false,
+        blocked: true,
+        echelon: 1,
+        category: 'image_too_large',
+        reason: 'image_too_large',
+        error: 'payload_too_large',
+        message: 'Файл завеликий. Зменшіть фото до 1.5 МБ і спробуйте знову.'
+      });
+      return;
+    }
+
+    try {
+      bodyBuf = await readRequestBody(req, MAX_PHOTO_BODY_BYTES);
+    } catch (err) {
+      if (err && err.code === 'PAYLOAD_TOO_LARGE') {
+        if (method === 'POST') {
+          recordPayloadTooLargeBlock(true, upstashStore);
+        }
+        sendJson(res, 413, {
+          ok: false,
+          blocked: true,
+          echelon: 1,
+          category: 'image_too_large',
+          reason: 'image_too_large',
+          error: 'payload_too_large',
+          message: 'Файл завеликий. Зменшіть фото до 1.5 МБ і спробуйте знову.'
+        });
+        return;
+      }
+      sendJson(res, 400, { ok: false, error: 'unreadable_body' });
+      return;
+    }
+  }
+
+  const webReq = buildWebRequest(req, bodyBuf, boundPort, options.envOverrides, '/api/tutor/photo');
+  const startMs = Date.now();
+  const tutorOptions = typeof options.fetchImpl === 'function' ? { fetchImpl: options.fetchImpl } : undefined;
+  const webRes = await handlePhotoTutorRequest(webReq, workerEnv, tutorOptions);
+  const latencyMs = Date.now() - startMs;
+
+  const gatewayHeaders = collectWebResponseHeaders(webRes);
+  const arrBuf = await webRes.arrayBuffer();
+
+  if (method === 'POST' && arrBuf.byteLength > 0) {
+    const ct = webRes.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      try {
+        const parsed = JSON.parse(Buffer.from(arrBuf).toString('utf8'));
+        recordGatewayOutcome(parsed, latencyMs, { isPhoto: true, upstashStore });
+      } catch {
+        // Ignore unparseable JSON bodies when recording gateway metrics.
+      }
+    }
+  }
+
+  res.writeHead(webRes.status, applySecurityHeaders(gatewayHeaders));
+  res.end(arrBuf.byteLength > 0 ? Buffer.from(arrBuf) : undefined);
+}
+
+async function handleApiCreateInvoice(req, res, boundPort, options = {}, stores = {}) {
+  const { upstashStore = null, rateLimitKV = null } = stores;
+  const method = (req.method || 'GET').toUpperCase();
+  let bodyBuf = null;
+
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+    const contentLength = Number(req.headers['content-length']);
+    if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+      req.resume();
+      sendJson(res, 413, { ok: false, error: 'payload_too_large' });
+      return;
+    }
+    try {
+      bodyBuf = await readRequestBody(req, MAX_BODY_BYTES);
+    } catch (err) {
+      if (err && err.code === 'PAYLOAD_TOO_LARGE') {
+        sendJson(res, 413, { ok: false, error: 'payload_too_large' });
+        return;
+      }
+      sendJson(res, 400, { ok: false, error: 'unreadable_body' });
+      return;
+    }
+  }
+
+  const webReq = buildWebRequest(
+    req,
+    bodyBuf,
+    boundPort,
+    options.envOverrides,
+    '/api/payments/create-invoice'
+  );
+  const workerEnv = buildWorkerEnv(boundPort, options.envOverrides, { rateLimitKV });
+  const webRes = await handleCreateInvoice(webReq, workerEnv, {
+    store: upstashStore,
+    fetchImpl: options.fetchImpl
+  });
+
+  const respHeaders = collectWebResponseHeaders(webRes);
+  const arrBuf = await webRes.arrayBuffer();
+  res.writeHead(webRes.status, applySecurityHeaders(respHeaders));
+  res.end(arrBuf.byteLength > 0 ? Buffer.from(arrBuf) : undefined);
+}
+
+async function handleApiOrderStatus(req, res, boundPort, options = {}, stores = {}) {
+  const { upstashStore = null, rateLimitKV = null } = stores;
+  const webReq = buildWebRequest(
+    req,
+    null,
+    boundPort,
+    options.envOverrides,
+    '/api/payments/order-status'
+  );
+  const workerEnv = buildWorkerEnv(boundPort, options.envOverrides, { rateLimitKV });
+  const webRes = await handleOrderStatus(webReq, workerEnv, {
+    store: upstashStore,
+    fetchImpl: options.fetchImpl
+  });
+
+  const respHeaders = collectWebResponseHeaders(webRes);
+  const arrBuf = await webRes.arrayBuffer();
+  res.writeHead(webRes.status, applySecurityHeaders(respHeaders));
+  res.end(arrBuf.byteLength > 0 ? Buffer.from(arrBuf) : undefined);
+}
+
+async function handleApiMonobankWebhook(req, res, boundPort, options = {}, stores = {}) {
+  const { upstashStore = null, rateLimitKV = null } = stores;
+  const method = (req.method || 'GET').toUpperCase();
+  let bodyBuf = null;
+
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+    const contentLength = Number(req.headers['content-length']);
+    if (Number.isFinite(contentLength) && contentLength > MAX_BODY_BYTES) {
+      req.resume();
+      sendJson(res, 413, { ok: false, error: 'payload_too_large' });
+      return;
+    }
+    try {
+      bodyBuf = await readRequestBody(req, MAX_BODY_BYTES);
+    } catch (err) {
+      if (err && err.code === 'PAYLOAD_TOO_LARGE') {
+        sendJson(res, 413, { ok: false, error: 'payload_too_large' });
+        return;
+      }
+      sendJson(res, 400, { ok: false, error: 'unreadable_body' });
+      return;
+    }
+  }
+
+  const webReq = buildWebRequest(
+    req,
+    bodyBuf,
+    boundPort,
+    options.envOverrides,
+    '/api/payments/monobank/webhook'
+  );
+  const workerEnv = buildWorkerEnv(boundPort, options.envOverrides, { rateLimitKV });
+  const webRes = await handleMonobankWebhook(webReq, workerEnv, {
+    store: upstashStore,
+    fetchImpl: options.fetchImpl
+  });
+
+  const respHeaders = collectWebResponseHeaders(webRes);
+  const arrBuf = await webRes.arrayBuffer();
+
+  if (webRes.status === 200 && arrBuf.byteLength > 0) {
+    const ct = webRes.headers.get('content-type') || '';
+    if (ct.includes('application/json')) {
+      try {
+        const parsed = JSON.parse(Buffer.from(arrBuf).toString('utf8'));
+        if (parsed && (parsed.paid === true || parsed.activated === true) && !parsed.idempotent) {
+          telemetryStore.funnel.strictpass_paid += 1;
+          telemetryStore.totalEvents += 1;
+          if (upstashStore && typeof upstashStore.recordTelemetryBatch === 'function') {
+            await upstashStore
+              .recordTelemetryBatch(getUtcDay(), [
+                {
+                  event: 'strictpass_paid',
+                  platform: 'web_pwa',
+                  sessionId: 'webhook_monobank'
+                }
+              ])
+              .catch(() => {});
+          }
+        }
+      } catch {
+        // Ignore non-JSON payload
+      }
+    }
+  }
+
+  res.writeHead(webRes.status, applySecurityHeaders(respHeaders));
+  res.end(arrBuf.byteLength > 0 ? Buffer.from(arrBuf) : undefined);
+}
+
+async function handleApiTelemetry(req, res, boundPort, options = {}, stores = {}) {
+  const { upstashStore = null, rateLimitKV = null } = stores;
+  const workerEnv = buildWorkerEnv(boundPort, options.envOverrides, { rateLimitKV });
   const { originPresent, originAllowed, corsOrigin } = resolveCorsOrigin(req, workerEnv);
 
   if (originPresent && !originAllowed) {
@@ -742,6 +1130,10 @@ async function handleApiTelemetry(req, res, boundPort, options = {}) {
     }
   }
 
+  if (upstashStore && typeof upstashStore.recordTelemetryBatch === 'function') {
+    await upstashStore.recordTelemetryBatch(getUtcDay(), validatedEvents).catch(() => {});
+  }
+
   console.log(
     JSON.stringify({
       type: 'strictai_telemetry_batch',
@@ -755,7 +1147,23 @@ async function handleApiTelemetry(req, res, boundPort, options = {}) {
   sendJson(res, 200, { ok: true, accepted: validatedEvents.length }, true, corsHeaders);
 }
 
-function handleApiTelemetrySummary(req, res, options = {}) {
+function sanitizeRecentOrderForSummary(ord) {
+  if (!ord || typeof ord !== 'object') return null;
+  return {
+    orderId: ord.orderId || null,
+    tier: ord.tier || null,
+    seatType: ord.seatType || null,
+    billingCycle: ord.billingCycle || null,
+    amountUah: ord.amountUah ?? null,
+    mode: ord.mode || null,
+    status: ord.status || 'pending',
+    createdAt: ord.createdAt || null,
+    updatedAt: ord.updatedAt || null
+  };
+}
+
+async function handleApiTelemetrySummary(req, res, options = {}, stores = {}) {
+  const { upstashStore = null } = stores;
   const method = (req.method || 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') {
     sendJson(
@@ -776,20 +1184,61 @@ function handleApiTelemetrySummary(req, res, options = {}) {
   const rawProvided = req.headers['x-admin-key'];
   const providedKey = typeof rawProvided === 'string' ? rawProvided.trim() : '';
 
-  if (!expectedKey) {
+  if (!expectedKey || expectedKey.length < MIN_ADMIN_KEY_LENGTH) {
     sendJson(res, 403, { ok: false, error: 'admin_telemetry_unconfigured' }, sendBody);
     return;
   }
+
+  const ip = extractClientIp(req, options.envOverrides);
+  const adminLimit = checkAdminAuthRateLimit(ip);
+  if (!adminLimit.allowed) {
+    sendJson(
+      res,
+      429,
+      { ok: false, error: 'rate_limit_exceeded' },
+      sendBody,
+      { 'Retry-After': String(adminLimit.retryAfterSec) }
+    );
+    return;
+  }
+
   if (!providedKey) {
+    recordAdminAuthFailure(ip);
     sendJson(res, 401, { ok: false, error: 'missing_admin_key' }, sendBody);
     return;
   }
   if (!constantTimeKeyMatch(expectedKey, providedKey)) {
+    recordAdminAuthFailure(ip);
     sendJson(res, 403, { ok: false, error: 'invalid_admin_key' }, sendBody);
     return;
   }
+  clearAdminAuthFailure(ip);
 
-  const f = telemetryStore.funnel;
+  const storage = getStorageHealth(upstashStore);
+  const utcDay = getUtcDay();
+  const rawRecentOrders =
+    upstashStore && typeof upstashStore.listRecentOrders === 'function'
+      ? await upstashStore.listRecentOrders(20).catch(() => [])
+      : [];
+  const recentOrders = Array.isArray(rawRecentOrders)
+    ? rawRecentOrders.map(sanitizeRecentOrderForSummary).filter(Boolean)
+    : [];
+
+  let persistentSummary = null;
+  if (storage.persistent && upstashStore && typeof upstashStore.getTelemetrySummary === 'function') {
+    persistentSummary = await upstashStore.getTelemetrySummary(utcDay).catch(() => null);
+  }
+
+  const zeroFunnel = {};
+  for (const eventName of ALLOWED_TELEMETRY_EVENTS) {
+    zeroFunnel[eventName] = 0;
+  }
+
+  const usePersistent = Boolean(persistentSummary && persistentSummary.persistent === true);
+  const f = usePersistent
+    ? { ...zeroFunnel, ...(persistentSummary.funnel || {}) }
+    : { ...telemetryStore.funnel };
+
   const roundPct = (num, den) => (den > 0 ? Math.round((num / den) * 10000) / 100 : 0);
   const conversions = {
     landingToAppPct: roundPct(f.cta_open_app, f.landing_view),
@@ -798,32 +1247,58 @@ function handleApiTelemetrySummary(req, res, options = {}) {
     nmtCompletionPct: roundPct(f.nmt_exam_finished, f.nmt_exam_started)
   };
 
-  const topClientErrors = Array.from(telemetryStore.clientErrors.values())
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 10);
+  const platforms = usePersistent
+    ? { web_landing: 0, web_pwa: 0, android_apk: 0, ...(persistentSummary.platforms || {}) }
+    : { ...telemetryStore.platforms };
+
+  const topClientErrors = usePersistent
+    ? (Array.isArray(persistentSummary.topClientErrors) ? persistentSummary.topClientErrors : [])
+    : Array.from(telemetryStore.clientErrors.values())
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10);
 
   const gw = telemetryStore.aiGateway;
+  const psGw = usePersistent && persistentSummary.aiGateway ? persistentSummary.aiGateway : null;
+  const aiGateway = psGw
+    ? {
+        total: psGw.total ?? 0,
+        photoScans: psGw.photoScans ?? gw.photoScans ?? 0,
+        liveOk: psGw.liveOk ?? 0,
+        echelon1Blocks: psGw.echelon1Blocks ?? psGw.e1 ?? 0,
+        echelon2Blocks: psGw.echelon2Blocks ?? psGw.e2 ?? 0,
+        fallbacks: psGw.fallbacks ?? 0,
+        avgLatencyMs: psGw.avgLatencyMs ?? 0
+      }
+    : {
+        total: gw.total,
+        photoScans: gw.photoScans,
+        liveOk: gw.liveOk,
+        echelon1Blocks: gw.echelon1Blocks,
+        echelon2Blocks: gw.echelon2Blocks,
+        fallbacks: gw.fallbacks,
+        avgLatencyMs: gw.total > 0 ? Math.round(gw.latencySumMs / gw.total) : 0
+      };
+
   const summary = {
     ok: true,
     version: SERVER_VERSION,
     uptimeSec: Math.floor((Date.now() - telemetryStore.startedAtMs) / 1000),
-    uniqueSessions: telemetryStore.sessions.size,
-    totalEvents: telemetryStore.totalEvents,
-    funnel: { ...f },
+    storage,
+    storageBackend: storage.backend,
+    redisConfigured: Boolean(storage.persistent),
+    uniqueSessions: usePersistent ? (persistentSummary.uniqueSessions ?? 0) : telemetryStore.sessions.size,
+    totalEvents: usePersistent ? (persistentSummary.totalEvents ?? 0) : telemetryStore.totalEvents,
+    funnel: f,
     conversions,
-    platforms: { ...telemetryStore.platforms },
-    aiGateway: {
-      total: gw.total,
-      liveOk: gw.liveOk,
-      echelon1Blocks: gw.echelon1Blocks,
-      echelon2Blocks: gw.echelon2Blocks,
-      fallbacks: gw.fallbacks,
-      avgLatencyMs: gw.total > 0 ? Math.round(gw.latencySumMs / gw.total) : 0
-    },
-    coldStartAvgMs: telemetryStore.coldStartCount > 0
-      ? Math.round(telemetryStore.coldStartSumMs / telemetryStore.coldStartCount)
-      : 0,
-    topClientErrors
+    platforms,
+    aiGateway,
+    coldStartAvgMs: usePersistent
+      ? (persistentSummary.coldStartAvgMs ?? 0)
+      : (telemetryStore.coldStartCount > 0
+          ? Math.round(telemetryStore.coldStartSumMs / telemetryStore.coldStartCount)
+          : 0),
+    topClientErrors,
+    recentOrders
   };
 
   sendJson(res, 200, summary, sendBody);
@@ -859,6 +1334,8 @@ function handleStaticRequest(req, res, rawPathname, decodedPathname) {
     relPosix = 'offer.html';
   } else if (decodedPathname === '/privacy' || decodedPathname === '/privacy.html') {
     relPosix = 'privacy.html';
+  } else if (decodedPathname === '/admin' || decodedPathname === '/admin.html') {
+    relPosix = 'admin.html';
   } else {
     relPosix = decodedPathname.replace(/^\/+/, '');
   }
@@ -897,14 +1374,16 @@ function handleStaticRequest(req, res, rawPathname, decodedPathname) {
   const contentType = MIME_TYPES[ext] || 'application/octet-stream';
   const cacheControl = resolveCacheControl(relPosix, ext);
 
-  res.writeHead(
-    200,
-    applySecurityHeaders({
-      'Content-Type': contentType,
-      'Content-Length': String(stat.size),
-      'Cache-Control': cacheControl
-    })
-  );
+  const responseHeaders = {
+    'Content-Type': contentType,
+    'Content-Length': String(stat.size),
+    'Cache-Control': cacheControl
+  };
+  if (relPosix === 'admin.html') {
+    responseHeaders['X-Robots-Tag'] = 'noindex, nofollow';
+  }
+
+  res.writeHead(200, applySecurityHeaders(responseHeaders));
 
   if (!sendBody) {
     res.end();
@@ -924,6 +1403,14 @@ function handleStaticRequest(req, res, rawPathname, decodedPathname) {
 
 export function createAppServer(options = {}) {
   const serverOptions = isPlainObject(options) ? options : {};
+  const envSource = buildEnvSource(serverOptions.envOverrides);
+  const upstashStore =
+    serverOptions.store || createUpstashStore(envSource, { fetchImpl: serverOptions.fetchImpl });
+  const rateLimitKV =
+    serverOptions.rateLimitKV ||
+    createUpstashRateLimitKV(envSource, { fetchImpl: serverOptions.fetchImpl });
+  const stores = { upstashStore, rateLimitKV };
+
   const server = http.createServer(async (req, res) => {
     try {
       const address = server.address();
@@ -951,7 +1438,8 @@ export function createAppServer(options = {}) {
             service: 'strictai',
             version: SERVER_VERSION,
             gateway: '3-echelon',
-            render: Boolean(readEnvValue(serverOptions.envOverrides, 'RENDER'))
+            render: Boolean(readEnvValue(serverOptions.envOverrides, 'RENDER')),
+            storage: getStorageHealth(upstashStore)
           },
           method === 'GET'
         );
@@ -972,17 +1460,40 @@ export function createAppServer(options = {}) {
       }
 
       if (decodedPathname === '/api/tutor') {
-        await handleApiTutor(req, res, boundPort, serverOptions);
+        await handleApiTutor(req, res, boundPort, serverOptions, stores);
+        return;
+      }
+
+      if (decodedPathname === '/api/tutor/photo') {
+        await handleApiTutorPhoto(req, res, boundPort, serverOptions, stores);
+        return;
+      }
+
+      if (decodedPathname === '/api/payments/create-invoice') {
+        await handleApiCreateInvoice(req, res, boundPort, serverOptions, stores);
+        return;
+      }
+
+      if (decodedPathname === '/api/payments/order-status') {
+        await handleApiOrderStatus(req, res, boundPort, serverOptions, stores);
+        return;
+      }
+
+      if (
+        decodedPathname === '/api/payments/webhook' ||
+        decodedPathname === '/api/payments/monobank/webhook'
+      ) {
+        await handleApiMonobankWebhook(req, res, boundPort, serverOptions, stores);
         return;
       }
 
       if (decodedPathname === '/api/telemetry') {
-        await handleApiTelemetry(req, res, boundPort, serverOptions);
+        await handleApiTelemetry(req, res, boundPort, serverOptions, stores);
         return;
       }
 
       if (decodedPathname === '/api/telemetry/summary') {
-        handleApiTelemetrySummary(req, res, serverOptions);
+        await handleApiTelemetrySummary(req, res, serverOptions, stores);
         return;
       }
 
