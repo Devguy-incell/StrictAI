@@ -8,6 +8,7 @@
       "*.firebaseapp.com",
       "*.googleapis.com",
       "*.google.com",
+      "*.onrender.com",
       "*.workers.dev",
       "*.pages.dev"
     ]

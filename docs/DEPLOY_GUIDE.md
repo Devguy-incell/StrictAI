@@ -1,14 +1,47 @@
 # StrictAI — $0 Production Deployment Guide
 
 Покрокова інструкція для розгортання повного стеку StrictAI з нульовим бюджетом ($0/міс):
-- **Frontend & PWA**: Cloudflare Pages (безлімітний трафік, zero-build)
-- **AI Gateway (Socratic Tutor + Anti-Jailbreak)**: Cloudflare Workers Free (100k запитів/день) + Gemini API Free Tier
+- **Рекомендований єдиний хостинг (Landing `/` + PWA `/app/` + AI Gateway `/api/tutor`)**: Render.com (`server.mjs` + Blueprint `render.yaml`)
+- **Альтернативний фронтенд і шлюз**: Cloudflare Pages + Cloudflare Workers Free (100k запитів/день) + Gemini API Free Tier
 - **Auth & Database**: Firebase Spark Free (Auth + Firestore)
 - **Android APK**: GitHub Actions + GitHub Releases
 
 ---
 
-## 1. Cloudflare Pages (Лендінг `/` + Мобільна PWA `/app/`)
+## 1. Render.com (Єдиний хостинг `/` + `/app/` + `/api/tutor`)
+
+Сервер [`server.mjs`](../server.mjs) (Node 20+ ESM без сторонніх залежностей) обслуговує лендінг `/`, мобільну PWA `/app/` (з редіректом `301` із `/app` на `/app/`), health-check `/health` і 3-ешелонний AI-шлюз `POST /api/tutor` на одному домені без накладних витрат CORS.
+
+### Крок 1.1. Деплой через Blueprint (`render.yaml`) в один клік
+
+1. Відкрийте [Render Dashboard](https://dashboard.render.com/) -> **New +** -> **Blueprint**.
+2. Підключіть GitHub-репозиторій `Devguy-incell/StrictAI` та оберіть гілку `main`.
+3. Render автоматично прочитає [`render.yaml`](../render.yaml):
+   - **Runtime**: `node` (Node 20)
+   - **Build command**: `npm ci --omit=dev`
+   - **Start command**: `npm start` (`node server.mjs`)
+   - **Health check**: `/health`
+4. Натисніть **Apply** для запуску першого деплою.
+
+### Крок 1.2. Налаштування `GEMINI_API_KEYS` у Render Dashboard
+
+1. Отримайте один або кілька безкоштовних ключів у [Google AI Studio](https://aistudio.google.com/apikey).
+2. У Render Dashboard відкрийте сервіс `strictai` -> **Environment** -> **Environment Variables**.
+3. Знайдіть змінну `GEMINI_API_KEYS` (`sync: false` у `render.yaml`) та вставте ключі через кому без пробілів і лапок:
+   ```text
+   AIzaSyKey1...,AIzaSyKey2...,AIzaSyKey3...
+   ```
+4. *(Опційно)* Якщо використовуєте власну назву сервісу або кастомний домен, оновіть `ALLOWED_ORIGINS` (за замовчуванням `server.mjs` автоматично додає `process.env.RENDER_EXTERNAL_URL` та `https://strictai.onrender.com`).
+5. Збережіть зміни — Render автоматично перезапустить сервіс.
+
+### Крок 1.3. Перевірка після деплою та Firebase Authorized Domains
+
+1. Перевірте `https://<your-app>.onrender.com/health` — очікується відповідь `200 OK` із `{"ok":true,"service":"strictai","version":"3.2.0","gateway":"3-echelon","render":true}`.
+2. Відкрийте [Firebase Console](https://console.firebase.google.com/) -> **Authentication** -> **Settings** -> **Authorized domains** -> **Add domain** та обов'язково додайте `<your-app>.onrender.com` (наприклад, `strictai.onrender.com`), щоб працював вхід через Google / Email.
+
+---
+
+## 2. Cloudflare Pages (Альтернатива: Лендінг `/` + Мобільна PWA `/app/`)
 
 1. Відкрийте **Cloudflare Dashboard** -> **Workers & Pages** -> **Create** -> **Pages** -> **Connect to Git**.
 2. Оберіть репозиторій `Devguy-incell/StrictAI` та гілку `main`.
@@ -23,11 +56,11 @@
 
 ---
 
-## 2. Cloudflare Workers (`worker/` — AI Шлюз)
+## 3. Cloudflare Workers (`worker/` — Альтернативний AI Шлюз)
 
 Шлюз [`worker/llm-proxy.js`](../worker/llm-proxy.js) реалізує 3-ешелонний захист від jailbreak і ротацію безкоштовних ключів Gemini API.
 
-### Крок 2.1. Авторизація та створення KV для rate-limit
+### Крок 3.1. Авторизація та створення KV для rate-limit
 
 ```bash
 cd worker
@@ -45,7 +78,7 @@ id = "<ВАШ_KV_NAMESPACE_ID>"
 
 *(Якщо KV не підключено, `llm-proxy.js` автоматично використовує fallback у пам'яті ізоляту).*
 
-### Крок 2.2. Додавання пулу безкоштовних ключів Gemini API
+### Крок 3.2. Додавання пулу безкоштовних ключів Gemini API
 
 Отримайте 1 або кілька ключів у [Google AI Studio](https://aistudio.google.com/apikey) та збережіть через секрет Wrangler (через кому, без пробілів і лапок):
 
@@ -54,7 +87,7 @@ npx wrangler secret put GEMINI_API_KEYS
 # Введіть: AIzaSyKey1...,AIzaSyKey2...,AIzaSyKey3...
 ```
 
-### Крок 2.3. Перевірка `ALLOWED_ORIGINS` та деплой
+### Крок 3.3. Перевірка `ALLOWED_ORIGINS` та деплой
 
 Переконайтеся, що у [`worker/wrangler.toml`](../worker/wrangler.toml) вказано ваш реальний домен Pages (та Capacitor-схеми):
 
@@ -69,7 +102,7 @@ ALLOWED_ORIGINS = "https://strictai.pages.dev,capacitor://localhost,https://loca
 npx wrangler deploy
 ```
 
-### Крок 2.4. Прив'язка маршруту `/api/tutor`
+### Крок 3.4. Прив'язка маршруту `/api/tutor`
 
 - **Якщо використовуєте власний домен на Cloudflare DNS**:
   1. У Cloudflare Dashboard -> ваш домен -> **Workers Routes** -> **Add route**.
@@ -85,19 +118,20 @@ npx wrangler deploy
 
 ---
 
-## 3. Firebase Spark Free (Auth + Firestore)
+## 4. Firebase Spark Free (Auth + Firestore)
 
-### Крок 3.1. Створення проєкту та Auth
+### Крок 4.1. Створення проєкту та Auth
 
 1. Відкрийте [Firebase Console](https://console.firebase.google.com/) -> **Add project** (тариф **Spark — Free $0/month**).
 2. Перейдіть у **Authentication** -> **Sign-in method** та увімкніть:
    - **Email/Password**
    - **Google**
 3. Перейдіть у **Authentication** -> **Settings** -> **Authorized domains** -> **Add domain** та додайте:
-   - `strictai.pages.dev` *(та ваш власний домен, якщо є)*
+   - `<your-app>.onrender.com` *(наприклад, `strictai.onrender.com`)*
+   - `strictai.pages.dev` *(якщо використовуєте Cloudflare Pages, та ваш власний домен)*
    - `localhost` *(для локальної розробки та Capacitor WebView)*
 
-### Крок 3.2. Деплой Firestore Security Rules
+### Крок 4.2. Деплой Firestore Security Rules
 
 1. Створіть базу у **Firestore Database** -> **Create database** -> **Start in production mode**.
 2. Встановіть/авторизуйтеся у Firebase CLI та задеплойте правила з кореня репозиторію:
@@ -111,7 +145,7 @@ npx -y firebase-tools@latest deploy --only firestore:rules
 
 *(У headless/CI середовищі використовуйте `FIREBASE_TOKEN` або `GOOGLE_APPLICATION_CREDENTIALS` разом із `--non-interactive --project <PROJECT_ID>`).*
 
-### Крок 3.3. Підключення `window.STRICT_FIREBASE_CONFIG`
+### Крок 4.3. Підключення `window.STRICT_FIREBASE_CONFIG`
 
 1. У Firebase Console -> **Project settings** -> **Your apps** -> **Add app (`</> Web`)** скопіюйте об'єкт `firebaseConfig`.
 2. Додайте його в [`app/index.html`](../app/index.html) перед підключенням `firebase-auth-core.js` (або введіть JSON у налаштуваннях застосунку):
@@ -131,11 +165,11 @@ npx -y firebase-tools@latest deploy --only firestore:rules
 
 ---
 
-## 4. GitHub Releases Android APK (Capacitor + CI/CD)
+## 5. GitHub Releases Android APK (Capacitor + CI/CD)
 
 Workflow [`.github/workflows/build-apk.yml`](../.github/workflows/build-apk.yml) автоматично збирає APK виключно з папки `app/` (`webDir: "app"`).
 
-### Крок 4.1. Реліз у один крок
+### Крок 5.1. Реліз у один крок
 
 Створіть та запуште тег формату `v*`:
 
@@ -152,7 +186,7 @@ GitHub Actions автоматично:
 
 Також реліз можна запустити вручну з вкладки **Actions** -> **Build & Release Android APK** -> **Run workflow**, вказавши параметр `release_tag` (наприклад, `v3.0.0`).
 
-### Крок 4.2. (Опційно) Підписання Release APK для Google Play / продакшену
+### Крок 5.2. (Опційно) Підписання Release APK для Google Play / продакшену
 
 Без секретів workflow збирає робочий Debug APK. Для підписаного Release APK:
 

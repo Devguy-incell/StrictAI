@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: strictai
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: GUARDRAIL_MODEL
+        value: "gemini-3.5-flash-lite"
+      - key: TUTOR_MODEL
+        value: "gemini-3.5-flash-lite"
+      - key: DEMO_DAILY_LIMIT
+        value: "25"
+      - key: ALLOW_CLIENT_TIER_HINT
+        value: "true"
+      - key: ALLOWED_ORIGINS
+        value: "https://strictai.onrender.com,capacitor://localhost,https://localhost,http://localhost:8080,http://127.0.0.1:8080"
+      - key: GEMINI_API_KEYS
+        sync: false

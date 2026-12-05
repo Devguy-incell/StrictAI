@@ -1,7 +1,7 @@
 /* StrictAI App Offline Service Worker */
 'use strict';
 
-var CACHE_NAME = 'strictai-app-v3.1.1';
+var CACHE_NAME = 'strictai-app-v3.2.0';
 var CORE_ASSETS = [
   './',
   './index.html',

@@ -2234,7 +2234,7 @@
       return String(global.STRICT_AI_GATEWAY_URL).trim();
     }
     if (typeof window !== 'undefined' && window.Capacitor) {
-      return 'https://strictai-tutor-gateway.gangsterswiftkter.workers.dev/api/tutor';
+      return 'https://strictai.onrender.com/api/tutor';
     }
     return '/api/tutor';
   }
