@@ -1360,6 +1360,8 @@
     var [inputText, setInputText] = useState('');
     var [exerciseAnswers, setExerciseAnswers] = useState({});
     var [topicCompleted, setTopicCompleted] = useState(false);
+    var [wakingServer, setWakingServer] = useState(false);
+    var activeTutorReqRef = useRef(0);
 
     var effectivePersonaId = isStrictLocked ? 'strict' : personaId;
     var activePersona = useMemo(function () {
@@ -1576,7 +1578,20 @@
 
       var SC = getCurriculum();
       if (!demoAiExhausted && typeof SC.generateTutorReplyAsync === 'function') {
-        SC.generateTutorReplyAsync(buildTutorApiParams(turnOpts, state)).then(function (liveReply) {
+        var reqId = activeTutorReqRef.current + 1;
+        activeTutorReqRef.current = reqId;
+        setWakingServer(false);
+        var apiReqParams = Object.assign({}, buildTutorApiParams(turnOpts, state), {
+          onStatus: function (status) {
+            if (status === 'waking' && activeTutorReqRef.current === reqId) {
+              setWakingServer(true);
+            }
+          }
+        });
+        SC.generateTutorReplyAsync(apiReqParams).then(function (liveReply) {
+          if (activeTutorReqRef.current === reqId) {
+            setWakingServer(false);
+          }
           if (!liveReply) {
             setMessages(function (prev) {
               return prev.map(function (m) {
@@ -1634,6 +1649,9 @@
             });
           });
         }).catch(function () {
+          if (activeTutorReqRef.current === reqId) {
+            setWakingServer(false);
+          }
           setMessages(function (prev) {
             return prev.map(function (m) {
               return m.id === reply.id ? Object.assign({}, m, { source: 'local-socratic' }) : m;
@@ -2015,6 +2033,20 @@
           );
         })
       ),
+
+      /* Render Free Cold-Start Status Pill */
+      wakingServer
+        ? h(
+            'div',
+            { className: 'sa-row', style: { justifyContent: 'flex-start' } },
+            h(
+              'span',
+              { className: 'sa-badge', role: 'status', style: { gap: '6px' } },
+              renderIcon('clock', 12),
+              h('span', null, 'Пробуджуємо сервер (до 30 сек)...')
+            )
+          )
+        : null,
 
       /* Quick Prompt Chips */
       h(
@@ -2409,8 +2441,41 @@
         if (wt && weakList.indexOf(wt) === -1) weakList.push(wt);
       }
 
+      function emitStudyEvent(eventName, props) {
+        if (global.StrictAppTelemetry && typeof global.StrictAppTelemetry.track === 'function') {
+          global.StrictAppTelemetry.track(eventName, props || {});
+        }
+      }
+
+      if (store && typeof store.trackExamFinished === 'function') {
+        store.trackExamFinished({
+          examMode: examMode,
+          subjectId: examSubject,
+          gradeBand: examGradeBand,
+          score: score,
+          correctCount: correctCount,
+          totalCount: totalCount,
+          trustScore: finalTrust,
+          tabBlurCount: finalBlurs,
+          clean: finalBlurs === 0 && finalMicroStatus !== 'failed'
+        });
+      } else {
+        emitStudyEvent('nmt_exam_finished', {
+          examMode: examMode,
+          subjectId: examSubject,
+          gradeBand: examGradeBand,
+          score: score,
+          correctCount: correctCount,
+          totalCount: totalCount,
+          trustScore: finalTrust,
+          tabBlurCount: finalBlurs,
+          clean: finalBlurs === 0 && finalMicroStatus !== 'failed'
+        });
+      }
+
       if (store && typeof store.completeExamRun === 'function') {
         store.completeExamRun({
+          _skipExamTelemetry: true,
           examMode: examMode,
           mode: examMode,
           subjectId: examSubject,
@@ -2637,6 +2702,26 @@
       questionStartRef.current = Date.now();
 
       var AC = global.StrictMobileAntiCheat;
+      function emitExamEvent(eventName, props) {
+        if (global.StrictAppTelemetry && typeof global.StrictAppTelemetry.track === 'function') {
+          global.StrictAppTelemetry.track(eventName, props || {});
+        }
+      }
+      if (store && typeof store.trackExamStarted === 'function') {
+        store.trackExamStarted({
+          examMode: examMode,
+          subjectId: examSubject,
+          gradeBand: examGradeBand,
+          questionCount: qSet.length
+        });
+      } else {
+        emitExamEvent('nmt_exam_started', {
+          examMode: examMode,
+          subjectId: examSubject,
+          gradeBand: examGradeBand,
+          questionCount: qSet.length
+        });
+      }
       if (AC && typeof AC.createExamGuard === 'function') {
         var guard = AC.createExamGuard({
           sessionToken: newToken,
@@ -2648,6 +2733,23 @@
             setStrikes(1);
             setBlurCount(count);
             blurRef.current = count;
+            if (store && typeof store.trackAntiCheatViolation === 'function') {
+              store.trackAntiCheatViolation({
+                type: 'tab_blur_warning',
+                strike: 1,
+                tabBlurCount: count,
+                examMode: examMode,
+                subjectId: examSubject
+              });
+            } else {
+              emitExamEvent('anticheat_violation', {
+                type: 'tab_blur_warning',
+                strike: 1,
+                tabBlurCount: count,
+                examMode: examMode,
+                subjectId: examSubject
+              });
+            }
           },
           onForfeitQuestion: function (info) {
             if (phaseRef.current !== 'active') return;
@@ -2657,6 +2759,23 @@
             setBlurCount(count);
             blurRef.current = count;
             setStrikes(2);
+            if (store && typeof store.trackAntiCheatViolation === 'function') {
+              store.trackAntiCheatViolation({
+                type: 'tab_blur_forfeit',
+                strike: 2,
+                tabBlurCount: count,
+                examMode: examMode,
+                subjectId: examSubject
+              });
+            } else {
+              emitExamEvent('anticheat_violation', {
+                type: 'tab_blur_forfeit',
+                strike: 2,
+                tabBlurCount: count,
+                examMode: examMode,
+                subjectId: examSubject
+              });
+            }
             notifyToast(store, '2-й вихід із вкладки: питання анульовано.');
             if (microOpenRef.current) {
               handleMicroVerifySubmit(true);
@@ -2673,6 +2792,19 @@
           onExtensionDetected: function (payload) {
             if (payload && payload.simulated) return;
             setExtensionWarned(true);
+            if (store && typeof store.trackAntiCheatViolation === 'function') {
+              store.trackAntiCheatViolation({
+                type: 'extension_detected',
+                examMode: examMode,
+                subjectId: examSubject
+              });
+            } else {
+              emitExamEvent('anticheat_violation', {
+                type: 'extension_detected',
+                examMode: examMode,
+                subjectId: examSubject
+              });
+            }
           }
         });
         if (guard && typeof guard.start === 'function') guard.start();

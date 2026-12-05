@@ -20,6 +20,9 @@ service cloud.firestore {
     //      - theme: string (optional, enum: ['light', 'dark'])
     //      - gradeLevel: int (1..12) | string (1..40 chars) | null (optional)
     //      - familyId: string | null (optional, <= 128 chars; if non-empty, verified in families/{familyId})
+    //      - legalConsentVersion: string (1..32 chars) | null (optional, e.g. '2026-12-v1')
+    //      - legalConsentAcceptedAt: timestamp | string (ISO 8601, 1..40 chars) | null (optional)
+    //      - deletionRequestedAt: timestamp | string (ISO 8601, 1..40 chars) | null (optional)
     //      - createdAt: timestamp (required, recent on create, immutable on update)
     //      - updatedAt: timestamp (required, recent on create/update)
     //      - entitlementTier: string (SERVER/ADMIN ONLY — client CANNOT create or modify)
@@ -149,6 +152,13 @@ service cloud.firestore {
     function isValidOptionalNullableString(data, field, minLen, maxLen) {
       return !(field in data) ||
              data[field] == null ||
+             isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidOptionalNullableTimestampOrString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+             data[field] == null ||
+             data[field] is timestamp ||
              isValidString(data[field], minLen, maxLen);
     }
 
@@ -330,6 +340,9 @@ service cloud.firestore {
               data.familyId == '' ||
               (isValidString(data.familyId, 1, 128) &&
                (!checkFamilyMembership || isMemberOrParentAfter(data.familyId, userId)))) &&
+             isValidOptionalNullableString(data, 'legalConsentVersion', 1, 32) &&
+             isValidOptionalNullableTimestampOrString(data, 'legalConsentAcceptedAt', 1, 40) &&
+             isValidOptionalNullableTimestampOrString(data, 'deletionRequestedAt', 1, 40) &&
              data.createdAt is timestamp &&
              data.updatedAt is timestamp;
     }
@@ -337,7 +350,9 @@ service cloud.firestore {
     function isValidUserCreate(data, userId) {
       return hasOnlyAllowedFields([
                'displayName', 'email', 'photoURL', 'role', 'locale',
-               'theme', 'gradeLevel', 'familyId', 'createdAt', 'updatedAt'
+               'theme', 'gradeLevel', 'familyId',
+               'legalConsentVersion', 'legalConsentAcceptedAt', 'deletionRequestedAt',
+               'createdAt', 'updatedAt'
              ]) &&
              isValidUserFields(data, userId, true) &&
              isRecentTimestamp(data.createdAt) &&
@@ -349,7 +364,9 @@ service cloud.firestore {
                             (!('familyId' in resource.data) || data.familyId != resource.data.familyId);
       return hasOnlyAllowedFields([
                'displayName', 'email', 'photoURL', 'role', 'locale',
-               'theme', 'gradeLevel', 'familyId', 'createdAt', 'updatedAt',
+               'theme', 'gradeLevel', 'familyId',
+               'legalConsentVersion', 'legalConsentAcceptedAt', 'deletionRequestedAt',
+               'createdAt', 'updatedAt',
                'entitlementTier', 'strictPassVerified'
              ]) &&
              areImmutableFieldsUnchanged(['createdAt', 'entitlementTier', 'strictPassVerified']) &&
@@ -640,7 +657,7 @@ service cloud.firestore {
       allow update: if (isOwner(userId) && isValidUserUpdate(request.resource.data, userId)) ||
                        isAdmin();
 
-      allow delete: if isAdmin();
+      allow delete: if isOwner(userId) || isAdmin();
     }
 
     // 2. Diagnostic Results (`diagnostics/{diagnosticId}`)

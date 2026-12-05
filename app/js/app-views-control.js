@@ -683,6 +683,22 @@
     var sponsorSheet = _sponsorSheet[0];
     var setSponsorSheet = _sponsorSheet[1];
 
+    var stateConsentAccepted = Boolean(state.legalConsent && state.legalConsent.accepted);
+    var _orderConsent = useState(stateConsentAccepted);
+    var orderConsent = _orderConsent[0];
+    var setOrderConsent = _orderConsent[1];
+
+    var _orderConsentErr = useState('');
+    var orderConsentErr = _orderConsentErr[0];
+    var setOrderConsentErr = _orderConsentErr[1];
+
+    useEffect(function () {
+      if (stateConsentAccepted) {
+        setOrderConsent(true);
+        setOrderConsentErr('');
+      }
+    }, [stateConsentAccepted]);
+
     var cardRef = useRef(null);
 
     var sku = useMemo(function () {
@@ -730,6 +746,25 @@
         imageFilename: imageFilename
       };
     }, [seats, cycle, tier]);
+
+    useEffect(function () {
+      if (controlTab !== 'wallet') return;
+      if (typeof store.trackStrictPassViewed === 'function') {
+        store.trackStrictPassViewed({
+          skuId: sku ? sku.skuId : '',
+          tier: tier,
+          seatType: seats,
+          cycle: cycle
+        });
+      } else if (global.StrictAppTelemetry && typeof global.StrictAppTelemetry.track === 'function') {
+        global.StrictAppTelemetry.track('strictpass_viewed', {
+          skuId: sku ? sku.skuId : '',
+          tier: tier,
+          seatType: seats,
+          cycle: cycle
+        });
+      }
+    }, [controlTab]);
 
     useEffect(function () {
       if (controlTab !== 'wallet' || !cardRef.current) return;
@@ -825,6 +860,16 @@
     }
 
     function handleActivatePass() {
+      if (!orderConsent) {
+        var msg = 'Підтвердіть згоду з Публічною офертою та Політикою конфіденційності.';
+        setOrderConsentErr(msg);
+        notifyToast(store, msg, 'warn');
+        return;
+      }
+      setOrderConsentErr('');
+      if (!stateConsentAccepted && typeof store.acceptLegalConsent === 'function') {
+        store.acceptLegalConsent();
+      }
       if (typeof store.activateSelectedPass !== 'function') return;
       setActivating(true);
       Promise.resolve(store.activateSelectedPass()).finally(function () {
@@ -1184,6 +1229,27 @@
               ),
 
               h('div', { className: 'sa-stack-sm' },
+                UI.LegalConsentCheckbox
+                  ? h(UI.LegalConsentCheckbox, {
+                      id: 'sa-order-consent-checkbox',
+                      checked: orderConsent,
+                      onChange: function (nextVal) {
+                        setOrderConsent(Boolean(nextVal));
+                        if (nextVal) {
+                          setOrderConsentErr('');
+                          if (typeof store.acceptLegalConsent === 'function') {
+                            store.acceptLegalConsent();
+                          }
+                        }
+                      }
+                    })
+                  : null,
+                orderConsentErr
+                  ? h('div', { className: 'sa-banner is-danger' },
+                      uiIcon('alertCircle', 15),
+                      h('span', { style: { fontSize: '12px' } }, orderConsentErr)
+                    )
+                  : null,
                 h('button', {
                   type: 'button',
                   className: 'sa-btn sa-btn-primary',

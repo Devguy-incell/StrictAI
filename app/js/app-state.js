@@ -8,6 +8,7 @@
 
   var STORAGE_KEY_STATE = 'strictai_mobile_state_v1';
   var STORAGE_KEY_DEVICE = 'strictai_device_id_v1';
+  var LEGAL_CONSENT_VERSION = '2026-12-v1';
   var DEMO_AI_LIMIT = 8;
   var QUEST_REWARDS = {
     quest_focus_sprint: 30,
@@ -161,11 +162,105 @@
     return sign + spaced + ' \u20B4';
   }
 
+  function resolveLegalUrl(path) {
+    var cleanPath = String(path || '/offer');
+    if (typeof window !== 'undefined' && window.Capacitor) {
+      return 'https://strictai.onrender.com' + cleanPath;
+    }
+    return cleanPath;
+  }
+
+  function LegalConsentCheckbox(props) {
+    var h = getH();
+    if (!h) return null;
+    var p = props || {};
+    var inputId = p.id || 'sa-legal-consent-checkbox';
+    var checked = Boolean(p.checked);
+    var onChange = typeof p.onChange === 'function' ? p.onChange : function () {};
+    var linkStyle = {
+      color: 'var(--ink-primary)',
+      textDecoration: 'underline',
+      fontWeight: 600
+    };
+
+    return h(
+      'div',
+      {
+        className: 'sa-row',
+        style: {
+          alignItems: 'flex-start',
+          gap: '10px',
+          padding: '10px 12px',
+          borderRadius: 'var(--radius-sm)',
+          border: '1px solid var(--border-hairline)',
+          backgroundColor: 'var(--bg-subtle)'
+        }
+      },
+      h('input', {
+        id: inputId,
+        type: 'checkbox',
+        checked: checked,
+        onChange: function (e) {
+          onChange(Boolean(e && e.target && e.target.checked));
+        },
+        style: {
+          width: '18px',
+          height: '18px',
+          marginTop: '1px',
+          accentColor: 'var(--accent-ink)',
+          cursor: 'pointer',
+          flexShrink: 0
+        }
+      }),
+      h(
+        'div',
+        {
+          style: {
+            fontSize: '12px',
+            lineHeight: 1.45,
+            color: 'var(--ink-secondary)',
+            flex: '1 1 auto'
+          }
+        },
+        h('label', { htmlFor: inputId, style: { cursor: 'pointer' } }, 'Погоджуюся з '),
+        h(
+          'a',
+          {
+            href: resolveLegalUrl('/offer'),
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            style: linkStyle
+          },
+          'Публічною офертою'
+        ),
+        h('label', { htmlFor: inputId, style: { cursor: 'pointer' } }, ' та '),
+        h(
+          'a',
+          {
+            href: resolveLegalUrl('/privacy'),
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            style: linkStyle
+          },
+          'Політикою конфіденційності'
+        ),
+        h(
+          'label',
+          { htmlFor: inputId, style: { cursor: 'pointer', color: 'var(--ink-muted)' } },
+          ' (' + LEGAL_CONSENT_VERSION + ')'
+        )
+      )
+    );
+  }
+
   var StrictUI = {
     Icon: Icon,
     Sheet: Sheet,
     Modal: Modal,
-    formatUah: formatUah
+    formatUah: formatUah,
+    resolveLegalUrl: resolveLegalUrl,
+    LegalConsentCheckbox: LegalConsentCheckbox,
+    LEGAL_CONSENT_VERSION: LEGAL_CONSENT_VERSION
   };
 
   /* ------------------------------------------------------------------ */
@@ -194,6 +289,36 @@
       }
     } catch (_err) {
       /* ignore */
+    }
+  }
+
+  function safeStorageRemove(key) {
+    delete memoryFallback[key];
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem(key);
+      }
+    } catch (_err) {
+      /* ignore */
+    }
+  }
+
+  function getTelemetryApi() {
+    return (
+      (typeof window !== 'undefined' && window.StrictAppTelemetry) ||
+      globalScope.StrictAppTelemetry ||
+      null
+    );
+  }
+
+  function emitTelemetry(eventName, props) {
+    var api = getTelemetryApi();
+    if (api && typeof api.track === 'function') {
+      try {
+        api.track(eventName, props || {});
+      } catch (_err) {
+        /* isolate telemetry errors */
+      }
     }
   }
 
@@ -482,6 +607,12 @@
       deviceId: getOrCreateDeviceId(),
       toast: null,
 
+      legalConsent: {
+        accepted: false,
+        version: LEGAL_CONSENT_VERSION,
+        acceptedAt: null
+      },
+
       auth: {
         mode: 'vault',
         projectId: 'strictai-local-vault',
@@ -663,6 +794,15 @@
     base.demoNmtAvailable = raw.demoNmtAvailable !== undefined ? Boolean(raw.demoNmtAvailable) : true;
     base.deviceId = raw.deviceId ? String(raw.deviceId) : getOrCreateDeviceId();
 
+    if (raw.legalConsent && typeof raw.legalConsent === 'object') {
+      var sameConsentVer = raw.legalConsent.version === LEGAL_CONSENT_VERSION;
+      base.legalConsent = {
+        accepted: sameConsentVer && Boolean(raw.legalConsent.accepted),
+        version: LEGAL_CONSENT_VERSION,
+        acceptedAt: sameConsentVer ? (raw.legalConsent.acceptedAt || null) : null
+      };
+    }
+
     if (raw.handoffStatus && typeof raw.handoffStatus === 'object') {
       base.handoffStatus = Object.assign({}, base.handoffStatus, raw.handoffStatus);
     }
@@ -790,6 +930,11 @@
         aiQuota: nextState.aiQuota || { dateKey: getTodayDateKey(), usedToday: 0 },
         demoNmtAvailable: nextState.demoNmtAvailable !== false,
         deviceId: nextState.deviceId || getOrCreateDeviceId(),
+        legalConsent: nextState.legalConsent || {
+          accepted: false,
+          version: LEGAL_CONSENT_VERSION,
+          acceptedAt: null
+        },
         handoffStatus: nextState.handoffStatus,
         goals: nextState.goals,
         telemetry: nextState.telemetry,
@@ -1005,6 +1150,13 @@
         draft.auth = snap;
         if (snap.user) {
           draft.demoMode = false;
+          if (snap.user.legalConsentVersion === LEGAL_CONSENT_VERSION && snap.user.legalConsentAcceptedAt) {
+            draft.legalConsent = {
+              accepted: true,
+              version: LEGAL_CONSENT_VERSION,
+              acceptedAt: snap.user.legalConsentAcceptedAt
+            };
+          }
         }
         draft.parentAuth.hasPin = Boolean(snap.family && snap.family.hasPin);
         if (snap.user && snap.user.role === 'parent') {
@@ -1114,6 +1266,14 @@
             }
             return draft;
           });
+          emitTelemetry('app_boot', {
+            hasHandoff: false,
+            demoParam: Boolean(hasDemoParam)
+          });
+          var telemetryApiNoHt = getTelemetryApi();
+          if (telemetryApiNoHt && typeof telemetryApiNoHt.warmupHealth === 'function') {
+            telemetryApiNoHt.warmupHealth().catch(function () {});
+          }
           return getState();
         }
 
@@ -1121,6 +1281,15 @@
           draft.initialized = true;
           return draft;
         });
+
+        emitTelemetry('app_boot', {
+          hasHandoff: Boolean(hasHandoffParam),
+          demoParam: Boolean(hasDemoParam)
+        });
+        var telemetryApi = getTelemetryApi();
+        if (telemetryApi && typeof telemetryApi.warmupHealth === 'function') {
+          telemetryApi.warmupHealth().catch(function () {});
+        }
         return getState();
       })();
 
@@ -1173,15 +1342,20 @@
     function setOnboardingStep(step) {
       var num = Number(step);
       if (isNaN(num) || num < 0) num = 0;
+      var wasCompleted = Boolean(state.onboardingCompleted);
       commit(function (draft) {
         draft.onboardingStep = num;
         draft.onboardingCompleted = num >= 4;
         return draft;
       });
+      if (!wasCompleted && num >= 4) {
+        emitTelemetry('onboarding_complete', { mode: 'standard' });
+      }
       return num;
     }
 
     function enterDemoMode() {
+      var wasCompleted = Boolean(state.onboardingCompleted);
       commit(function (draft) {
         draft.onboardingStep = 4;
         draft.onboardingCompleted = true;
@@ -1193,6 +1367,9 @@
         }
         return draft;
       });
+      if (!wasCompleted) {
+        emitTelemetry('onboarding_complete', { mode: 'demo' });
+      }
       showToast('Демо-режим активовано: 8 запитів ШІ та 1 міні-тест НМТ', 'info');
       return getState();
     }
@@ -1280,17 +1457,50 @@
       return false;
     }
 
-    /* ---------------- Auth & Cloud Sync Actions ---------------- */
+    /* ---------------- Auth, Legal Consent & Account Deletion ---------------- */
+
+    function acceptLegalConsent(options) {
+      var opts = options || {};
+      var acceptedAt = opts.acceptedAt || nowIso();
+      var version = opts.version || LEGAL_CONSENT_VERSION;
+      commit(function (draft) {
+        draft.legalConsent = {
+          accepted: true,
+          version: version,
+          acceptedAt: acceptedAt
+        };
+        return draft;
+      });
+      var authApi = getAuthApi();
+      if (authApi && typeof authApi.recordLegalConsent === 'function') {
+        authApi.recordLegalConsent({ version: version, acceptedAt: acceptedAt }).catch(function () {});
+      }
+      emitTelemetry('legal_consent_accepted', { version: version });
+      return getState().legalConsent;
+    }
+
+    function applyConsentOptions(opts) {
+      var out = clone(opts || {});
+      var currentConsent = state.legalConsent || {};
+      if (out.legalConsentAccepted || currentConsent.accepted) {
+        var acceptedAt = out.legalConsentAcceptedAt || currentConsent.acceptedAt || nowIso();
+        out.legalConsentAccepted = true;
+        out.legalConsentVersion = out.legalConsentVersion || LEGAL_CONSENT_VERSION;
+        out.legalConsentAcceptedAt = acceptedAt;
+      }
+      return out;
+    }
 
     async function signInWithProvider(provider, roleOrOpts) {
       var authApi = getAuthApi();
       if (!authApi) {
         return { ok: false, error: 'StrictAuth не завантажено' };
       }
-      var opts =
+      var rawOpts =
         roleOrOpts && typeof roleOrOpts === 'object'
           ? clone(roleOrOpts)
           : { role: roleOrOpts || 'student' };
+      var opts = applyConsentOptions(rawOpts);
 
       try {
         var res = await authApi.signInWithProvider(provider, opts);
@@ -1298,6 +1508,13 @@
         commit(function (draft) {
           draft.auth = snap;
           draft.demoMode = false;
+          if (opts.legalConsentAccepted) {
+            draft.legalConsent = {
+              accepted: true,
+              version: opts.legalConsentVersion || LEGAL_CONSENT_VERSION,
+              acceptedAt: opts.legalConsentAcceptedAt || nowIso()
+            };
+          }
           draft.parentAuth.hasPin = Boolean(snap.family && snap.family.hasPin);
           if (draft.onboardingStep === 1) {
             draft.onboardingStep = 2;
@@ -1319,12 +1536,20 @@
     async function registerWithEmail(params) {
       var authApi = getAuthApi();
       if (!authApi) return { ok: false, error: 'StrictAuth не завантажено' };
+      var opts = applyConsentOptions(params);
       try {
-        var res = await authApi.registerWithEmail(params);
+        var res = await authApi.registerWithEmail(opts);
         var snap = buildAuthSnapshot();
         commit(function (draft) {
           draft.auth = snap;
           draft.demoMode = false;
+          if (opts.legalConsentAccepted) {
+            draft.legalConsent = {
+              accepted: true,
+              version: opts.legalConsentVersion || LEGAL_CONSENT_VERSION,
+              acceptedAt: opts.legalConsentAcceptedAt || nowIso()
+            };
+          }
           draft.parentAuth.hasPin = Boolean(snap.family && snap.family.hasPin);
           if (draft.onboardingStep === 1) {
             draft.onboardingStep = 2;
@@ -1343,12 +1568,26 @@
     async function signInWithEmail(params) {
       var authApi = getAuthApi();
       if (!authApi) return { ok: false, error: 'StrictAuth не завантажено' };
+      var opts = applyConsentOptions(params);
       try {
-        var res = await authApi.signInWithEmail(params);
+        var res = await authApi.signInWithEmail(opts);
+        if (opts.legalConsentAccepted && typeof authApi.recordLegalConsent === 'function') {
+          await authApi.recordLegalConsent({
+            version: opts.legalConsentVersion || LEGAL_CONSENT_VERSION,
+            acceptedAt: opts.legalConsentAcceptedAt
+          }).catch(function () {});
+        }
         var snap = buildAuthSnapshot();
         commit(function (draft) {
           draft.auth = snap;
           draft.demoMode = false;
+          if (opts.legalConsentAccepted) {
+            draft.legalConsent = {
+              accepted: true,
+              version: opts.legalConsentVersion || LEGAL_CONSENT_VERSION,
+              acceptedAt: opts.legalConsentAcceptedAt || nowIso()
+            };
+          }
           draft.parentAuth.hasPin = Boolean(snap.family && snap.family.hasPin);
           if (draft.onboardingStep === 1) {
             draft.onboardingStep = 2;
@@ -1406,6 +1645,35 @@
       });
       showToast('Ви вийшли з профілю', 'info');
       return { ok: true };
+    }
+
+    async function requestAccountDeletion() {
+      var authApi = getAuthApi();
+      if (authApi && typeof authApi.requestAccountDeletion === 'function') {
+        try {
+          await authApi.requestAccountDeletion();
+        } catch (_err) {
+          /* continue with local wipe */
+        }
+      }
+      safeStorageRemove(STORAGE_KEY_STATE);
+      var prevTheme = state.theme;
+      var prevDeviceMode = state.deviceMode;
+      commit(
+        function () {
+          var fresh = createDefaultState();
+          fresh.initialized = true;
+          fresh.theme = prevTheme === 'dark' ? 'dark' : 'light';
+          fresh.deviceMode = prevDeviceMode === 'tablet' ? 'tablet' : 'mobile';
+          fresh.onboardingStep = 0;
+          fresh.onboardingCompleted = false;
+          return fresh;
+        },
+        { skipPersist: true }
+      );
+      safeStorageRemove(STORAGE_KEY_STATE);
+      showToast('Акаунт та локальні дані видалено', 'success');
+      return { ok: true, deleted: true };
     }
 
     async function configureFirebase(jsonStr) {
@@ -1966,6 +2234,19 @@
         return draft;
       });
 
+      if (!p._skipExamTelemetry) {
+        emitTelemetry('nmt_exam_finished', {
+          examMode: examMode,
+          subjectId: subjectId,
+          score: score,
+          correctCount: correctCount,
+          totalCount: totalCount,
+          clean: cleanExam,
+          trustScore: state.telemetry.trustScore,
+          tabBlurCount: blurCount
+        });
+      }
+
       if (cleanExam) {
         showToast(
           'Іспит складено (' + score + ' б.). Trust Score: ' + state.telemetry.trustScore + '%',
@@ -2289,6 +2570,13 @@
           draft.auth = snap;
           return draft;
         });
+        emitTelemetry('strictpass_order_created', {
+          skuId: resolved.skuId,
+          tier: resolved.tier,
+          seatType: resolved.seats,
+          cycle: resolved.cycle,
+          priceUah: resolved.priceUah
+        });
         showToast(
           resolved.tierName + ' активовано (' + formatUah(resolved.priceUah) + ')',
           'success'
@@ -2335,6 +2623,26 @@
       }
     }
 
+    function trackEvent(eventName, props) {
+      emitTelemetry(eventName, props);
+    }
+
+    function trackExamStarted(meta) {
+      emitTelemetry('nmt_exam_started', meta || {});
+    }
+
+    function trackExamFinished(meta) {
+      emitTelemetry('nmt_exam_finished', meta || {});
+    }
+
+    function trackAntiCheatViolation(meta) {
+      emitTelemetry('anticheat_violation', meta || {});
+    }
+
+    function trackStrictPassViewed(meta) {
+      emitTelemetry('strictpass_viewed', meta || {});
+    }
+
     return {
       init: init,
       getState: getState,
@@ -2347,6 +2655,13 @@
       setControlSubTab: setControlSubTab,
       setOnboardingStep: setOnboardingStep,
       enterDemoMode: enterDemoMode,
+      acceptLegalConsent: acceptLegalConsent,
+      requestAccountDeletion: requestAccountDeletion,
+      trackEvent: trackEvent,
+      trackExamStarted: trackExamStarted,
+      trackExamFinished: trackExamFinished,
+      trackAntiCheatViolation: trackAntiCheatViolation,
+      trackStrictPassViewed: trackStrictPassViewed,
       getTutorQuotaStatus: getTutorQuotaStatus,
       getTutorRequestContext: getTutorRequestContext,
       consumeAiTurn: consumeAiTurn,

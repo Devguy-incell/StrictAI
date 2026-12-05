@@ -798,25 +798,41 @@ function decodeBase64UrlToBytes(b64url) {
 }
 
 async function verifyFirebaseIdToken(token, expectedUid, env = {}, context = {}) {
-  if (typeof token !== 'string' || !token.trim() || !expectedUid) return false;
+  if (typeof token !== 'string' || !token.trim() || !expectedUid) return { valid: false };
   const trimmedToken = token.trim();
 
   if (typeof context?.verifyFirebaseToken === 'function') {
     try {
       const verified = await context.verifyFirebaseToken(trimmedToken, expectedUid, env);
-      return verified === true || (Boolean(verified) && typeof verified === 'object' && verified.uid === expectedUid);
+      if (verified === true) {
+        return { valid: true, uid: expectedUid, claims: {} };
+      }
+      if (verified && typeof verified === 'object') {
+        if (verified.valid === false) return { valid: false };
+        if (verified.uid && verified.uid !== expectedUid) return { valid: false };
+        if (verified.valid === true || verified.uid === expectedUid) {
+          return {
+            valid: true,
+            uid: verified.uid || expectedUid,
+            claims: verified.claims && typeof verified.claims === 'object' ? verified.claims : {},
+            tier: verified.tier,
+            seatType: verified.seatType
+          };
+        }
+      }
+      return { valid: false };
     } catch {
-      return false;
+      return { valid: false };
     }
   }
 
   const parts = trimmedToken.split('.');
-  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return false;
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return { valid: false };
 
   const headerBytes = decodeBase64UrlToBytes(parts[0]);
   const payloadBytes = decodeBase64UrlToBytes(parts[1]);
   const sigBytes = decodeBase64UrlToBytes(parts[2]);
-  if (!headerBytes || !payloadBytes || !sigBytes) return false;
+  if (!headerBytes || !payloadBytes || !sigBytes) return { valid: false };
 
   let header;
   let claims;
@@ -825,20 +841,20 @@ async function verifyFirebaseIdToken(token, expectedUid, env = {}, context = {})
     header = JSON.parse(dec.decode(headerBytes));
     claims = JSON.parse(dec.decode(payloadBytes));
   } catch {
-    return false;
+    return { valid: false };
   }
 
   if (!header || header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
-    return false;
+    return { valid: false };
   }
   const tokenUid = claims?.sub || claims?.user_id;
-  if (!claims || tokenUid !== expectedUid) return false;
-  if (typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now()) return false;
+  if (!claims || tokenUid !== expectedUid) return { valid: false };
+  if (typeof claims.exp !== 'number' || claims.exp * 1000 <= Date.now()) return { valid: false };
 
   const projectId = typeof env?.FIREBASE_PROJECT_ID === 'string' ? env.FIREBASE_PROJECT_ID.trim() : '';
   if (projectId) {
-    if (claims.aud !== projectId) return false;
-    if (claims.iss !== `https://securetoken.google.com/${projectId}`) return false;
+    if (claims.aud !== projectId) return { valid: false };
+    if (claims.iss !== `https://securetoken.google.com/${projectId}`) return { valid: false };
   }
 
   let jwks = null;
@@ -846,27 +862,27 @@ async function verifyFirebaseIdToken(token, expectedUid, env = {}, context = {})
     try {
       jwks = JSON.parse(env.FIREBASE_JWKS_JSON);
     } catch {
-      return false;
+      return { valid: false };
     }
   } else if (projectId) {
     const fetchImpl = resolveFetch(env, context);
-    if (!fetchImpl) return false;
+    if (!fetchImpl) return { valid: false };
     try {
       const jwksRes = await fetchImpl(
         'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'
       );
-      if (!jwksRes.ok) return false;
+      if (!jwksRes.ok) return { valid: false };
       jwks = await jwksRes.json();
     } catch {
-      return false;
+      return { valid: false };
     }
   } else {
-    return false;
+    return { valid: false };
   }
 
   const keys = Array.isArray(jwks?.keys) ? jwks.keys : [];
   const jwk = keys.find((k) => k && k.kid === header.kid);
-  if (!jwk || !globalThis.crypto?.subtle) return false;
+  if (!jwk || !globalThis.crypto?.subtle) return { valid: false };
 
   try {
     const cryptoKey = await globalThis.crypto.subtle.importKey(
@@ -877,9 +893,11 @@ async function verifyFirebaseIdToken(token, expectedUid, env = {}, context = {})
       ['verify']
     );
     const signingInput = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
-    return await globalThis.crypto.subtle.verify('RSASSA-PKCS1-v1_5', cryptoKey, sigBytes, signingInput);
+    const isValid = await globalThis.crypto.subtle.verify('RSASSA-PKCS1-v1_5', cryptoKey, sigBytes, signingInput);
+    if (!isValid) return { valid: false };
+    return { valid: true, uid: tokenUid, claims };
   } catch {
-    return false;
+    return { valid: false };
   }
 }
 
@@ -904,17 +922,42 @@ async function resolveQuotaMetadata(payload, env = {}, context = {}) {
   }
 
   const allowClientHint = String(env?.ALLOW_CLIENT_TIER_HINT ?? 'true').trim().toLowerCase() !== 'false';
-  let tierTrusted = allowClientHint;
+  let effectiveTier = 'demo';
+  let effectiveSeatSource = 'individual';
+  let verifiedFamilyId = '';
 
-  if (!tierTrusted) {
+  if (allowClientHint) {
+    effectiveTier = requestedTier;
+    effectiveSeatSource = requestedSeatType;
+  } else {
+    let verifiedToken = null;
     if (context?.firebaseAuthVerified === true || (context?.verifiedUid && context.verifiedUid === validUid)) {
-      tierTrusted = true;
+      verifiedToken = {
+        valid: true,
+        uid: validUid,
+        claims: context?.claims && typeof context.claims === 'object' ? context.claims : {},
+        tier: context?.tier,
+        seatType: context?.seatType
+      };
     } else if (context?.authToken) {
-      tierTrusted = await verifyFirebaseIdToken(context.authToken, validUid, env, context);
+      verifiedToken = await verifyFirebaseIdToken(context.authToken, validUid, env, context);
+    }
+
+    if (verifiedToken && verifiedToken.valid === true) {
+      const claims = verifiedToken.claims && typeof verifiedToken.claims === 'object' ? verifiedToken.claims : null;
+      const claimTier = (claims && (claims.entitlementTier || claims.strictPassTier)) || verifiedToken.tier;
+      const claimSeatType = (claims && claims.seatType) || verifiedToken.seatType;
+      effectiveTier = normalizePlanTier(claimTier || 'demo');
+      effectiveSeatSource = normalizeSeatType(claimSeatType || 'individual');
+      if (claims && typeof claims.familyId === 'string') {
+        const trimmedClaimFamily = claims.familyId.trim();
+        if (FAMILY_ID_REGEX.test(trimmedClaimFamily)) {
+          verifiedFamilyId = trimmedClaimFamily;
+        }
+      }
     }
   }
 
-  const effectiveTier = tierTrusted ? requestedTier : 'demo';
   if (effectiveTier === 'demo') {
     return {
       tier: 'demo',
@@ -926,15 +969,16 @@ async function resolveQuotaMetadata(payload, env = {}, context = {}) {
     };
   }
 
+  const resolvedFamilyId = allowClientHint ? validFamilyId : (verifiedFamilyId || validFamilyId);
   // Family pool requires both seatType === 'family' and a valid familyId.
-  const useFamilyPool = requestedSeatType === 'family' && Boolean(validFamilyId);
+  const useFamilyPool = effectiveSeatSource === 'family' && Boolean(resolvedFamilyId);
   const effectiveSeatType = useFamilyPool ? 'family' : 'individual';
   const poolKeyType = useFamilyPool ? 'family' : 'individual';
 
   return {
     tier: effectiveTier,
     seatType: effectiveSeatType,
-    familyId: useFamilyPool ? validFamilyId : '',
+    familyId: useFamilyPool ? resolvedFamilyId : '',
     uid: validUid,
     poolKeyType,
     dailyLimit: getDailyLimitForPlan(effectiveTier, effectiveSeatType, env)

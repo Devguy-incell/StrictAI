@@ -426,6 +426,17 @@
     var showFbSheet = _showFbSheet[0];
     var setShowFbSheet = _showFbSheet[1];
 
+    var stateConsentAccepted = Boolean(state.legalConsent && state.legalConsent.accepted);
+    var _consentChecked = useState(stateConsentAccepted);
+    var consentChecked = _consentChecked[0];
+    var setConsentChecked = _consentChecked[1];
+
+    useEffect(function () {
+      if (stateConsentAccepted) {
+        setConsentChecked(true);
+      }
+    }, [stateConsentAccepted]);
+
     var uniList = (global.StrictCurriculum && Array.isArray(global.StrictCurriculum.UNIVERSITIES) && global.StrictCurriculum.UNIVERSITIES.length)
       ? global.StrictCurriculum.UNIVERSITIES
       : FALLBACK_UNIVERSITIES;
@@ -470,11 +481,29 @@
         });
     }
 
+    function handleConsentToggle(nextVal) {
+      setConsentChecked(Boolean(nextVal));
+      if (nextVal) {
+        setAuthErr('');
+        if (typeof store.acceptLegalConsent === 'function') {
+          store.acceptLegalConsent();
+        }
+      }
+    }
+
     function handleProviderSignIn(provider) {
       if (typeof store.signInWithProvider !== 'function') return;
+      if (!consentChecked) {
+        setAuthErr('Підтвердіть згоду з Публічною офертою та Політикою конфіденційності.');
+        return;
+      }
       setAuthErr('');
       setAuthBusy(true);
-      Promise.resolve(store.signInWithProvider(provider, { role: role }))
+      Promise.resolve(store.signInWithProvider(provider, {
+        role: role,
+        legalConsentAccepted: true,
+        legalConsentVersion: '2026-12-v1'
+      }))
         .then(function (res) {
           if (res && res.ok === false && !res.cancelled) {
             setAuthErr(res.error || 'Не вдалося увійти через ' + provider);
@@ -487,6 +516,10 @@
 
     function handleEmailSubmit(e) {
       if (e && e.preventDefault) e.preventDefault();
+      if (!consentChecked) {
+        setAuthErr('Підтвердіть згоду з Публічною офертою та Політикою конфіденційності.');
+        return;
+      }
       setAuthErr('');
       setAuthBusy(true);
       var promise;
@@ -495,12 +528,16 @@
           email: email,
           password: password,
           displayName: displayName,
-          role: role
+          role: role,
+          legalConsentAccepted: true,
+          legalConsentVersion: '2026-12-v1'
         });
       } else if (typeof store.signInWithEmail === 'function') {
         promise = store.signInWithEmail({
           email: email,
-          password: password
+          password: password,
+          legalConsentAccepted: true,
+          legalConsentVersion: '2026-12-v1'
         });
       }
       Promise.resolve(promise)
@@ -672,6 +709,14 @@
                       onClick: function () { setRole('parent'); }
                     }, h(Icon, { name: 'shieldCheck', size: 15 }), 'Батько або мати')
                   ),
+
+                  global.StrictUI && typeof global.StrictUI.LegalConsentCheckbox === 'function'
+                    ? h(global.StrictUI.LegalConsentCheckbox, {
+                        id: 'sa-auth-consent-checkbox',
+                        checked: consentChecked,
+                        onChange: handleConsentToggle
+                      })
+                    : null,
 
                   h('span', { className: 'sa-label' }, '2. ШВИДКИЙ ВХІД ЧЕРЕЗ ПРОВАЙДЕРА'),
                   h('div', { className: 'sa-grid-3' },
@@ -957,6 +1002,7 @@
     var open = Boolean(props.open);
     var onClose = props.onClose;
     var store = props.store || {};
+    var state = props.state || {};
 
     var _mode = useState('register');
     var mode = _mode[0];
@@ -986,11 +1032,40 @@
     var err = _err[0];
     var setErr = _err[1];
 
+    var stateConsentAccepted = Boolean(state.legalConsent && state.legalConsent.accepted);
+    var _consentChecked = useState(stateConsentAccepted);
+    var consentChecked = _consentChecked[0];
+    var setConsentChecked = _consentChecked[1];
+
+    useEffect(function () {
+      if (stateConsentAccepted) {
+        setConsentChecked(true);
+      }
+    }, [stateConsentAccepted, open]);
+
+    function handleConsentToggle(nextVal) {
+      setConsentChecked(Boolean(nextVal));
+      if (nextVal) {
+        setErr('');
+        if (typeof store.acceptLegalConsent === 'function') {
+          store.acceptLegalConsent();
+        }
+      }
+    }
+
     function handleProvider(provider) {
       if (typeof store.signInWithProvider !== 'function') return;
+      if (!consentChecked) {
+        setErr('Підтвердіть згоду з Публічною офертою та Політикою конфіденційності.');
+        return;
+      }
       setErr('');
       setBusy(true);
-      Promise.resolve(store.signInWithProvider(provider, { role: role }))
+      Promise.resolve(store.signInWithProvider(provider, {
+        role: role,
+        legalConsentAccepted: true,
+        legalConsentVersion: '2026-12-v1'
+      }))
         .then(function (res) {
           if (res && res.ok) {
             if (typeof onClose === 'function') onClose();
@@ -1003,12 +1078,28 @@
 
     function handleSubmit(e) {
       if (e && e.preventDefault) e.preventDefault();
+      if (!consentChecked) {
+        setErr('Підтвердіть згоду з Публічною офертою та Політикою конфіденційності.');
+        return;
+      }
       setErr('');
       setBusy(true);
       var p = mode === 'register' && typeof store.registerWithEmail === 'function'
-        ? store.registerWithEmail({ email: email, password: pass, displayName: name, role: role })
+        ? store.registerWithEmail({
+            email: email,
+            password: pass,
+            displayName: name,
+            role: role,
+            legalConsentAccepted: true,
+            legalConsentVersion: '2026-12-v1'
+          })
         : (typeof store.signInWithEmail === 'function'
-          ? store.signInWithEmail({ email: email, password: pass })
+          ? store.signInWithEmail({
+              email: email,
+              password: pass,
+              legalConsentAccepted: true,
+              legalConsentVersion: '2026-12-v1'
+            })
           : Promise.resolve({ ok: false, error: 'Недоступно' }));
       Promise.resolve(p)
         .then(function (res) {
@@ -1103,6 +1194,13 @@
             value: pass,
             onChange: function (e) { setPass(e.target.value); }
           }),
+          global.StrictUI && typeof global.StrictUI.LegalConsentCheckbox === 'function'
+            ? h(global.StrictUI.LegalConsentCheckbox, {
+                id: 'sa-auth-consent-checkbox',
+                checked: consentChecked,
+                onChange: handleConsentToggle
+              })
+            : null,
           err
             ? h('div', { className: 'sa-banner is-danger' },
                 h(Icon, { name: 'alertCircle', size: 15 }),
@@ -1144,6 +1242,33 @@
     var _htToken = useState('');
     var htToken = _htToken[0];
     var setHtToken = _htToken[1];
+
+    var _deleteModalStep = useState(0);
+    var deleteModalStep = _deleteModalStep[0];
+    var setDeleteModalStep = _deleteModalStep[1];
+
+    var _deleteBusy = useState(false);
+    var deleteBusy = _deleteBusy[0];
+    var setDeleteBusy = _deleteBusy[1];
+
+    var legalConsent = state.legalConsent || { accepted: false, version: '2026-12-v1', acceptedAt: null };
+    var consentVersion = legalConsent.version || '2026-12-v1';
+    var resolveLegal = (global.StrictUI && typeof global.StrictUI.resolveLegalUrl === 'function')
+      ? global.StrictUI.resolveLegalUrl
+      : function (p) { return p; };
+
+    function handleConfirmAccountDeletion() {
+      if (deleteBusy || typeof store.requestAccountDeletion !== 'function') return;
+      setDeleteBusy(true);
+      Promise.resolve(store.requestAccountDeletion())
+        .then(function () {
+          setDeleteModalStep(0);
+          setProfileOpen(false);
+        })
+        .finally(function () {
+          setDeleteBusy(false);
+        });
+    }
 
     var activeTab = state.activeTab === 'control' ? 'pass' : (state.activeTab || 'today');
     var user = state.auth && state.auth.user ? state.auth.user : null;
@@ -1278,7 +1403,10 @@
                 : h('span', { className: 'sa-badge' }, 'Безкоштовний план'),
               family && family.inviteCode
                 ? h('span', { className: 'sa-badge sa-badge-ink' }, family.inviteCode)
-                : null
+                : null,
+              h('span', {
+                className: legalConsent.accepted ? 'sa-badge sa-badge-ok' : 'sa-badge'
+              }, 'Згода: ' + consentVersion)
             )
           ),
 
@@ -1342,6 +1470,23 @@
               }
             }, h(Icon, { name: 'refresh', size: 16 }), 'Повторити онбординг'),
 
+            h('div', { className: 'sa-grid-2' },
+              h('a', {
+                href: resolveLegal('/offer'),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                className: 'sa-btn sa-btn-secondary sa-btn-sm',
+                style: { justifyContent: 'center', textDecoration: 'none' }
+              }, h(Icon, { name: 'bookOpen', size: 14 }), 'Публічна оферта'),
+              h('a', {
+                href: resolveLegal('/privacy'),
+                target: '_blank',
+                rel: 'noopener noreferrer',
+                className: 'sa-btn sa-btn-secondary sa-btn-sm',
+                style: { justifyContent: 'center', textDecoration: 'none' }
+              }, h(Icon, { name: 'shieldCheck', size: 14 }), 'Конфіденційність')
+            ),
+
             h('button', {
               type: 'button',
               className: 'sa-btn sa-btn-secondary',
@@ -1350,9 +1495,88 @@
                 setProfileOpen(false);
                 if (typeof store.signOut === 'function') store.signOut();
               }
-            }, h(Icon, { name: 'logOut', size: 16 }), 'Вийти з профілю')
+            }, h(Icon, { name: 'logOut', size: 16 }), 'Вийти з профілю'),
+
+            h('button', {
+              type: 'button',
+              className: 'sa-btn sa-btn-secondary',
+              style: {
+                width: '100%',
+                justifyContent: 'flex-start',
+                color: 'var(--status-danger)',
+                borderColor: 'var(--status-danger-border)'
+              },
+              onClick: function () {
+                setProfileOpen(false);
+                setDeleteModalStep(1);
+              }
+            }, h(Icon, { name: 'trash', size: 16 }), 'Запит на видалення акаунта та даних')
           )
         )
+      ),
+
+      h(Sheet, {
+        open: deleteModalStep > 0,
+        center: true,
+        onClose: function () {
+          if (!deleteBusy) setDeleteModalStep(0);
+        },
+        title: deleteModalStep === 2
+          ? 'Остаточне підтвердження видалення'
+          : 'Запит на видалення акаунта та даних',
+        subtitle: 'Крок ' + deleteModalStep + ' з 2'
+      },
+        deleteModalStep === 1
+          ? h('div', { className: 'sa-stack' },
+              h('div', { className: 'sa-banner is-warn' },
+                h(Icon, { name: 'alertTriangle', size: 16 }),
+                h('span', { style: { fontSize: '12.5px' } },
+                  'Буде видалено профіль користувача, локальне сховище, діагностику, замовлення StrictPass та активну сесію.'
+                )
+              ),
+              h('p', { className: 'sa-muted' },
+                'Цю дію неможливо скасувати після остаточного підтвердження. Для продовження перейдіть до кроку 2.'
+              ),
+              h('div', { className: 'sa-grid-2' },
+                h('button', {
+                  type: 'button',
+                  className: 'sa-btn sa-btn-secondary',
+                  onClick: function () { setDeleteModalStep(0); }
+                }, 'Скасувати'),
+                h('button', {
+                  type: 'button',
+                  className: 'sa-btn sa-btn-primary',
+                  onClick: function () { setDeleteModalStep(2); }
+                }, 'Продовжити')
+              )
+            )
+          : h('div', { className: 'sa-stack' },
+              h('div', { className: 'sa-banner is-danger' },
+                h(Icon, { name: 'alertCircle', size: 16 }),
+                h('span', { style: { fontSize: '12.5px' } },
+                  'Підтверджуючи, ви назавжди очищуєте профіль і всі локальні дані на цьому пристрої.'
+                )
+              ),
+              h('div', { className: 'sa-grid-2' },
+                h('button', {
+                  type: 'button',
+                  className: 'sa-btn sa-btn-secondary',
+                  disabled: deleteBusy,
+                  onClick: function () { setDeleteModalStep(1); }
+                }, 'Назад'),
+                h('button', {
+                  type: 'button',
+                  className: 'sa-btn sa-btn-primary',
+                  disabled: deleteBusy,
+                  style: {
+                    backgroundColor: 'var(--status-danger)',
+                    color: '#FFFFFF',
+                    borderColor: 'var(--status-danger)'
+                  },
+                  onClick: handleConfirmAccountDeletion
+                }, deleteBusy ? 'Видалення...' : 'Видалити назавжди')
+              )
+            )
       ),
 
       h(FirebaseConfigSheet, {
@@ -1365,7 +1589,8 @@
       h(QuickAuthSheet, {
         open: authSheetOpen,
         onClose: function () { setAuthSheetOpen(false); },
-        store: store
+        store: store,
+        state: state
       }),
 
       h(Toast, {

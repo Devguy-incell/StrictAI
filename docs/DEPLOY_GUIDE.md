@@ -36,8 +36,23 @@
 
 ### Крок 1.3. Перевірка після деплою та Firebase Authorized Domains
 
-1. Перевірте `https://<your-app>.onrender.com/health` — очікується відповідь `200 OK` із `{"ok":true,"service":"strictai","version":"3.2.0","gateway":"3-echelon","render":true}`.
+1. Перевірте `https://<your-app>.onrender.com/health` — очікується відповідь `200 OK` із `{"ok":true,"service":"strictai","version":"3.3.0","gateway":"3-echelon","render":true}`.
 2. Відкрийте [Firebase Console](https://console.firebase.google.com/) -> **Authentication** -> **Settings** -> **Authorized domains** -> **Add domain** та обов'язково додайте `<your-app>.onrender.com` (наприклад, `strictai.onrender.com`), щоб працював вхід через Google / Email.
+
+### Крок 1.4. Налаштування `ADMIN_TELEMETRY_KEY` та перевірка приватної телеметрії
+
+1. Згенеруйте криптографічно стійкий ключ адмін-доступу (наприклад, `openssl rand -hex 32`).
+2. У Render Dashboard відкрийте сервіс `strictai` -> **Environment** -> **Environment Variables** -> задайте `ADMIN_TELEMETRY_KEY` (`sync: false` у `render.yaml`) і збережіть зміни.
+3. Запитуйте агреговану воронку та метрики AI-шлюзу через захищений endpoint `GET /api/telemetry/summary` із заголовком `X-Admin-Key`:
+   ```bash
+   curl -sS -H "X-Admin-Key: <ВАШ_ADMIN_TELEMETRY_KEY>" \
+     "https://<your-app>.onrender.com/api/telemetry/summary" | jq .
+   ```
+   *(Якщо `ADMIN_TELEMETRY_KEY` не задано або ключ невірний/відсутній, endpoint повертає `401`/`403` fail-closed).*
+
+### Крок 1.5. Заповнення юридичних реквізитів (`offer.html` та `privacy.html`)
+
+Перед публічним комерційним запуском обов'язково замініть плейсхолдери `[НАЗВА ФОП / ЄДРПОУ / EMAIL]` у файлах [`offer.html`](../offer.html) та [`privacy.html`](../privacy.html) на актуальні реквізити суб'єкта господарювання та контактну адресу електронної пошти. Роути `/offer` (`/offer.html`) та `/privacy` (`/privacy.html`) автоматично обслуговуються сервером `server.mjs`.
 
 ---
 

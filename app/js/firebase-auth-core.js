@@ -18,6 +18,7 @@
 
   var HANDOFF_HMAC_SECRET = 'strictai-handoff-v1-integrity-key-2026';
   var HANDOFF_TTL_MS = 24 * 60 * 60 * 1000;
+  var LEGAL_CONSENT_VERSION = '2026-12-v1';
   var INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var SEAT_LIMITS = {
     individual: 1,
@@ -474,13 +475,37 @@
       storageRemove(STORAGE_KEY_PENDING_SID);
     }
 
+    async function clearAll() {
+      resetAll();
+      var db = await openIdb();
+      if (!db) {
+        return;
+      }
+      for (var i = 0; i < IDB_STORES.length; i++) {
+        var storeName = IDB_STORES[i];
+        /* eslint-disable no-loop-func */
+        await new Promise(function (resolve) {
+          try {
+            var tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).clear();
+            tx.oncomplete = function () { resolve(); };
+            tx.onerror = function () { resolve(); };
+          } catch (_err) {
+            resolve();
+          }
+        });
+        /* eslint-enable no-loop-func */
+      }
+    }
+
     return {
       hydrateFromIdb: hydrateFromIdb,
       getDoc: getDoc,
       setDoc: setDoc,
       queryWhere: queryWhere,
       runTxn: runTxn,
-      resetAll: resetAll
+      resetAll: resetAll,
+      clearAll: clearAll
     };
   }
 
@@ -751,6 +776,8 @@
         inviteCode: record.inviteCode || null,
         latestDiagnostic: record.latestDiagnostic ? cloneData(record.latestDiagnostic) : null,
         activePass: record.activePass ? cloneData(record.activePass) : null,
+        legalConsentVersion: record.legalConsentVersion || null,
+        legalConsentAcceptedAt: record.legalConsentAcceptedAt || null,
         createdAt: record.createdAt || null,
         updatedAt: record.updatedAt || null
       };
@@ -972,7 +999,29 @@
         };
       }
 
+      if (collectionName === 'users') {
+        var userCloud = {
+          updatedAt: serverTs
+        };
+        var allowedUserKeys = [
+          'displayName', 'email', 'photoURL', 'role', 'locale',
+          'theme', 'gradeLevel', 'familyId',
+          'legalConsentVersion', 'legalConsentAcceptedAt', 'deletionRequestedAt'
+        ];
+        for (var ui = 0; ui < allowedUserKeys.length; ui++) {
+          var uk = allowedUserKeys[ui];
+          if (src[uk] !== undefined) {
+            userCloud[uk] = src[uk];
+          }
+        }
+        if (src._isNewUser) {
+          userCloud.createdAt = serverTs;
+        }
+        return userCloud;
+      }
+
       delete src._isNewFamily;
+      delete src._isNewUser;
       return src;
     }
 
@@ -1068,6 +1117,18 @@
         existing.provider ||
         'password';
 
+      var storedMetaConsent = await vault.getDoc('meta', 'legalConsent');
+      var mergedConsentVersion =
+        (hints && hints.legalConsentVersion) ||
+        existing.legalConsentVersion ||
+        (storedMetaConsent && storedMetaConsent.version) ||
+        null;
+      var mergedConsentAt =
+        (hints && hints.legalConsentAcceptedAt) ||
+        existing.legalConsentAcceptedAt ||
+        (storedMetaConsent && storedMetaConsent.acceptedAt) ||
+        null;
+
       var merged = {
         uid: fbUser.uid,
         email: fbUser.email || existing.email || null,
@@ -1079,12 +1140,20 @@
         inviteCode: existing.inviteCode || null,
         latestDiagnostic: existing.latestDiagnostic || null,
         activePass: existing.activePass || null,
+        legalConsentVersion: mergedConsentVersion,
+        legalConsentAcceptedAt: mergedConsentAt,
         createdAt: existing.createdAt || nowIso(),
         updatedAt: nowIso()
       };
 
       await vault.setDoc('users', fbUser.uid, merged, { merge: true });
-      await syncDocToCloud('users', fbUser.uid, merged, true);
+      try {
+        await syncDocToCloud('users', fbUser.uid, Object.assign({}, merged, {
+          _isNewUser: !cloudProfile
+        }), true);
+      } catch (_cloudErr) {
+        /* isolate cloud sync failures from auth flow */
+      }
       storageSet(STORAGE_KEY_SESSION, fbUser.uid);
       await refreshDerivedStateForUser(fbUser.uid);
       await autoClaimPendingDiagnostic();
@@ -1258,7 +1327,14 @@
             providerInstance = new authMod.GithubAuthProvider();
           }
           var cred = await authMod.signInWithPopup(firebaseRuntime.auth, providerInstance);
-          await syncFirebaseAuthUser(cred.user, { provider: key, role: role });
+          var cloudConsentVer = opts.legalConsentVersion || (opts.legalConsentAccepted ? LEGAL_CONSENT_VERSION : null);
+          var cloudConsentAt = opts.legalConsentAcceptedAt || (cloudConsentVer ? nowIso() : null);
+          await syncFirebaseAuthUser(cred.user, {
+            provider: key,
+            role: role,
+            legalConsentVersion: cloudConsentVer,
+            legalConsentAcceptedAt: cloudConsentAt
+          });
           if (opts.linkSid) {
             await claimDiagnostic(opts.linkSid);
           }
@@ -1312,6 +1388,17 @@
       var matches = await vault.queryWhere('users', 'email', picked.email);
       var existing = matches.length ? matches[0].data : null;
       var ts = nowIso();
+      var storedConsent = await vault.getDoc('meta', 'legalConsent');
+      var consentVer = opts.legalConsentVersion ||
+        (opts.legalConsentAccepted ? LEGAL_CONSENT_VERSION : null) ||
+        (existing && existing.legalConsentVersion) ||
+        (storedConsent && storedConsent.version) ||
+        null;
+      var consentAt = opts.legalConsentAcceptedAt ||
+        (opts.legalConsentAccepted ? ts : null) ||
+        (existing && existing.legalConsentAcceptedAt) ||
+        (storedConsent && storedConsent.acceptedAt) ||
+        null;
       var record;
       var isNewUser = false;
 
@@ -1321,6 +1408,8 @@
           provider: key,
           role: opts.role ? role : existing.role,
           emailVerified: true,
+          legalConsentVersion: consentVer,
+          legalConsentAcceptedAt: consentAt,
           updatedAt: ts
         });
       } else {
@@ -1336,6 +1425,8 @@
           inviteCode: null,
           latestDiagnostic: null,
           activePass: null,
+          legalConsentVersion: consentVer,
+          legalConsentAcceptedAt: consentAt,
           createdAt: ts,
           updatedAt: ts
         };
@@ -1359,6 +1450,8 @@
       }
       var role = validateRole(opts.role);
       var displayName = String(opts.displayName || '').trim() || email.split('@')[0];
+      var regConsentVer = opts.legalConsentVersion || (opts.legalConsentAccepted ? LEGAL_CONSENT_VERSION : null);
+      var regConsentAt = opts.legalConsentAcceptedAt || (regConsentVer ? nowIso() : null);
 
       if (state.mode === 'firebase' && firebaseRuntime) {
         var authMod = firebaseRuntime.authMod;
@@ -1369,7 +1462,9 @@
         await syncFirebaseAuthUser(cred.user, {
           provider: 'password',
           role: role,
-          displayName: displayName
+          displayName: displayName,
+          legalConsentVersion: regConsentVer,
+          legalConsentAcceptedAt: regConsentAt
         });
         return {
           user: cloneData(state.user),
@@ -1386,6 +1481,9 @@
       var passwordHash = await hashSecret(password);
       var ts = nowIso();
       var uid = 'uid_pwd_' + randomHex(8);
+      var storedConsent = await vault.getDoc('meta', 'legalConsent');
+      var finalConsentVer = regConsentVer || (storedConsent && storedConsent.version) || null;
+      var finalConsentAt = regConsentAt || (storedConsent && storedConsent.acceptedAt) || null;
       var record = {
         uid: uid,
         email: email,
@@ -1398,6 +1496,8 @@
         inviteCode: null,
         latestDiagnostic: null,
         activePass: null,
+        legalConsentVersion: finalConsentVer,
+        legalConsentAcceptedAt: finalConsentAt,
         createdAt: ts,
         updatedAt: ts
       };
@@ -1456,6 +1556,110 @@
       await refreshDerivedStateForUser(null);
       emitChange();
       return { signedOut: true };
+    }
+
+    async function getIdToken(forceRefresh) {
+      await init();
+      if (
+        isCloudAuthenticated() &&
+        firebaseRuntime.auth.currentUser &&
+        typeof firebaseRuntime.auth.currentUser.getIdToken === 'function'
+      ) {
+        try {
+          return await firebaseRuntime.auth.currentUser.getIdToken(Boolean(forceRefresh));
+        } catch (_err) {
+          return null;
+        }
+      }
+      return null;
+    }
+
+    async function recordLegalConsent(options) {
+      await init();
+      var opts = options || {};
+      var version = String(opts.version || LEGAL_CONSENT_VERSION);
+      var acceptedAt = String(opts.acceptedAt || nowIso());
+      var ts = nowIso();
+
+      await vault.setDoc('meta', 'legalConsent', {
+        version: version,
+        acceptedAt: acceptedAt,
+        updatedAt: ts
+      }, { merge: true });
+
+      if (state.user && state.user.uid) {
+        var uid = state.user.uid;
+        await vault.setDoc('users', uid, {
+          legalConsentVersion: version,
+          legalConsentAcceptedAt: acceptedAt,
+          updatedAt: ts
+        }, { merge: true });
+
+        if (isCloudAuthenticated()) {
+          try {
+            await syncDocToCloud('users', uid, {
+              legalConsentVersion: version,
+              legalConsentAcceptedAt: acceptedAt
+            }, true);
+          } catch (_cloudErr) {
+            /* isolate cloud sync failures from local consent */
+          }
+        }
+        await refreshDerivedStateForUser(uid);
+        emitChange();
+      }
+
+      return {
+        version: version,
+        acceptedAt: acceptedAt,
+        persisted: true
+      };
+    }
+
+    async function requestAccountDeletion() {
+      await init();
+      if (isCloudAuthenticated() && firebaseRuntime.auth.currentUser) {
+        var cloudUid = firebaseRuntime.auth.currentUser.uid;
+        var fs = firebaseRuntime.firestoreMod;
+        var userRef = fs.doc(firebaseRuntime.db, 'users', cloudUid);
+        try {
+          if (typeof fs.deleteDoc === 'function') {
+            await fs.deleteDoc(userRef);
+          } else {
+            throw new Error('deleteDoc unavailable');
+          }
+        } catch (_delErr) {
+          try {
+            await syncDocToCloud('users', cloudUid, {
+              deletionRequestedAt: nowIso()
+            }, true);
+          } catch (_markErr) {
+            /* isolate cloud error before clearing local data */
+          }
+        }
+        if (firebaseRuntime.authMod.deleteUser && firebaseRuntime.auth.currentUser) {
+          try {
+            await firebaseRuntime.authMod.deleteUser(firebaseRuntime.auth.currentUser);
+          } catch (_e) {
+            /* isolate auth deletion error (e.g. requires-recent-login) before signOut */
+          }
+        }
+        try {
+          await firebaseRuntime.authMod.signOut(firebaseRuntime.auth);
+        } catch (_signOutErr) {
+          /* ignore */
+        }
+      }
+
+      await vault.clearAll();
+      storageRemove(STORAGE_KEY_SESSION);
+      storageRemove(STORAGE_KEY_PENDING_SID);
+      state.user = null;
+      state.family = null;
+      state.latestDiagnostic = null;
+      state.activePass = null;
+      emitChange();
+      return { deleted: true };
     }
 
     /* ---------------- Diagnostic Persistence & Atomic Claiming ---------------- */
@@ -2173,6 +2377,7 @@
       init: init,
       onChange: onChange,
       getState: getSnapshot,
+      LEGAL_CONSENT_VERSION: LEGAL_CONSENT_VERSION,
       getCurrentUser: function () {
         return state.user ? cloneData(state.user) : null;
       },
@@ -2190,6 +2395,9 @@
       registerWithEmail: registerWithEmail,
       signInWithEmail: signInWithEmail,
       signOut: signOut,
+      getIdToken: getIdToken,
+      recordLegalConsent: recordLegalConsent,
+      requestAccountDeletion: requestAccountDeletion,
       saveDiagnosticDraft: saveDiagnosticDraft,
       claimDiagnostic: claimDiagnostic,
       getLatestDiagnostic: function () {

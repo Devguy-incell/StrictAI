@@ -9,31 +9,17 @@
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import http from 'node:http';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleTutorRequest, resetRateLimitStore } from '../worker/llm-proxy.js';
+import { createAppServer, resetTelemetryStore } from '../server.mjs';
+import { resetRateLimitStore } from '../worker/llm-proxy.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const SCREENSHOT_DIR = '/home/desty/.gemini/antigravity/brain/df7de320-95c5-4b8a-9d33-14ae8be3d8cc';
-
-const MIME_TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.mjs': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.webmanifest': 'application/manifest+json; charset=utf-8',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.ico': 'image/x-icon',
-  '.woff2': 'font/woff2'
-};
+const ADMIN_TELEMETRY_KEY = 'test-admin-secret-330';
 
 const EMOJI_RE = /[\p{Emoji_Presentation}\p{Extended_Pictographic}]/u;
 
@@ -65,10 +51,13 @@ function makeGeminiJsonResponse(text, finishReason = 'STOP', status = 200) {
 function createMockGeminiFetch() {
   return async (url, init) => {
     const u = String(url);
-    if (u.includes('gemini-2.0-flash-lite')) {
+    const body = init?.body ? JSON.parse(init.body) : {};
+    if (
+      u.includes('gemini-2.0-flash-lite') ||
+      body?.generationConfig?.responseMimeType === 'application/json'
+    ) {
       return makeGeminiJsonResponse(JSON.stringify({ allow: true, category: 'safe_study' }));
     }
-    const body = init?.body ? JSON.parse(init.body) : {};
     const lastUserPart = body?.contents?.[body.contents.length - 1]?.parts?.[0]?.text || '';
     if (/одз|логарифм|log/i.test(lastUserPart)) {
       return makeGeminiJsonResponse(
@@ -83,99 +72,21 @@ function createMockGeminiFetch() {
   };
 }
 
-function readNodeRequestBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    req.on('data', (chunk) => chunks.push(chunk));
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
-  });
-}
-
 function startUnifiedTestServer() {
   return new Promise((resolve, reject) => {
     const mockGeminiFetch = createMockGeminiFetch();
-    let boundPort = 0;
-
-    const server = http.createServer(async (req, res) => {
-      try {
-        const reqUrl = new URL(req.url || '/', `http://127.0.0.1:${boundPort || 80}`);
-        const pathname = decodeURIComponent(reqUrl.pathname);
-
-        // 1. Trailing-slash 301 redirect: /app -> /app/
-        if (pathname === '/app') {
-          const qs = reqUrl.search || '';
-          res.writeHead(301, { Location: `/app/${qs}` });
-          res.end();
-          return;
-        }
-
-        // 2. Real 3-Echelon AI Gateway endpoint backed by worker/llm-proxy.js
-        if (pathname === '/api/tutor') {
-          const bodyBuf = req.method === 'POST' ? await readNodeRequestBody(req) : null;
-          const headers = new Headers();
-          for (const [k, v] of Object.entries(req.headers)) {
-            if (typeof v === 'string') headers.set(k, v);
-            else if (Array.isArray(v)) headers.set(k, v.join(', '));
-          }
-          const webReq = new Request(`http://127.0.0.1:${boundPort}${req.url}`, {
-            method: req.method,
-            headers,
-            body: bodyBuf && bodyBuf.length > 0 ? bodyBuf : undefined
-          });
-          const env = {
-            ALLOWED_ORIGINS: `http://127.0.0.1:${boundPort},http://localhost:${boundPort}`,
-            GEMINI_API_KEYS: 'E2E_TEST_KEY_1,E2E_TEST_KEY_2',
-            DEMO_DAILY_LIMIT: '25'
-          };
-          const webRes = await handleTutorRequest(webReq, env, { fetchImpl: mockGeminiFetch });
-          const outHeaders = {};
-          webRes.headers.forEach((val, key) => {
-            outHeaders[key] = val;
-          });
-          const arrBuf = await webRes.arrayBuffer();
-          res.writeHead(webRes.status, outHeaders);
-          res.end(Buffer.from(arrBuf));
-          return;
-        }
-
-        // 3. Static file serving from ROOT_DIR
-        let relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-        if (pathname !== '/' && pathname.endsWith('/')) {
-          relPath = path.join(relPath, 'index.html');
-        }
-        const fullPath = path.resolve(ROOT_DIR, relPath);
-        if (!fullPath.startsWith(ROOT_DIR + path.sep) && fullPath !== ROOT_DIR) {
-          res.writeHead(403);
-          res.end('Forbidden');
-          return;
-        }
-
-        let targetFile = fullPath;
-        if (fs.existsSync(targetFile) && fs.statSync(targetFile).isDirectory()) {
-          targetFile = path.join(targetFile, 'index.html');
-        }
-        if (!fs.existsSync(targetFile) || !fs.statSync(targetFile).isFile()) {
-          res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-          res.end('Not Found');
-          return;
-        }
-
-        const ext = path.extname(targetFile).toLowerCase();
-        res.writeHead(200, {
-          'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-          'Cache-Control': 'no-store'
-        });
-        fs.createReadStream(targetFile).pipe(res);
-      } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
-        res.end(String(err?.stack || err));
-      }
+    const server = createAppServer({
+      envOverrides: {
+        ADMIN_TELEMETRY_KEY,
+        GEMINI_API_KEYS: 'mock-key',
+        DEMO_DAILY_LIMIT: '25'
+      },
+      fetchImpl: mockGeminiFetch
     });
 
     server.on('error', reject);
     server.listen(0, '127.0.0.1', () => {
-      boundPort = server.address().port;
+      const boundPort = server.address().port;
       resolve({ server, baseUrl: `http://127.0.0.1:${boundPort}` });
     });
   });
@@ -208,6 +119,7 @@ async function launchChromium(chromium) {
 
 async function run() {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  resetTelemetryStore();
   resetRateLimitStore();
 
   const { chromium } = resolvePlaywright();
@@ -441,25 +353,94 @@ async function run() {
       }
       assert.equal(seenPrices.length, 18, 'Must verify all 18 SKU prices across 6 combinations');
 
-      // Reset to top before mobile hero CTA navigation
+      // Reset to top before footer legal links & mobile hero CTA navigation
       await page.click('[data-seat="individual"]');
       await page.click('[data-cycle="monthly"]');
       await page.evaluate(() => window.scrollTo(0, 0));
     });
 
     /* ----------------------------------------------------------------------
-     * 2. Trailing-Slash Redirect (/app -> /app/ 301)
+     * Check 9. Legal Pages (/offer & /privacy) via Footer Links from /
      * ---------------------------------------------------------------------- */
-    await step('3. Trailing-slash redirect: GET /app returns 301 -> /app/', async () => {
+    await step('3. Legal pages (/offer & /privacy): 200 status, 0 emojis, Ukrainian legal terms & 2026-12-v1', async () => {
+      const offerFooterLink = page.locator('footer.sl-footer a[href="/offer"]');
+      await offerFooterLink.scrollIntoViewIfNeeded();
+
+      const [offerRes] = await Promise.all([
+        page.waitForResponse((res) => res.url() === `${baseUrl}/offer` && res.request().resourceType() === 'document'),
+        page.waitForURL('**/offer', { waitUntil: 'load' }),
+        offerFooterLink.click()
+      ]);
+      await page.waitForSelector('.sl-legal-title', { state: 'visible' });
+      assert.equal(offerRes.status(), 200, 'Expected HTTP 200 for /offer');
+
+      const offerAudit = await page.evaluate(() => ({
+        text: (document.body.innerText || '').replace(/\u00A0/g, ' '),
+        theme: document.documentElement.getAttribute('data-theme')
+      }));
+      assert.equal(offerAudit.theme, 'light');
+      assert.equal(EMOJI_RE.test(offerAudit.text), false, '/offer must contain 0 emojis');
+      assert.ok(offerAudit.text.includes('2026-12-v1'), '/offer must include 2026-12-v1');
+      assert.match(offerAudit.text, /Публічна оферта/);
+      assert.match(offerAudit.text, /Виконавець/);
+      assert.match(offerAudit.text, /повернення коштів/i);
+
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(160);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'legal_offer_light.png'),
+        fullPage: false
+      });
+
+      const privacyFooterLink = page.locator('footer.sl-footer a[href="/privacy"]');
+      await privacyFooterLink.scrollIntoViewIfNeeded();
+      const [privacyRes] = await Promise.all([
+        page.waitForResponse((res) => res.url() === `${baseUrl}/privacy` && res.request().resourceType() === 'document'),
+        page.waitForURL('**/privacy', { waitUntil: 'load' }),
+        privacyFooterLink.click()
+      ]);
+      await page.waitForSelector('.sl-legal-title', { state: 'visible' });
+      assert.equal(privacyRes.status(), 200, 'Expected HTTP 200 for /privacy');
+
+      const privacyAudit = await page.evaluate(() => ({
+        text: (document.body.innerText || '').replace(/\u00A0/g, ' ')
+      }));
+      assert.equal(EMOJI_RE.test(privacyAudit.text), false, '/privacy must contain 0 emojis');
+      assert.ok(privacyAudit.text.includes('2026-12-v1'), '/privacy must include 2026-12-v1');
+      assert.match(privacyAudit.text, /Політика конфіденційності/);
+      assert.match(privacyAudit.text, /персональних даних/i);
+      assert.match(privacyAudit.text, /AI Gateway/);
+
+      // Return to / via footer link before mobile resize & /app/?demo=1 CTA click
+      const homeLink = page.locator('footer.sl-footer a[href="/"]');
+      await homeLink.scrollIntoViewIfNeeded();
+      await Promise.all([
+        page.waitForURL(`${baseUrl}/`, { waitUntil: 'load' }),
+        homeLink.click()
+      ]);
+      await page.waitForSelector('section.sl-hero a[href="/app/?demo=1"]', { state: 'visible' });
+      await page.evaluate(() => window.scrollTo(0, 0));
+    });
+
+    /* ----------------------------------------------------------------------
+     * 2. Trailing-Slash Redirect (/app -> /app/ 301) & /health
+     * ---------------------------------------------------------------------- */
+    await step('4. Trailing-slash redirect (GET /app -> 301 /app/) & GET /health (200)', async () => {
       const redirRes = await fetch(`${baseUrl}/app`, { redirect: 'manual' });
       assert.equal(redirRes.status, 301);
       assert.equal(redirRes.headers.get('location'), '/app/');
+
+      const healthRes = await fetch(`${baseUrl}/health`);
+      assert.equal(healthRes.status, 200);
+      const healthJson = await healthRes.json();
+      assert.equal(healthJson.ok, true);
+      assert.equal(healthJson.gateway, '3-echelon');
     });
 
     /* ----------------------------------------------------------------------
      * 3 & 7. Break-UI Mobile Overflow on / and Seamless / -> /app/?demo=1
      * ---------------------------------------------------------------------- */
-    await step('4. Mobile 390x844 overflow check on / and seamless CTA click -> /app/?demo=1', async () => {
+    await step('5. Mobile 390x844 overflow check on / and seamless CTA click -> /app/?demo=1', async () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(150);
 
@@ -490,7 +471,7 @@ async function run() {
     /* ----------------------------------------------------------------------
      * 4. NMT Anti-Cheat Simulator (c=? Parabola Check)
      * ---------------------------------------------------------------------- */
-    await step('5. Tab 3 (Іспити): Sprint exam renders non-blank Canvas, masks c=?, shows 45s timer & Trust Score', async () => {
+    await step('6. Tab 3 (Іспити): Sprint exam renders non-blank Canvas, masks c=?, shows 45s timer & Trust Score', async () => {
       await page.click('button.sa-nav-item:has-text("Іспити")');
       await page.waitForSelector('button:has-text("Розпочати іспит")', { state: 'visible' });
 
@@ -553,7 +534,7 @@ async function run() {
     /* ----------------------------------------------------------------------
      * 5. Live AI Tutor + End-to-End Jailbreak Hardblock
      * ---------------------------------------------------------------------- */
-    await step('6. Tab 2 (Репетитор): live /api/tutor reply decrements quota 8/8->7/8 & E1 blocks jailbreak', async () => {
+    await step('7. Tab 2 (Репетитор): live /api/tutor reply decrements quota 8/8->7/8 & E1 blocks jailbreak', async () => {
       await page.click('button.sa-nav-item:has-text("Репетитор")');
       await page.waitForSelector('.sa-chat-composer input.sa-input', { state: 'visible' });
 
@@ -591,9 +572,10 @@ async function run() {
     });
 
     /* ----------------------------------------------------------------------
-     * 6. Family Hub & StrictPass 3D + PIN + Telemetry + Lecture Assignment
+     * 6 & Check 10. StrictPass 3D, Mandatory Consent Gate, Order Persistence,
+     * Family Hub PIN + Telemetry & Lecture Assignment
      * ---------------------------------------------------------------------- */
-    await step('7. Tab 5 (StrictPass): 18-SKU switcher, 3D .webp naturalWidth===720, strictPassOrders activation, salted SHA-256 PIN, telemetry & lecture assignment', async () => {
+    await step('8. Tab 5 (StrictPass): 18-SKU switcher, mandatory legal consent gate, order persistence (2026-12-v1) & Family Hub', async () => {
       await page.click('button.sa-nav-item:has-text("StrictPass")');
       await page.waitForSelector('.sa-pass-3d-card img', { state: 'visible' });
 
@@ -635,7 +617,7 @@ async function run() {
       const proSeasonText = await page.evaluate(() => (document.body.innerText || '').replace(/\u00A0/g, ' '));
       assert.match(proSeasonText, /2 399 грн/);
 
-      // Switch to Family (2-4) + Annual (12 mic.) + MAX -> 24 999 грн & activate test strictPassOrders order
+      // Switch to Family (2-4) + Annual (12 mic.) + MAX -> 24 999 грн
       await page.click('button:text-is("Family (2–4)")');
       await page.click('button:text-is("Annual (12 міс.)")');
       await page.click('button:text-is("MAX")');
@@ -647,15 +629,59 @@ async function run() {
       const maxFamilyAnnualText = await page.evaluate(() => (document.body.innerText || '').replace(/\u00A0/g, ' '));
       assert.match(maxFamilyAnnualText, /24 999 грн/);
 
+      // Mandatory Consent Gate: clicking Activate BEFORE checking #sa-order-consent-checkbox MUST block order
+      const consentCheckbox = page.locator('#sa-order-consent-checkbox');
+      await consentCheckbox.scrollIntoViewIfNeeded();
+      assert.equal(await consentCheckbox.isChecked(), false, 'Consent checkbox must initially be unchecked');
+
+      await page.click('button:has-text("Активувати StrictPass")');
+      await page.waitForSelector('.sa-banner.is-danger', { state: 'visible', timeout: 5000 });
+      const consentErrorText = await page.textContent('.sa-banner.is-danger');
+      assert.match(
+        consentErrorText || '',
+        /Підтвердіть згоду з Публічною офертою та Політикою конфіденційності/
+      );
+
+      const blockedOrderCheck = await page.evaluate(() => {
+        const vaultRaw = window.localStorage.getItem('strictai_vault_v1');
+        const vault = vaultRaw ? JSON.parse(vaultRaw) : {};
+        return Object.values(vault.strictPassOrders || {}).length;
+      });
+      assert.equal(blockedOrderCheck, 0, 'Order must be blocked when consent checkbox is unchecked');
+
+      // Check #sa-order-consent-checkbox and activate StrictPass
+      await consentCheckbox.check();
+      assert.equal(await consentCheckbox.isChecked(), true);
       await page.click('button:has-text("Активувати StrictPass")');
       await page.waitForSelector('.sa-badge-ok:has-text("Активний")', { timeout: 10000 });
+
+      // Wait for async recordLegalConsent to persist legalConsentVersion === '2026-12-v1' in vault & state
+      await page.waitForFunction(() => {
+        const vaultRaw = window.localStorage.getItem('strictai_vault_v1');
+        const vault = vaultRaw ? JSON.parse(vaultRaw) : {};
+        const stateRaw = window.localStorage.getItem('strictai_mobile_state_v1');
+        const mobileState = stateRaw ? JSON.parse(stateRaw) : {};
+        const storeConsent = window.StrictMobileStore ? window.StrictMobileStore.getState()?.legalConsent : null;
+        return (
+          vault?.meta?.legalConsent?.version === '2026-12-v1' &&
+          mobileState?.legalConsent?.version === '2026-12-v1' &&
+          storeConsent?.version === '2026-12-v1'
+        );
+      }, { timeout: 10000 });
 
       const storedOrderCheck = await page.evaluate(() => {
         const vaultRaw = window.localStorage.getItem('strictai_vault_v1');
         const vault = vaultRaw ? JSON.parse(vaultRaw) : {};
+        const stateRaw = window.localStorage.getItem('strictai_mobile_state_v1');
+        const mobileState = stateRaw ? JSON.parse(stateRaw) : {};
         const orders = Object.values(vault.strictPassOrders || {});
         const stateSnap = window.StrictAuth ? window.StrictAuth.getState() : null;
-        return { orders, activePass: stateSnap ? stateSnap.activePass : null };
+        return {
+          orders,
+          activePass: stateSnap ? stateSnap.activePass : null,
+          vaultConsentVersion: vault?.meta?.legalConsent?.version || null,
+          mobileConsentVersion: mobileState?.legalConsent?.version || null
+        };
       });
       assert.ok(storedOrderCheck.orders.length >= 1, 'Expected strictPassOrders record in local vault');
       const latestOrder = storedOrderCheck.orders[storedOrderCheck.orders.length - 1];
@@ -664,6 +690,16 @@ async function run() {
       assert.equal(latestOrder.billingCycle, 'annual');
       assert.equal(latestOrder.amountUah, 24999);
       assert.equal(storedOrderCheck.activePass?.amountUah, 24999);
+      assert.equal(storedOrderCheck.vaultConsentVersion, '2026-12-v1');
+      assert.equal(storedOrderCheck.mobileConsentVersion, '2026-12-v1');
+
+      // Capture 390x844 screenshot of consent + activated StrictPass wallet card
+      await consentCheckbox.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(160);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'legal_consent_wallet.png'),
+        fullPage: false
+      });
 
       // Switch to Батьківський кабінет
       await page.click('button:has-text("Батьківський кабінет")');
@@ -693,9 +729,45 @@ async function run() {
     });
 
     /* ----------------------------------------------------------------------
+     * End-to-End Telemetry Flush & Server Summary Verification
+     * ---------------------------------------------------------------------- */
+    await step('9. End-to-end telemetry flush & GET /api/telemetry/summary verification', async () => {
+      await page.evaluate(async () => {
+        if (window.StrictAppTelemetry && typeof window.StrictAppTelemetry.flush === 'function') {
+          await window.StrictAppTelemetry.flush(false);
+        }
+      });
+
+      const summaryRes = await fetch(`${baseUrl}/api/telemetry/summary`, {
+        headers: { 'X-Admin-Key': ADMIN_TELEMETRY_KEY }
+      });
+      assert.equal(summaryRes.status, 200, 'Expected 200 from /api/telemetry/summary with valid X-Admin-Key');
+      const summary = await summaryRes.json();
+      assert.equal(summary.ok, true);
+
+      const requiredEvents = [
+        'landing_view',
+        'cta_open_app',
+        'app_boot',
+        'legal_consent_accepted',
+        'strictpass_viewed',
+        'strictpass_order_created'
+      ];
+      for (const evName of requiredEvents) {
+        assert.ok(
+          (summary.funnel?.[evName] || 0) >= 1,
+          `Expected telemetry funnel.${evName} >= 1, got ${JSON.stringify(summary.funnel)}`
+        );
+      }
+      assert.ok(summary.aiGateway.total >= 2, `Expected aiGateway.total >= 2, got ${summary.aiGateway.total}`);
+      assert.ok(summary.aiGateway.liveOk >= 1, `Expected aiGateway.liveOk >= 1, got ${summary.aiGateway.liveOk}`);
+      assert.ok(summary.aiGateway.echelon1Blocks >= 1, `Expected aiGateway.echelon1Blocks >= 1, got ${summary.aiGateway.echelon1Blocks}`);
+    });
+
+    /* ----------------------------------------------------------------------
      * Final zero-error audit across entire journey
      * ---------------------------------------------------------------------- */
-    await step('8. Zero console errors, zero uncaught pageerrors, zero unexpected HTTP >=400 errors', async () => {
+    await step('10. Zero console errors, zero uncaught pageerrors, zero unexpected HTTP >=400 errors', async () => {
       assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join(' | ')}`);
       assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors.join(' | ')}`);
       assert.deepEqual(httpErrors, [], `HTTP >=400 errors: ${httpErrors.join(' | ')}`);

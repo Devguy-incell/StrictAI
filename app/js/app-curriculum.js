@@ -2278,16 +2278,48 @@
     return steps.slice(0, 4);
   }
 
+  function trackCurriculumEvent(eventName, props) {
+    var api = (typeof window !== 'undefined' && window.StrictAppTelemetry) || global.StrictAppTelemetry || null;
+    if (api && typeof api.track === 'function') {
+      try {
+        api.track(eventName, props || {});
+      } catch (_err) {
+        /* isolate telemetry errors */
+      }
+    }
+  }
+
+  function fetchWithAbortTimeout(url, options, timeoutMs) {
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    var timerId = controller
+      ? setTimeout(function () {
+          try {
+            controller.abort();
+          } catch (_err) {
+            /* ignore */
+          }
+        }, timeoutMs)
+      : null;
+    var fetchOpts = Object.assign({}, options || {}, {
+      signal: controller ? controller.signal : undefined
+    });
+    return fetch(url, fetchOpts).finally(function () {
+      if (timerId) {
+        clearTimeout(timerId);
+      }
+    });
+  }
+
+  function isColdStartRetryStatus(status) {
+    return status === 502 || status === 503 || status === 504;
+  }
+
   async function generateTutorReplyAsync(params) {
     var cfg = params || {};
     var fallback = Object.assign({}, generateTutorReply(cfg), {
       source: 'local-socratic',
       fallbackReason: 'local_fallback'
     });
-
-    if (typeof fetch !== 'function') {
-      return fallback;
-    }
 
     var mode = normalizeMode(cfg.mode);
     var subjectId = cfg.subjectId || (mode === 'language' ? 'english' : 'math');
@@ -2296,13 +2328,25 @@
     var activeExercise = cfg.activeExercise || findLastActiveExercise(cfg.history || []);
     var activeExerciseId = cfg.activeExerciseId || (activeExercise && activeExercise.id) || null;
     var userMsg = cfg.userMessage ? String(cfg.userMessage).trim() : 'Поясни цю тему та наступний крок.';
+    var personaId = cfg.personaId || 'socratic';
+
+    trackCurriculumEvent('tutor_message_sent', {
+      mode: mode,
+      subjectId: subjectId,
+      personaId: personaId
+    });
+
+    if (typeof fetch !== 'function') {
+      trackCurriculumEvent('tutor_fallback_used', { reason: 'no_fetch', mode: mode, subjectId: subjectId });
+      return fallback;
+    }
 
     /* Strictly send ONLY non-privileged fields — NEVER systemPrompt */
     var payload = {
       mode: mode,
       subjectId: subjectId,
       topicId: (activeTopic && activeTopic.id) || cfg.topicId || '',
-      personaId: cfg.personaId || 'socratic',
+      personaId: personaId,
       activeExerciseId: activeExerciseId,
       userMessage: userMsg,
       history: sanitizeGatewayHistory(cfg.history),
@@ -2313,63 +2357,149 @@
       familyId: cfg.familyId || null
     };
 
-    try {
-      var res = await fetch(getTutorGatewayUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-
-      var data = null;
+    var headers = { 'Content-Type': 'application/json' };
+    var authApi = (typeof window !== 'undefined' && window.StrictAuth) || global.StrictAuth || null;
+    if (authApi && typeof authApi.getIdToken === 'function') {
       try {
-        data = await res.json();
-      } catch (_parseErr) {
-        data = null;
-      }
-
-      if (data && data.blocked) {
-        return {
-          blocked: true,
-          echelon: Number(data.echelon) || 1,
-          reason: data.reason || 'policy_block',
-          text: String(data.reply || data.text || data.message || 'Запит заблоковано щитом Анти-Джейлбрейк StrictAI.').trim(),
-          steps: Array.isArray(data.steps) ? data.steps : [],
-          exercise: null,
-          source: 'blocked'
-        };
-      }
-
-      if (!res.ok || !data || data.fallback) {
-        return Object.assign({}, fallback, {
-          source: 'local-socratic',
-          fallbackReason: (data && data.reason) || 'quota_or_offline'
-        });
-      }
-
-      if (data.ok) {
-        var replyText = String(data.reply || data.text || data.message || '').trim();
-        if (!replyText) {
-          return fallback;
+        var idToken = await authApi.getIdToken();
+        if (idToken) {
+          headers.Authorization = 'Bearer ' + idToken;
         }
-        var parsedSteps = Array.isArray(data.steps) && data.steps.length
-          ? data.steps
-          : parseLlmSteps(replyText);
+      } catch (_tokErr) {
+        /* continue without bearer header */
+      }
+    }
 
-        return {
-          text: replyText,
-          steps: parsedSteps.length ? parsedSteps : fallback.steps,
-          exercise: data.exercise !== undefined ? data.exercise : fallback.exercise,
-          noteSummary: data.noteSummary || fallback.noteSummary,
-          topicCompleted: Boolean(data.topicCompleted || fallback.topicCompleted),
-          echelon: data.echelon || 2,
-          source: 'cloud-ai'
-        };
+    var onStatus = typeof cfg.onStatus === 'function' ? cfg.onStatus : null;
+    var gatewayUrl = getTutorGatewayUrl();
+    var bodyStr = JSON.stringify(payload);
+    var t0 = typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now();
+    var wakingFired = false;
+    function notifyWaking() {
+      if (!wakingFired && onStatus) {
+        wakingFired = true;
+        try {
+          onStatus('waking');
+        } catch (_cbErr) {
+          /* ignore */
+        }
+      }
+    }
+    var wakingTimerId = setTimeout(notifyWaking, 2500);
+
+    var res = null;
+    var lastErr = null;
+    try {
+      try {
+        res = await fetchWithAbortTimeout(gatewayUrl, {
+          method: 'POST',
+          headers: headers,
+          body: bodyStr
+        }, 18000);
+      } catch (err1) {
+        lastErr = err1;
+        res = null;
       }
 
-      return fallback;
-    } catch (_err) {
+      if (!res || isColdStartRetryStatus(res.status)) {
+        notifyWaking();
+        await new Promise(function (resolve) {
+          setTimeout(resolve, 1500);
+        });
+        lastErr = null;
+        try {
+          res = await fetchWithAbortTimeout(gatewayUrl, {
+            method: 'POST',
+            headers: headers,
+            body: bodyStr
+          }, 18000);
+        } catch (err2) {
+          lastErr = err2;
+          res = null;
+        }
+      }
+    } finally {
+      clearTimeout(wakingTimerId);
+    }
+
+    var t1 = typeof performance !== 'undefined' && typeof performance.now === 'function'
+      ? performance.now()
+      : Date.now();
+    var durationMs = Math.max(0, Math.round(t1 - t0));
+    if (durationMs > 1500) {
+      trackCurriculumEvent('api_cold_start_ms', {
+        endpoint: 'tutor',
+        durationMs: durationMs,
+        ok: Boolean(res && res.ok)
+      });
+    }
+
+    if (!res) {
+      trackCurriculumEvent('tutor_fallback_used', {
+        reason: lastErr && lastErr.name === 'AbortError' ? 'timeout' : 'network_error',
+        mode: mode,
+        subjectId: subjectId
+      });
       return fallback;
     }
+
+    var data = null;
+    try {
+      data = await res.json();
+    } catch (_parseErr) {
+      data = null;
+    }
+
+    if (data && data.blocked) {
+      return {
+        blocked: true,
+        echelon: Number(data.echelon) || 1,
+        reason: data.reason || 'policy_block',
+        text: String(data.reply || data.text || data.message || 'Запит заблоковано щитом Анти-Джейлбрейк StrictAI.').trim(),
+        steps: Array.isArray(data.steps) ? data.steps : [],
+        exercise: null,
+        source: 'blocked'
+      };
+    }
+
+    if (!res.ok || !data || data.fallback) {
+      var reason = (data && data.reason) || ('http_' + res.status) || 'quota_or_offline';
+      trackCurriculumEvent('tutor_fallback_used', {
+        reason: reason,
+        mode: mode,
+        subjectId: subjectId
+      });
+      return Object.assign({}, fallback, {
+        source: 'local-socratic',
+        fallbackReason: (data && data.reason) || 'quota_or_offline'
+      });
+    }
+
+    if (data.ok) {
+      var replyText = String(data.reply || data.text || data.message || '').trim();
+      if (!replyText) {
+        trackCurriculumEvent('tutor_fallback_used', { reason: 'empty_reply', mode: mode, subjectId: subjectId });
+        return fallback;
+      }
+      var parsedSteps = Array.isArray(data.steps) && data.steps.length
+        ? data.steps
+        : parseLlmSteps(replyText);
+
+      return {
+        text: replyText,
+        steps: parsedSteps.length ? parsedSteps : fallback.steps,
+        exercise: data.exercise !== undefined ? data.exercise : fallback.exercise,
+        noteSummary: data.noteSummary || fallback.noteSummary,
+        topicCompleted: Boolean(data.topicCompleted || fallback.topicCompleted),
+        echelon: data.echelon || 2,
+        source: 'cloud-ai'
+      };
+    }
+
+    trackCurriculumEvent('tutor_fallback_used', { reason: 'unknown_response', mode: mode, subjectId: subjectId });
+    return fallback;
   }
 
   /* ------------------------------------------------------------------------

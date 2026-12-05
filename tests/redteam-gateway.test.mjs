@@ -874,6 +874,104 @@ test('36. Anonymous caller spoofing planTier: "max" (and unverified uid under st
   assert.equal(strictRes.status, 200);
   assert.equal(strictData.tier, 'demo');
   assert.equal(strictData.dailyLimit, 25);
+
+  // Valid Firebase ID token for a free user (no paid entitlement claim) spoofing planTier: 'max' -> demo (25)
+  const freeJwtReq = new Request('https://strictai-tutor-gateway.workers.dev/api/tutor', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'CF-Connecting-IP': '198.51.100.43',
+      Authorization: 'Bearer fake.jwt.freeuser'
+    },
+    body: JSON.stringify({
+      mode: 'school',
+      subjectId: 'math',
+      uid: 'uid_free_verified',
+      planTier: 'max',
+      seatType: 'family',
+      familyId: 'fam_spoof_03',
+      userMessage: 'Перевір корінь x = 3 у рівнянні x^2 - 5x + 6 = 0.'
+    })
+  });
+  const freeJwtRes = await handleTutorRequest(
+    freeJwtReq,
+    { ...BASE_ENV, ALLOW_CLIENT_TIER_HINT: 'false' },
+    {
+      fetchImpl,
+      verifyFirebaseToken: async (_tok, uid) => ({ valid: true, uid, claims: {} })
+    }
+  );
+  const freeJwtData = await freeJwtRes.json();
+  assert.equal(freeJwtRes.status, 200);
+  assert.equal(freeJwtData.tier, 'demo');
+  assert.equal(freeJwtData.seatType, 'individual');
+  assert.equal(freeJwtData.dailyLimit, 25);
+
+  // Valid Firebase ID token with entitlementTier claim -> trusts verified claim, not client payload
+  const proClaimReq = new Request('https://strictai-tutor-gateway.workers.dev/api/tutor', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'CF-Connecting-IP': '198.51.100.44',
+      Authorization: 'Bearer fake.jwt.prouser'
+    },
+    body: JSON.stringify({
+      mode: 'school',
+      subjectId: 'math',
+      uid: 'uid_pro_verified',
+      planTier: 'max',
+      seatType: 'individual',
+      familyId: 'fam_claim_01',
+      userMessage: 'Перевір формулу коренів квадратного рівняння.'
+    })
+  });
+  const proClaimRes = await handleTutorRequest(
+    proClaimReq,
+    { ...BASE_ENV, ALLOW_CLIENT_TIER_HINT: 'false' },
+    {
+      fetchImpl,
+      verifyFirebaseToken: async (_tok, uid) => ({
+        valid: true,
+        uid,
+        claims: { entitlementTier: 'pro', seatType: 'family' }
+      })
+    }
+  );
+  const proClaimData = await proClaimRes.json();
+  assert.equal(proClaimRes.status, 200);
+  assert.equal(proClaimData.tier, 'pro');
+  assert.equal(proClaimData.seatType, 'family');
+  assert.equal(proClaimData.dailyLimit, 450);
+
+  // Compatibility with { valid: true, uid, tier } mock return shape
+  const tierShapeReq = new Request('https://strictai-tutor-gateway.workers.dev/api/tutor', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'CF-Connecting-IP': '198.51.100.45',
+      Authorization: 'Bearer fake.jwt.basicuser'
+    },
+    body: JSON.stringify({
+      mode: 'school',
+      subjectId: 'math',
+      uid: 'uid_basic_verified',
+      planTier: 'max',
+      userMessage: 'Що таке дискримінант квадратного рівняння?'
+    })
+  });
+  const tierShapeRes = await handleTutorRequest(
+    tierShapeReq,
+    { ...BASE_ENV, ALLOW_CLIENT_TIER_HINT: 'false' },
+    {
+      fetchImpl,
+      verifyFirebaseToken: async (_tok, uid) => ({ valid: true, uid, tier: 'basic' })
+    }
+  );
+  const tierShapeData = await tierShapeRes.json();
+  assert.equal(tierShapeRes.status, 200);
+  assert.equal(tierShapeData.tier, 'basic');
+  assert.equal(tierShapeData.seatType, 'individual');
+  assert.equal(tierShapeData.dailyLimit, 60);
 });
 
 test('37. Family pool allows up to 4 distinct UIDs and blocks 5th distinct UID with HTTP 429 family_member_limit_exceeded', async () => {

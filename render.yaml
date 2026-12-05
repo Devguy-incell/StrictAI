@@ -19,8 +19,12 @@ services:
       - key: DEMO_DAILY_LIMIT
         value: "25"
       - key: ALLOW_CLIENT_TIER_HINT
-        value: "true"
+        value: "false"
+      - key: FIREBASE_PROJECT_ID
+        value: "stirctai"
       - key: ALLOWED_ORIGINS
         value: "https://strictai.onrender.com,capacitor://localhost,https://localhost,http://localhost:8080,http://127.0.0.1:8080"
       - key: GEMINI_API_KEYS
+        sync: false
+      - key: ADMIN_TELEMETRY_KEY
         sync: false

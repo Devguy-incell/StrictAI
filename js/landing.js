@@ -35,6 +35,16 @@
     return typeof window !== 'undefined' ? window.StrictPassCatalog : null;
   }
 
+  function trackTelemetry(eventName, props) {
+    if (
+      typeof window !== 'undefined' &&
+      window.StrictTelemetry &&
+      typeof window.StrictTelemetry.track === 'function'
+    ) {
+      window.StrictTelemetry.track(eventName, props);
+    }
+  }
+
   function formatNumber(num) {
     var cat = getCatalog();
     if (cat && typeof cat.formatNumber === 'function') {
@@ -388,6 +398,7 @@
           b.classList.toggle('is-active', b === btn);
         });
         renderPrices();
+        trackTelemetry('pricing_toggle', { seats: seatState, cycle: cycleState });
       });
     });
 
@@ -399,10 +410,33 @@
           b.classList.toggle('is-active', b === btn);
         });
         renderPrices();
+        trackTelemetry('pricing_toggle', { seats: seatState, cycle: cycleState });
       });
     });
 
     renderPrices();
+  }
+
+  function initTelemetryBindings() {
+    document.querySelectorAll('a[href*="/app/?demo=1"]').forEach(function (link) {
+      link.addEventListener('click', function () {
+        var source = link.getAttribute('data-cta-source') || 'landing';
+        trackTelemetry('cta_open_app', { source: source });
+        if (
+          window.StrictTelemetry &&
+          typeof window.StrictTelemetry.flush === 'function'
+        ) {
+          window.StrictTelemetry.flush();
+        }
+      });
+    });
+
+    document.querySelectorAll('a[href*="releases/latest"]').forEach(function (link) {
+      link.addEventListener('click', function () {
+        var source = link.getAttribute('data-cta-source') || 'landing';
+        trackTelemetry('cta_download_apk', { source: source });
+      });
+    });
   }
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -427,6 +461,7 @@
 
     initPreviewWidget();
     initPricingMatrix();
+    initTelemetryBindings();
 
     document.querySelectorAll('.sl-pass-3d-card').forEach(attachTilt);
 

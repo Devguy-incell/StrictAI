@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F6F6F7" />
+  <title>Політика конфіденційності та безпека даних — StrictAI</title>
+  <meta name="description" content="Політика конфіденційності StrictAI відповідно до законодавства України та вимог Google Play Data Safety: обробка даних, AI Gateway, телеметрія без PII та видалення акаунта." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2309090B' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z'/%3E%3Cpath d='M8.5 11.2H9.6M14.4 11.2H15.5'/%3E%3Cpath d='M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z'/%3E%3Cpath d='M12 15.6V17'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/landing.css" />
+  <style>
+    .sl-legal-main {
+      padding: 40px 0 72px;
+    }
+    .sl-legal-wrap {
+      max-width: 880px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .sl-legal-head {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-xl);
+      padding: 28px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .sl-legal-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .sl-legal-title {
+      margin: 0;
+      font-size: clamp(24px, 3.2vw, 34px);
+      line-height: 1.15;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+    }
+    .sl-legal-lead {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 15px;
+      line-height: 1.6;
+    }
+    .sl-legal-controller-box {
+      padding: 16px 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--status-warn-border);
+      background-color: var(--status-warn-bg);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+      line-height: 1.55;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .sl-legal-controller-box .sl-icon {
+      color: var(--status-warn);
+      margin-top: 2px;
+    }
+    .sl-legal-toc {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-top: 4px;
+    }
+    .sl-legal-toc a {
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-subtle);
+      color: var(--ink-secondary);
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .sl-legal-toc a:hover {
+      border-color: var(--border-strong);
+      color: var(--ink-primary);
+    }
+    .sl-legal-section {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-xl);
+      padding: 26px 28px;
+      box-shadow: var(--shadow-xs);
+      scroll-margin-top: 84px;
+    }
+    .sl-legal-section h2 {
+      margin: 0 0 12px;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sl-legal-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 28px;
+      height: 24px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-secondary);
+    }
+    .sl-legal-section p {
+      margin: 0 0 12px;
+      color: var(--ink-secondary);
+      line-height: 1.65;
+      font-size: 14.5px;
+    }
+    .sl-legal-section p:last-child {
+      margin-bottom: 0;
+    }
+    .sl-legal-list {
+      margin: 0 0 12px;
+      padding-left: 20px;
+      color: var(--ink-secondary);
+      font-size: 14.5px;
+      line-height: 1.65;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .sl-legal-list:last-child {
+      margin-bottom: 0;
+    }
+    .sl-legal-guarantee {
+      margin-top: 12px;
+      padding: 13px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--status-ok-border);
+      background-color: var(--status-ok-bg);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+      line-height: 1.55;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .sl-legal-guarantee .sl-icon {
+      color: var(--status-ok);
+      margin-top: 2px;
+    }
+    .sl-legal-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-md);
+      margin: 14px 0;
+    }
+    .sl-legal-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      text-align: left;
+    }
+    .sl-legal-table th,
+    .sl-legal-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border-hairline);
+      vertical-align: top;
+    }
+    .sl-legal-table th {
+      background-color: var(--bg-subtle);
+      color: var(--ink-primary);
+      font-weight: 600;
+      font-size: 12.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .sl-legal-table tr:last-child td {
+      border-bottom: none;
+    }
+    @media (max-width: 640px) {
+      .sl-legal-head,
+      .sl-legal-section {
+        padding: 20px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="sl-header">
+    <div class="sl-container sl-header-inner">
+      <a href="/" class="sl-brand">
+        <span class="sl-brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z"/>
+            <path d="M8.5 11.2H9.6M14.4 11.2H15.5"/>
+            <path d="M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z"/>
+            <path d="M12 15.6V17"/>
+          </svg>
+        </span>
+        <span>StrictAI</span>
+      </a>
+
+      <nav class="sl-nav" aria-label="Навігація">
+        <a href="/">На головну</a>
+        <a href="/offer">Публічна оферта</a>
+        <a href="/app/?demo=1">Демо у браузері</a>
+      </nav>
+
+      <div class="sl-header-actions">
+        <a href="/" class="sl-btn sl-btn-secondary sl-btn-sm">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 12H5M11 18L5 12L11 6"/>
+          </svg>
+          <span>На головну</span>
+        </a>
+        <button type="button" id="sl-theme-toggle" class="sl-icon-btn" aria-label="Увімкнути темну тему">
+          <span class="sl-icon" data-icon="moon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6A8.5 8.5 0 1 0 20.4 14.6Z"/>
+            </svg>
+          </span>
+          <span class="sl-icon" data-icon="sun" style="display:none;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2V4.2M12 19.8V22M4.93 4.93L6.49 6.49M17.51 17.51L19.07 19.07M2 12H4.2M19.8 12H22M4.93 19.07L6.49 17.51M17.51 6.49L19.07 4.93"/>
+            </svg>
+          </span>
+        </button>
+        <a href="/app/?demo=1" class="sl-btn sl-btn-primary sl-btn-sm">
+          <span>Демо у браузері</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12H19M13 6L19 12L13 18"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="sl-legal-main">
+    <div class="sl-container">
+      <div class="sl-legal-wrap">
+        <section class="sl-legal-head">
+          <div class="sl-legal-meta-row">
+            <span class="sl-eyebrow">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.75L4.5 5.8V11.6C4.5 16.4 7.7 20.2 12 21.5C16.3 20.2 19.5 16.4 19.5 11.6V5.8L12 2.75Z"/>
+                <path d="M8.8 12.2L11 14.4L15.4 9.8"/>
+              </svg>
+              <span>ЗАКОН УКРАЇНИ + GOOGLE PLAY DATA SAFETY</span>
+            </span>
+            <span class="sl-badge sl-mono">Редакція: 2026-12-v1</span>
+          </div>
+
+          <h1 class="sl-legal-title">Політика конфіденційності StrictAI</h1>
+          <p class="sl-legal-lead">
+            Ця Політика пояснює, які дані обробляє сервіс StrictAI (веб-додаток PWA, лендінг та Android-додаток), як вони захищаються на серверному шлюзі та як користувач або законний представник може керувати своїми даними й видалити акаунт відповідно до Закону України «Про захист персональних даних» та вимог Google Play Data Safety.
+          </p>
+
+          <div class="sl-legal-controller-box" role="note">
+            <span class="sl-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9.25"/>
+                <path d="M12 8V12.5M12 16H12.01"/>
+              </svg>
+            </span>
+            <div>
+              <strong>Контролер даних (заповнити перед публікацією):</strong> [НАЗВА ФОП / ЄДРПОУ / EMAIL]
+            </div>
+          </div>
+
+          <nav class="sl-legal-toc" aria-label="Зміст політики конфіденційності">
+            <a href="#priv-collect">1. Які дані ми збираємо</a>
+            <a href="#priv-gateway">2. Обробка через AI Gateway</a>
+            <a href="#priv-storage">3. Зберігання та провайдери</a>
+            <a href="#priv-rights">4. Google Play Data Safety і права</a>
+          </nav>
+        </section>
+
+        <section id="priv-collect" class="sl-legal-section">
+          <h2><span class="sl-legal-num">01</span><span>Які дані ми збираємо</span></h2>
+          <p>
+            Ми збираємо лише мінімально необхідний набір даних для авторизації, збереження навчального прогресу та стабільної роботи платформи:
+          </p>
+          <ul class="sl-legal-list">
+            <li><strong>Дані авторизації (Firebase Auth):</strong> електронна пошта (email) та унікальний ідентифікатор користувача (<span class="sl-mono">UID</span>) для входу в обліковий запис, синхронізації між браузером і Android та прив’язки активного тарифу StrictPass.</li>
+            <li><strong>Навчальний прогрес та результати діагностики:</strong> пройдені теми, результати міні-тестів НМТ, карта прогалин, час у фокус-сесіях, індекс довіри (Trust Score) та налаштування Family Hub.</li>
+            <li><strong>Анонімізована продуктова й технічна телеметрія:</strong> випадковий сесійний ідентифікатор (<span class="sl-mono">sessionId</span> формату <span class="sl-mono">sess_...</span> у <span class="sl-mono">sessionStorage</span>), тип платформи (<span class="sl-mono">platform</span>), агреговані кроки навігаційної воронки (перегляд сторінки, перемикання тарифів, натискання кнопок переходу до демо чи завантаження APK) та знеособлені технічні клієнтські помилки (тип помилки, назва модуля та номер рядка без тексту користувача).</li>
+          </ul>
+          <div class="sl-legal-guarantee" role="note">
+            <span class="sl-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 13L9 17L19 7"/>
+              </svg>
+            </span>
+            <div>
+              <strong>Пряма гарантія:</strong> ми <strong>не продаємо</strong> персональні дані третім особам, не передаємо профілі учнів рекламним брокерам та не показуємо сторонню рекламу.
+            </div>
+          </div>
+        </section>
+
+        <section id="priv-gateway" class="sl-legal-section">
+          <h2><span class="sl-legal-num">02</span><span>Обробка запитів через AI Gateway</span></h2>
+          <p>
+            Усі навчальні звернення до ШІ-репетитора проходять через <strong>3-ешелонний серверний шлюз (AI Gateway)</strong>. Клієнтський додаток не зберігає і не передає API-ключі чи системні інструкції.
+          </p>
+          <ul class="sl-legal-list">
+            <li><strong>Ешелон 1 і Ешелон 2:</strong> серверний шлюз перевіряє запит на спроби джейлбрейку чи сторонні теми, додає педагогічні інструкції та перевіряє відповідь моделі на відповідність Сократівському методу.</li>
+            <li><strong>Жорстка ізоляція телеметрії від PII:</strong> модуль телеметрії <strong>ніколи не зберігає персональні ідентифіковані дані (PII)</strong> — зокрема email, імена, номери телефонів, батьківський PIN, тексти чату, запити до ШІ (промпти), а також API-ключі. Клієнтський санітайзер автоматично відхиляє чутливі поля ще до постановки події у локальну чергу.</li>
+          </ul>
+        </section>
+
+        <section id="priv-storage" class="sl-legal-section">
+          <h2><span class="sl-legal-num">03</span><span>Зберігання, безпека та сторонні провайдери</span></h2>
+          <p>
+            Для надійної роботи сервісу ми використовуємо перевірену хмарну інфраструктуру із захищеними каналами передачі даних:
+          </p>
+          <div class="sl-legal-table-wrap">
+            <table class="sl-legal-table">
+              <thead>
+                <tr>
+                  <th>Провайдер / вузол</th>
+                  <th>Призначення</th>
+                  <th>Застосовані заходи безпеки</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Firebase (Google Cloud)</strong></td>
+                  <td>Автентифікація (Firebase Auth) та хмарне сховище профілю, замовлень і навчального прогресу (Cloud Firestore).</td>
+                  <td>Шифрування при передачі (HTTPS/TLS) та у стані спокою; ізоляція доступу через серверні правила Firestore Security Rules; <strong>SHA-256 хешування</strong> батьківського PIN із сіллю.</td>
+                </tr>
+                <tr>
+                  <td><strong>Render.com</strong></td>
+                  <td>Хостинг 3-ешелонного серверного шлюзу AI Gateway, роздача статичних файлів та прийом анонімізованої телеметрії.</td>
+                  <td>Обов’язкове шифрування HTTPS/TLS, обмеження допустимих Origin, серверне зберігання секретних ключів без доступу з клієнта.</td>
+                </tr>
+                <tr>
+                  <td><strong>Google Gemini API</strong></td>
+                  <td>Генерація покрокових Сократівських пояснень, перевірка розв’язків та аналіз навчальних питань.</td>
+                  <td>Виклики виконуються виключно сервером через захищені TLS-з’єднання без передачі телеметричних ідентифікаторів браузера.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Локальна черга телеметрії (<span class="sl-mono">localStorage</span>) обмежена максимумом у 50 анонімізованих подій та очищується автоматично після відправки на сервер.
+          </p>
+        </section>
+
+        <section id="priv-rights" class="sl-legal-section">
+          <h2><span class="sl-legal-num">04</span><span>Google Play Data Safety та Права користувача</span></h2>
+          <p>
+            Відповідно до Закону України «Про захист персональних даних» та політики <strong>Google Play Data Safety</strong> кожен користувач (або батьки/законні представники неповнолітнього учня) має право:
+          </p>
+          <ul class="sl-legal-list">
+            <li><strong>Право на доступ та виправлення:</strong> переглядати дані свого навчального профілю, змінювати налаштування Family Hub та оновлювати облікові дані у додатку.</li>
+            <li><strong>Право на повне видалення акаунта та всіх даних:</strong> ви можете ініціювати безповоротне видалення облікового запису Firebase Auth та пов’язаних записів у Firestore за допомогою кнопки <strong>«Запит на видалення акаунта та даних»</strong> у налаштуваннях додатка <a href="/app/" style="text-decoration:underline;font-weight:600;">/app/</a>.</li>
+            <li><strong>Звернення через електронну пошту:</strong> альтернативно ви можете надіслати запит на видалення або виправлення даних на адресу <strong>[EMAIL]</strong> із теми листа «Видалення даних StrictAI» та зазначенням вашого email або UID.</li>
+            <li><strong>Строк виконання:</strong> запити на повне видалення даних обробляються та виконуються у строк <strong>до 30 календарних днів</strong> (за винятком записів, збереження яких вимагається чинним податковим чи бухгалтерським законодавством України).</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="sl-footer">
+    <div class="sl-container sl-footer-grid">
+      <div>
+        <div class="sl-brand" style="margin-bottom:8px;">
+          <span class="sl-brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z"/>
+              <path d="M8.5 11.2H9.6M14.4 11.2H15.5"/>
+              <path d="M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z"/>
+            </svg>
+          </span>
+          <span>StrictAI</span>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--ink-muted);max-width:460px;">
+          Політика конфіденційності StrictAI · Редакція 2026-12-v1 · [НАЗВА ФОП / ЄДРПОУ / EMAIL]
+        </p>
+      </div>
+
+      <div class="sl-footer-links">
+        <a href="/">Головна сторінка (/)</a>
+        <a href="/offer">Публічна оферта (/offer)</a>
+        <a href="/app/?demo=1">Демо у браузері (/app/?demo=1)</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+      var THEME_KEY = 'strictai_landing_theme';
+      function applyTheme(theme) {
+        var resolved = theme === 'dark' ? 'dark' : 'light';
+        var root = document.documentElement;
+        root.classList.add('sl-theme-switching');
+        root.setAttribute('data-theme', resolved);
+        void root.offsetHeight;
+        root.classList.remove('sl-theme-switching');
+        try {
+          window.localStorage.setItem(THEME_KEY, resolved);
+        } catch (_err) {
+          /* ignore */
+        }
+        var btn = document.getElementById('sl-theme-toggle');
+        if (btn) {
+          btn.setAttribute('aria-label', resolved === 'dark' ? 'Увімкнути світлу тему' : 'Увімкнути темну тему');
+          var sunEl = btn.querySelector('[data-icon="sun"]');
+          var moonEl = btn.querySelector('[data-icon="moon"]');
+          if (sunEl) sunEl.style.display = resolved === 'dark' ? 'inline-flex' : 'none';
+          if (moonEl) moonEl.style.display = resolved === 'dark' ? 'none' : 'inline-flex';
+        }
+      }
+      document.addEventListener('DOMContentLoaded', function () {
+        var saved = 'light';
+        try {
+          var stored = window.localStorage.getItem(THEME_KEY);
+          if (stored === 'dark' || stored === 'light') saved = stored;
+        } catch (_err) {
+          /* ignore */
+        }
+        applyTheme(saved);
+        var btn = document.getElementById('sl-theme-toggle');
+        if (btn) {
+          btn.addEventListener('click', function () {
+            var curr = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            applyTheme(curr === 'dark' ? 'light' : 'dark');
+          });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

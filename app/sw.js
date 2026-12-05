@@ -1,7 +1,7 @@
 /* StrictAI App Offline Service Worker */
 'use strict';
 
-var CACHE_NAME = 'strictai-app-v3.2.0';
+var CACHE_NAME = 'strictai-app-v3.3.0';
 var CORE_ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ var CORE_ASSETS = [
   './js/strictpass-3d.js',
   './js/firebase-config.js',
   './js/firebase-auth-core.js',
+  './js/app-telemetry.js',
   './js/app-curriculum.js',
   './js/app-anticheat.js',
   './js/app-state.js',
