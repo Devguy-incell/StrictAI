@@ -1323,6 +1323,45 @@
      TAB 2: TutorView ({ state, store })
      ------------------------------------------------------------------------ */
 
+  var KB_STANDARD_OPTIONS = [
+    { id: 'auto', label: 'Автопідбір (100 методик)' },
+    { id: 'ua_nmt_nush', label: 'Україна — УЦОЯО НМТ / НУШ' },
+    { id: 'sg_math_cpa', label: 'Сінгапур — Singapore Math CPA' },
+    { id: 'cefr_a1_c2', label: 'Рада Європи — CEFR A1–C2' },
+    { id: 'ib_diploma', label: 'Міжнародний — IB Diploma' },
+    { id: 'us_ap_sat_cc', label: 'США — AP / SAT / Common Core' },
+    { id: 'uk_gcse_alevel', label: 'Велика Британія — GCSE / A-Level' },
+    { id: 'de_abitur_goethe', label: 'Німеччина — Abitur / Goethe' },
+    { id: 'pl_matura_cke', label: 'Польща — Matura CKE' },
+    { id: 'fi_fncc', label: 'Фінляндія — FNCC' },
+    { id: 'fr_bac_delf', label: 'Франція — Baccalauréat / DELF' },
+    { id: 'es_ebau_dele', label: 'Іспанія — EBAU / DELE' },
+    { id: 'cn_gaokao_hsk', label: 'Китай — Gaokao / HSK' },
+    { id: 'jp_mext', label: 'Японія — MEXT Lesson Study' },
+    { id: 'kr_csat', label: 'Південна Корея — CSAT / Suneung' },
+    { id: 'ca_ossd', label: 'Канада — OSSD' },
+    { id: 'ch_matura', label: 'Швейцарія — Swiss Matura' },
+    { id: 'nl_vwo', label: 'Нідерланди — VWO' },
+    { id: 'it_esame', label: 'Італія — Esame di Stato' },
+    { id: 'ee_riigieksamid', label: 'Естонія — Riigieksamid' },
+    { id: 'cambridge_igcse', label: 'Міжнародний — Cambridge IGCSE' }
+  ];
+
+  function normalizeMethodologyUsed(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var title = String(raw.title || raw.name || raw.methodTitle || '').trim();
+    var standard = String(raw.standard || raw.standardTitle || raw.examSystem || '').trim();
+    var id = raw.id ? String(raw.id).trim() : '';
+    var standardId = raw.standardId ? String(raw.standardId).trim() : '';
+    if (!title && !standard && !id && !standardId) return null;
+    return {
+      id: id || null,
+      title: title || id || 'Сократівський метод',
+      standard: standard || standardId || 'StrictAI KB',
+      standardId: standardId || null
+    };
+  }
+
   function buildTutorApiParams(opts, state) {
     var isLangMode = opts.mode === 'language';
     var st = state || {};
@@ -1344,6 +1383,17 @@
     }
     var familyId = (family && family.familyId) || (user && user.familyId) || null;
     var activeEx = opts.activeExercise || null;
+    var preferredStandardId = String(
+      (opts && opts.preferredStandardId) ||
+      st.preferredStandardId ||
+      (st.tutorDraft && st.tutorDraft.preferredStandardId) ||
+      'auto'
+    ).trim().toLowerCase() || 'auto';
+    var preferredMethodId =
+      (opts && opts.preferredMethodId) ||
+      st.preferredMethodId ||
+      (st.tutorDraft && st.tutorDraft.preferredMethodId) ||
+      null;
     return {
       mode: isLangMode ? 'language' : 'school',
       subjectId: opts.subject,
@@ -1364,7 +1414,9 @@
       deviceId: st.deviceId || null,
       tier: tier,
       seatType: seatType,
-      familyId: familyId
+      familyId: familyId,
+      preferredStandardId: preferredStandardId,
+      preferredMethodId: preferredMethodId
     };
   }
 
@@ -1537,8 +1589,26 @@
     var [attachedPhoto, setAttachedPhoto] = useState(null);
     var [photoCompressing, setPhotoCompressing] = useState(false);
     var [photoUploading, setPhotoUploading] = useState(false);
+    var storePreferredStandardId = String(
+      state.preferredStandardId || (draft && draft.preferredStandardId) || 'auto'
+    ).trim().toLowerCase() || 'auto';
+    var [preferredStandardId, setLocalPreferredStandardId] = useState(storePreferredStandardId);
     var activeTutorReqRef = useRef(0);
     var fileInputRef = useRef(null);
+
+    useEffect(function () {
+      if (storePreferredStandardId && storePreferredStandardId !== preferredStandardId) {
+        setLocalPreferredStandardId(storePreferredStandardId);
+      }
+    }, [storePreferredStandardId]);
+
+    function handleSelectStandard(e) {
+      var nextStd = e && e.target ? String(e.target.value || 'auto').trim().toLowerCase() : 'auto';
+      setLocalPreferredStandardId(nextStd);
+      if (store && typeof store.setPreferredStandardId === 'function') {
+        store.setPreferredStandardId(nextStd);
+      }
+    }
 
     var photoQuota = store && typeof store.getPhotoQuotaStatus === 'function'
       ? store.getPhotoQuotaStatus()
@@ -1809,6 +1879,7 @@
         topicId: resolvedTopicId,
         persona: activePersona,
         scenario: selectedScenario,
+        preferredStandardId: preferredStandardId,
         userText: displayPrompt,
         history: messages
       }, state);
@@ -1825,6 +1896,12 @@
         seatType: apiCtx.seatType,
         familyId: apiCtx.familyId
       };
+      if (apiCtx.preferredStandardId && apiCtx.preferredStandardId !== 'auto') {
+        payload.preferredStandardId = apiCtx.preferredStandardId;
+      }
+      if (apiCtx.preferredMethodId) {
+        payload.preferredMethodId = apiCtx.preferredMethodId;
+      }
 
       var headers = { 'Content-Type': 'application/json' };
       var authApi = global.StrictAuth || null;
@@ -1906,6 +1983,7 @@
           }
           var visionReply = String(data.reply || data.text || data.message).trim();
           var visionSteps = Array.isArray(data.steps) && data.steps.length ? data.steps : null;
+          var photoMethodology = normalizeMethodologyUsed(data.methodologyUsed);
           setMessages(function (prev) {
             return prev.concat([
               {
@@ -1917,7 +1995,8 @@
                 isVision: true,
                 text: visionReply,
                 steps: visionSteps,
-                exercise: data.exercise || null
+                exercise: data.exercise || null,
+                methodologyUsed: photoMethodology
               }
             ]);
           });
@@ -1979,6 +2058,7 @@
         activeExercise: latestExercise,
         persona: activePersona,
         scenario: selectedScenario,
+        preferredStandardId: preferredStandardId,
         userText: trimmed,
         action: actionOverride || 'user_message',
         history: messages
@@ -2052,6 +2132,7 @@
             } else if (state.demoMode && !user && store && typeof store.consumeDemoAiTurn === 'function') {
               store.consumeDemoAiTurn();
             }
+            var resolvedMethodology = normalizeMethodologyUsed(liveReply.methodologyUsed);
             setMessages(function (prev) {
               return prev.map(function (m) {
                 if (m.id !== reply.id) return m;
@@ -2059,6 +2140,7 @@
                   text: liveReply.text,
                   steps: Array.isArray(liveReply.steps) ? liveReply.steps : m.steps,
                   exercise: liveReply.exercise !== undefined ? liveReply.exercise : m.exercise,
+                  methodologyUsed: resolvedMethodology || m.methodologyUsed || null,
                   source: 'cloud-ai'
                 });
               });
@@ -2167,6 +2249,38 @@
             },
             renderIcon('globe', 14),
             h('span', null, 'Мови CEFR')
+          )
+        ),
+
+        /* Swiss Industrial KB Methodology Standard Selector */
+        h(
+          'div',
+          { className: 'sa-kb-standard-row' },
+          h(
+            'label',
+            { htmlFor: 'sa-kb-standard-select', className: 'sa-kb-standard-label' },
+            renderIcon('sliders', 13),
+            h('span', null, 'Стандарт')
+          ),
+          h(
+            'select',
+            {
+              id: 'sa-kb-standard-select',
+              className: 'sa-kb-standard-select',
+              'aria-label': 'Стандарт методики викладання',
+              value: preferredStandardId,
+              onChange: handleSelectStandard
+            },
+            (function () {
+              var opts = KB_STANDARD_OPTIONS.slice();
+              var hasSelected = opts.some(function (opt) { return opt.id === preferredStandardId; });
+              if (!hasSelected && preferredStandardId && preferredStandardId !== 'auto') {
+                opts.push({ id: preferredStandardId, label: preferredStandardId });
+              }
+              return opts.map(function (opt) {
+                return h('option', { key: opt.id, value: opt.id }, opt.label);
+              });
+            })()
           )
         ),
 
@@ -2364,6 +2478,10 @@
           var badgeClass = isBlockedMsg
             ? 'sa-badge sa-badge-danger'
             : (msg.source === 'cloud-ai' ? 'sa-badge sa-badge-ok' : 'sa-badge');
+          var methInfo = !isBlockedMsg ? normalizeMethodologyUsed(msg.methodologyUsed) : null;
+          var methBadgeText = methInfo
+            ? ('Методика: ' + methInfo.title + ' · ' + methInfo.standard)
+            : '';
 
           return h(
             'div',
@@ -2432,6 +2550,24 @@
                         h('div', { style: { fontSize: '12px' } }, msg.exercise.explanation)
                       )
                     : null
+                )
+              : null,
+
+            /* Swiss Industrial Methodology Badge */
+            methInfo
+              ? h(
+                  'div',
+                  { className: 'sa-methodology-badge-row' },
+                  h(
+                    'span',
+                    {
+                      className: 'sa-methodology-badge',
+                      'data-standard-id': methInfo.standardId || '',
+                      'data-method-id': methInfo.id || ''
+                    },
+                    renderIcon('bookOpen', 11),
+                    h('span', null, methBadgeText)
+                  )
                 )
               : null,
 

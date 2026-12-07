@@ -1,7 +1,8 @@
 /* ==========================================================================
-   StrictAI Marketing Landing Page — Swiss Industrial Design System
+   StrictAI Marketing Portal — Swiss Industrial Design System (v3.5.0)
    Dual Themes: Studio Platinum (Light Default) / Anodized Matte (Dark)
    Zero neon gradients, zero emojis, 1px architectural hairlines, tabular nums
+   Shared by /, /offer, /privacy, and /admin
    ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
@@ -91,6 +92,7 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 html.sl-theme-switching *,
@@ -111,6 +113,7 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: clip;
 }
 
 a {
@@ -119,7 +122,8 @@ a {
 }
 
 button,
-input {
+input,
+select {
   font-family: inherit;
 }
 
@@ -149,10 +153,10 @@ input {
 .sl-header {
   position: sticky;
   top: 0;
-  z-index: 40;
+  z-index: 50;
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  background-color: color-mix(in srgb, var(--bg-canvas) 84%, transparent);
+  background-color: color-mix(in srgb, var(--bg-canvas) 88%, transparent);
   border-bottom: 1px solid var(--border-hairline);
 }
 
@@ -161,7 +165,7 @@ input {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .sl-brand {
@@ -172,6 +176,7 @@ input {
   font-size: 16px;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
+  flex-shrink: 0;
 }
 
 .sl-brand-mark {
@@ -189,7 +194,7 @@ input {
 .sl-nav {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: 18px;
 }
 
 .sl-nav a {
@@ -197,6 +202,7 @@ input {
   font-weight: 500;
   color: var(--ink-secondary);
   transition: color 0.15s ease;
+  white-space: nowrap;
 }
 
 .sl-nav a:hover {
@@ -206,7 +212,80 @@ input {
 .sl-header-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Sticky Portal 6-Tab Navigation Bar
+   ========================================================================== */
+.sl-portal-nav {
+  position: sticky;
+  top: 64px;
+  z-index: 40;
+  background-color: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.sl-portal-tablist {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+
+.sl-portal-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+.sl-portal-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 7px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sl-portal-tab:hover {
+  color: var(--ink-primary);
+  background-color: var(--bg-subtle);
+}
+
+.sl-portal-tab.is-active {
+  background-color: var(--accent-ink);
+  color: var(--accent-ink-fg);
+  border-color: var(--accent-ink);
+  box-shadow: var(--shadow-xs);
+}
+
+.sl-portal-tab:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.sl-tab-panel {
+  display: none;
+}
+
+.sl-tab-panel.is-active {
+  display: block;
 }
 
 /* ==========================================================================
@@ -233,6 +312,11 @@ input {
   transform: scale(0.985);
 }
 
+.sl-btn:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
 .sl-btn-sm {
   height: 36px;
   padding: 0 14px;
@@ -242,8 +326,8 @@ input {
 
 .sl-btn-lg {
   height: 48px;
-  padding: 0 22px;
-  font-size: 15px;
+  padding: 0 20px;
+  font-size: 14.5px;
 }
 
 .sl-btn-primary {
@@ -295,29 +379,30 @@ input {
   border: 1px solid var(--border-hairline);
   background-color: var(--bg-surface);
   color: var(--ink-secondary);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
   box-shadow: var(--shadow-xs);
+  max-width: 100%;
 }
 
 /* ==========================================================================
    Hero & Live Interactive Preview Widget
    ========================================================================== */
 .sl-hero {
-  padding: 52px 0 44px;
+  padding: 40px 0 38px;
 }
 
 .sl-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: 36px;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 32px;
   align-items: start;
 }
 
 .sl-hero-title {
-  margin: 16px 0 14px;
-  font-size: clamp(30px, 4.2vw, 46px);
+  margin: 14px 0 14px;
+  font-size: clamp(28px, 4vw, 44px);
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.03em;
@@ -325,26 +410,26 @@ input {
 }
 
 .sl-hero-lead {
-  margin: 0 0 24px;
-  font-size: 16px;
+  margin: 0 0 22px;
+  font-size: 15.5px;
   line-height: 1.6;
   color: var(--ink-secondary);
-  max-width: 560px;
+  max-width: 580px;
 }
 
 .sl-cta-group {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
 }
 
 .sl-cta-note {
-  margin: 12px 0 24px;
+  margin: 12px 0 22px;
   font-size: 12.5px;
   color: var(--ink-muted);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -367,7 +452,7 @@ input {
 .sl-spec-val {
   display: block;
   font-family: var(--font-mono);
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
@@ -380,13 +465,14 @@ input {
   color: var(--ink-muted);
 }
 
-/* Interactive Preview Card */
+/* Interactive Preview Card & Simulator */
 .sl-preview-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
+  min-width: 0;
 }
 
 .sl-preview-bar {
@@ -407,6 +493,8 @@ input {
   background-color: var(--bg-canvas);
   border: 1px solid var(--border-hairline);
   gap: 2px;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
 .sl-segmented button {
@@ -415,7 +503,7 @@ input {
   color: var(--ink-muted);
   font-size: 12.5px;
   font-weight: 600;
-  padding: 6px 12px;
+  padding: 6px 11px;
   border-radius: 6px;
   cursor: pointer;
   display: inline-flex;
@@ -438,7 +526,7 @@ input {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .sl-prompt-pill {
@@ -466,10 +554,46 @@ input {
   color: var(--status-danger);
 }
 
+.sl-prompt-pill.is-warn.is-active {
+  background-color: var(--status-warn-bg);
+  border-color: var(--status-warn-border);
+  color: var(--status-warn);
+}
+
 .sl-prompt-pill.is-ok.is-active {
   background-color: var(--status-ok-bg);
   border-color: var(--status-ok-border);
   color: var(--status-ok);
+}
+
+.sl-style-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.sl-style-btn {
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-subtle);
+  color: var(--ink-secondary);
+  border-radius: var(--radius-sm);
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sl-style-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.sl-style-btn.is-active {
+  background-color: var(--accent-ink);
+  color: var(--accent-ink-fg);
+  border-color: var(--accent-ink);
 }
 
 .sl-chat-box {
@@ -513,6 +637,7 @@ input {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
   margin-bottom: 6px;
   font-size: 11px;
   font-weight: 700;
@@ -539,6 +664,12 @@ input {
   border-color: var(--status-ok-border);
 }
 
+.sl-badge-warn {
+  color: var(--status-warn);
+  background-color: var(--status-warn-bg);
+  border-color: var(--status-warn-border);
+}
+
 .sl-badge-danger {
   color: var(--status-danger);
   background-color: var(--status-danger-bg);
@@ -550,12 +681,14 @@ input {
   border-radius: var(--radius-md);
   background-color: var(--bg-surface);
   overflow: hidden;
+  width: 100%;
 }
 
 .sl-canvas-frame canvas {
   display: block;
   width: 100%;
   height: auto;
+  max-width: 100%;
 }
 
 .sl-mini-composer {
@@ -564,7 +697,8 @@ input {
   margin-top: 12px;
 }
 
-.sl-input {
+.sl-input,
+.sl-select {
   flex: 1 1 auto;
   min-width: 0;
   height: 38px;
@@ -576,7 +710,8 @@ input {
   font-size: 13px;
 }
 
-.sl-input:focus {
+.sl-input:focus,
+.sl-select:focus {
   outline: 2px solid var(--border-focus);
   outline-offset: -1px;
 }
@@ -623,21 +758,25 @@ input {
 }
 
 /* ==========================================================================
-   Sections
+   Sections & Cards
    ========================================================================== */
 .sl-section {
-  padding: 56px 0;
+  padding: 46px 0;
   border-top: 1px solid var(--border-hairline);
 }
 
+.sl-section:first-child {
+  border-top: 0;
+}
+
 .sl-section-head {
-  max-width: 680px;
-  margin-bottom: 30px;
+  max-width: 720px;
+  margin-bottom: 26px;
 }
 
 .sl-section-title {
   margin: 10px 0 8px;
-  font-size: clamp(24px, 3vw, 32px);
+  font-size: clamp(22px, 3vw, 31px);
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.18;
@@ -646,7 +785,7 @@ input {
 .sl-section-sub {
   margin: 0;
   color: var(--ink-secondary);
-  font-size: 15px;
+  font-size: 14.5px;
 }
 
 .sl-grid-3 {
@@ -665,8 +804,9 @@ input {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-lg);
-  padding: 22px;
+  padding: 20px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 
 .sl-card-icon {
@@ -678,13 +818,13 @@ input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   color: var(--ink-primary);
 }
 
 .sl-card h3 {
   margin: 0 0 8px;
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 700;
   letter-spacing: -0.015em;
 }
@@ -696,7 +836,539 @@ input {
 }
 
 /* ==========================================================================
-   Pricing Section (StrictPass 18 Models)
+   Comparison Table (Honest 3-Column)
+   ========================================================================== */
+.sl-compare-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.sl-compare-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.sl-compare-table th,
+.sl-compare-table td {
+  padding: 13px 16px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-hairline);
+  vertical-align: top;
+}
+
+.sl-compare-table thead th {
+  background-color: var(--bg-subtle);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-secondary);
+}
+
+.sl-compare-table th.is-highlight,
+.sl-compare-table td.is-highlight {
+  background-color: color-mix(in srgb, var(--status-ok-bg) 55%, var(--bg-surface));
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.sl-compare-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* ==========================================================================
+   6-Step Interactive Learning Flow Stepper
+   ========================================================================== */
+.sl-stepper-bar {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.sl-step-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-surface);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.sl-step-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.sl-step-btn.is-active {
+  background-color: var(--accent-ink);
+  color: var(--accent-ink-fg);
+  border-color: var(--accent-ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.sl-step-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.78;
+}
+
+.sl-step-name {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.sl-flow-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 20px;
+  align-items: center;
+}
+
+.sl-flow-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.sl-flow-mini {
+  padding: 11px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+}
+
+.sl-flow-mini-lbl {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.sl-flow-mini-val {
+  font-size: 12.5px;
+  color: var(--ink-primary);
+  font-weight: 500;
+}
+
+.sl-flow-svg-box {
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 14px;
+}
+
+.sl-flow-svg-box svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ==========================================================================
+   Tab 2: NMT Mini-Exam, CEFR Diagnostic, Anti-Cheat Banner
+   ========================================================================== */
+.sl-exam-hud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background-color: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.sl-hud-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sl-anticheat-banner {
+  display: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background-color: var(--status-danger-bg);
+  border-bottom: 1px solid var(--status-danger-border);
+  color: var(--status-danger);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sl-anticheat-banner.is-visible {
+  display: flex;
+}
+
+.sl-q-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.sl-q-pill {
+  min-width: 38px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-canvas);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sl-q-pill.is-current {
+  border-color: var(--ink-primary);
+  background-color: var(--accent-ink);
+  color: var(--accent-ink-fg);
+}
+
+.sl-q-pill.is-answered:not(.is-current) {
+  border-color: var(--status-ok-border);
+  background-color: var(--status-ok-bg);
+  color: var(--status-ok);
+}
+
+.sl-opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.sl-opt-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.sl-opt-btn:hover {
+  border-color: var(--ink-primary);
+}
+
+.sl-opt-btn.is-selected {
+  border-color: var(--ink-primary);
+  background-color: var(--accent-ink);
+  color: var(--accent-ink-fg);
+}
+
+.sl-opt-key {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sl-result-box {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-canvas);
+}
+
+/* ==========================================================================
+   Tab 3: Stats, Live Metrics & ROI Calculator
+   ========================================================================== */
+.sl-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sl-stat-tile {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  box-shadow: var(--shadow-xs);
+}
+
+.sl-stat-num {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ink-primary);
+}
+
+.sl-stat-lbl {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.sl-roi-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.sl-roi-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.sl-range {
+  width: 100%;
+  accent-color: var(--accent-ink);
+  cursor: pointer;
+}
+
+.sl-roi-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.sl-bar-track {
+  width: 100%;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  overflow: hidden;
+}
+
+.sl-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--ink-secondary);
+  transition: width 0.2s ease;
+}
+
+.sl-bar-fill.is-ok {
+  background-color: var(--status-ok);
+}
+
+/* ==========================================================================
+   Tab 4: Knowledge Base (20 Standards & 100 Methods) + Modal
+   ========================================================================== */
+.sl-kb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 14px;
+}
+
+.sl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  background-color: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.sl-chip:hover {
+  border-color: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.sl-chip.is-active {
+  background-color: var(--accent-ink);
+  color: var(--accent-ink-fg);
+  border-color: var(--accent-ink);
+}
+
+.sl-kb-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.sl-kb-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sl-kb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.sl-kb-card:hover {
+  border-color: var(--ink-primary);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+
+.sl-kb-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+/* Modal */
+.sl-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background-color: rgba(9, 9, 11, 0.62);
+  backdrop-filter: blur(4px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.sl-modal-backdrop.is-open {
+  display: flex;
+}
+
+.sl-modal {
+  width: 100%;
+  max-width: 680px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  padding: 22px;
+}
+
+.sl-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-hairline);
+  margin-bottom: 16px;
+}
+
+.sl-modal-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+}
+
+.sl-modal-list li + li {
+  margin-top: 6px;
+}
+
+/* ==========================================================================
+   Tab 5: Parents Family Hub Preview
+   ========================================================================== */
+.sl-forecast-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+
+.sl-forecast-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sl-audit-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sl-audit-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-hairline);
+  font-size: 12.5px;
+}
+
+/* ==========================================================================
+   Contextual Tab CTA Strip
+   ========================================================================== */
+.sl-tab-cta-strip {
+  margin-top: 28px;
+  padding: 20px 22px;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* ==========================================================================
+   Pricing Section (StrictPass 18 Models) & FAQ Accordion
    ========================================================================== */
 .sl-pricing-controls {
   display: flex;
@@ -911,6 +1583,65 @@ input {
   flex-shrink: 0;
 }
 
+.sl-faq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sl-faq-item {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.sl-faq-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sl-faq-trigger svg {
+  flex-shrink: 0;
+  transition: transform 0.16s ease;
+}
+
+.sl-faq-trigger[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.sl-faq-panel {
+  display: none;
+  padding: 0 18px 16px;
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+  line-height: 1.6;
+  border-top: 1px solid var(--border-hairline);
+  padding-top: 12px;
+}
+
+.sl-faq-panel.is-open {
+  display: block;
+}
+
+/* ==========================================================================
+   Sticky Mobile Bottom CTA Bar (<= 768px)
+   ========================================================================== */
+.sl-mobile-bar {
+  display: none;
+}
+
 /* ==========================================================================
    Footer
    ========================================================================== */
@@ -931,7 +1662,7 @@ input {
 .sl-footer-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 16px;
   font-size: 13.5px;
   color: var(--ink-secondary);
 }
@@ -940,10 +1671,27 @@ input {
   color: var(--ink-primary);
 }
 
+/* ==========================================================================
+   Responsive Breakpoints (Zero horizontal overflow down to 360px)
+   ========================================================================== */
+@media (max-width: 1024px) {
+  .sl-stepper-bar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sl-kb-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sl-kb-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
   .sl-hero-grid,
   .sl-grid-3,
-  .sl-grid-2 {
+  .sl-grid-2,
+  .sl-flow-detail-grid,
+  .sl-stat-grid {
     grid-template-columns: 1fr;
   }
   .sl-nav {
@@ -951,12 +1699,150 @@ input {
   }
 }
 
+@media (max-width: 768px) {
+  .sl-mobile-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    background-color: color-mix(in srgb, var(--bg-surface) 95%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-lg);
+  }
+  .sl-mobile-bar .sl-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 40px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .sl-footer {
+    padding-bottom: 84px;
+  }
+}
+
+@media (max-width: 680px) {
+  .sl-compare-table thead {
+    display: none;
+  }
+  .sl-compare-table,
+  .sl-compare-table tbody,
+  .sl-compare-table tr,
+  .sl-compare-table td {
+    display: block;
+    width: 100%;
+  }
+  .sl-compare-table tr {
+    border-bottom: 1px solid var(--border-strong);
+    padding: 8px 0;
+  }
+  .sl-compare-table td {
+    border-bottom: 0;
+    padding: 6px 14px;
+  }
+  .sl-compare-table td::before {
+    content: attr(data-col);
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-muted);
+    margin-bottom: 2px;
+  }
+  .sl-flow-meta-grid,
+  .sl-kb-filters,
+  .sl-kb-grid {
+    grid-template-columns: 1fr;
+  }
+  .sl-stepper-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .sl-header-inner {
+    min-height: 52px;
+  }
+  .sl-brand-mark {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .sl-portal-nav {
+    top: 52px;
+  }
+  .sl-portal-tablist {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    padding: 6px 0;
+    overflow-x: visible;
+  }
+  .sl-portal-tab {
+    width: 100%;
+    min-width: 0;
+    min-height: 32px;
+    padding: 5px 8px;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: left;
+    justify-content: flex-start;
+    gap: 5px;
+  }
+  .sl-portal-tab svg {
+    flex-shrink: 0;
+    width: 13px;
+    height: 13px;
+  }
+  .sl-tab-cta-strip {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+    gap: 12px;
+  }
+  .sl-tab-cta-strip .sl-btn {
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 44px;
+    padding: 10px 14px;
+    text-align: center;
+  }
+}
+
 @media (max-width: 560px) {
+  .sl-container {
+    padding: 0 14px;
+  }
   .sl-spec-strip {
     grid-template-columns: 1fr;
   }
   .sl-header-actions .sl-btn-primary {
-    padding: 0 12px;
-    font-size: 12.5px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .sl-cta-group .sl-btn-lg {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+    min-height: 46px;
+    height: auto;
+    padding: 10px 14px;
+  }
+  .sl-mini-composer {
+    flex-direction: column;
+  }
+  .sl-mini-composer .sl-btn {
+    width: 100%;
   }
 }

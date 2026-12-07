@@ -2310,6 +2310,21 @@
     });
   }
 
+  function normalizeMethodologyUsed(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    var title = String(raw.title || raw.name || raw.methodTitle || '').trim();
+    var standard = String(raw.standard || raw.standardTitle || raw.examSystem || '').trim();
+    var id = raw.id ? String(raw.id).trim() : '';
+    var standardId = raw.standardId ? String(raw.standardId).trim() : '';
+    if (!title && !standard && !id && !standardId) return null;
+    return {
+      id: id || null,
+      title: title || id || 'Сократівський метод',
+      standard: standard || standardId || 'StrictAI KB',
+      standardId: standardId || null
+    };
+  }
+
   function isColdStartRetryStatus(status) {
     return status === 502 || status === 503 || status === 504;
   }
@@ -2356,6 +2371,14 @@
       seatType: cfg.seatType || 'individual',
       familyId: cfg.familyId || null
     };
+    var prefStd = cfg.preferredStandardId ? String(cfg.preferredStandardId).trim().toLowerCase() : '';
+    if (prefStd && prefStd !== 'auto') {
+      payload.preferredStandardId = prefStd;
+    }
+    var prefMethod = cfg.preferredMethodId ? String(cfg.preferredMethodId).trim().toLowerCase() : '';
+    if (prefMethod && prefMethod !== 'auto') {
+      payload.preferredMethodId = prefMethod;
+    }
 
     var headers = { 'Content-Type': 'application/json' };
     var authApi = (typeof window !== 'undefined' && window.StrictAuth) || global.StrictAuth || null;
@@ -2493,6 +2516,7 @@
         exercise: data.exercise !== undefined ? data.exercise : fallback.exercise,
         noteSummary: data.noteSummary || fallback.noteSummary,
         topicCompleted: Boolean(data.topicCompleted || fallback.topicCompleted),
+        methodologyUsed: normalizeMethodologyUsed(data.methodologyUsed),
         echelon: data.echelon || 2,
         source: 'cloud-ai'
       };

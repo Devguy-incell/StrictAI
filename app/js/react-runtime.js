@@ -609,6 +609,14 @@
       }
     }
 
+    // Controlled <select value> must be synced after <option> children are mounted
+    if (tag.toLowerCase() === 'select' && 'value' in vnode.props && vnode.props.value != null) {
+      const strVal = String(vnode.props.value);
+      if (dom.value !== strVal) {
+        dom.value = strVal;
+      }
+    }
+
     if (vnode.ref) {
       setRef(vnode.ref, dom);
     }
@@ -712,6 +720,13 @@
       }
     } else {
       diffChildren(dom, oldVNode.props.children || [], newVNode.props.children || [], parentInstance, elementIsSvg);
+    }
+
+    if (tag.toLowerCase() === 'select' && 'value' in newVNode.props && newVNode.props.value != null) {
+      const strVal = String(newVNode.props.value);
+      if (dom.value !== strVal) {
+        dom.value = strVal;
+      }
     }
 
     return dom;

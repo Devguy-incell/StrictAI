@@ -1,0 +1,442 @@
+[
+  {
+    "id": "eng_tense_timeline_contrast",
+    "title": "Контраст англійських часів на осі часу (Timeline Contrast)",
+    "domain": "language",
+    "subjectId": "english",
+    "standardIds": ["cefr_a1_c2", "ua_nmt_nush", "cambridge_igcse"],
+    "levels": ["A2", "B1", "B2", "C1", "nmt"],
+    "socraticPromptDirective": "Запитай учня, чи дія завершена в закритому минулому часі (when?), чи має зв'язок із теперішнім (result/experience), не виправляючи форму за нього.",
+    "stepFramework": [
+      "Визначити точку відліку на часовій осі: минуле (відрізане від зараз), теперішнє чи майбутнє.",
+      "Перевірити аспект: факт/звичка (Simple), процес у точці (Continuous) чи результат до точки (Perfect).",
+      "Знайти часовий маркер або контекстну підказку (yesterday vs since Monday vs by tomorrow).",
+      "Узгодити підрядні частини часу й умови (Present Simple замість will після when/if/until)."
+    ],
+    "commonMistakes": [
+      "Вживання Present Perfect із конкретною минулою датою (yesterday, in 2020, two days ago).",
+      "Використання will у підрядних реченнях часу після when або as soon as."
+    ],
+    "diagnosticMicroCheck": "Чому 'I have seen him yesterday' є помилкою і яка форма правильна?"
+  },
+  {
+    "id": "eng_conditionals_ladder",
+    "title": "Сходи реальності умовних речень (Zero to Mixed Conditionals)",
+    "domain": "language",
+    "subjectId": "english",
+    "standardIds": ["cefr_a1_c2", "ua_nmt_nush", "uk_gcse_alevel"],
+    "levels": ["B1", "B2", "C1", "C2", "nmt"],
+    "socraticPromptDirective": "Запитай учня: подія реальна (1-й тип), уявна зараз (2-й) чи стосується минулого (3-й/Mixed)? Не підставляй форму дієслова замість нього.",
+    "stepFramework": [
+      "Оцінити ступінь реальності умови: загальний факт (Zero), реальне майбутнє (First), гіпотетичне теперішнє (Second), нереальне минуле (Third).",
+      "Для змішаних умовних (Mixed) окремо визначити час умови (if-clause) та час наслідку (main clause).",
+      "Заблокувати 'would' всередині частини з 'if' (крім ввічливості).",
+      "На високих рівнях використовувати інверсію без 'if' (Were I..., Had they known...)."
+    ],
+    "commonMistakes": [
+      "Постановка 'will' або 'would' одразу після 'if' ('If I would have time...').",
+      "Змішування Second і Third Conditional без перевірки того, чи стосується наслідок теперішнього моменту."
+    ],
+    "diagnosticMicroCheck": "Як зміниться сенс і граматика, якщо минулий вибір вплинув на наш стан сьогодні (If I had taken that job, I ... rich now)?"
+  },
+  {
+    "id": "eng_lexical_chunks_collocations",
+    "title": "Лексичні чанки та сталі колокації (Collocations)",
+    "domain": "language",
+    "subjectId": "english",
+    "standardIds": ["cefr_a1_c2", "ua_nmt_nush", "us_ap_sat_cc"],
+    "levels": ["B1", "B2", "C1", "C2", "nmt"],
+    "socraticPromptDirective": "Зупини учня від дослівного перекладу з української. Запитай, з яким саме дієсловом (make/do, take/have, pay/give) чи прийменником поєднується іменник.",
+    "stepFramework": [
+      "Оглянути сусідні слова до та після пропуску: шукати стійку сполуку (Verb+Noun, Adj+Noun, Prep+Noun).",
+      "Розмежувати ключові пари легких дієслів (make a decision / do research / take responsibility / pay attention).",
+      "Відсіювати синоніми за сполучуваністю (strong tea vs heavy rain vs high probability).",
+      "Запам'ятовувати нові слова виключно в трислівному контекстному чанку, а не ізольовано."
+    ],
+    "commonMistakes": [
+      "Калькування українських дієслів ('do a mistake', 'say a speech', 'take part' vs 'make part').",
+      "Вибір формально близького синоніма без перевірки колокації у Use of English ('big rain' замість 'heavy rain')."
+    ],
+    "diagnosticMicroCheck": "Яке дієслово утворює природну англійську колокацію зі словами 'progress', 'an effort' та 'a mistake'?"
+  },
+  {
+    "id": "eng_prepositions_visual_map",
+    "title": "Просторова і часова мапа прийменників (at/on/in, by/until)",
+    "domain": "language",
+    "subjectId": "english",
+    "standardIds": ["cefr_a1_c2", "ua_nmt_nush"],
+    "levels": ["A1", "A2", "B1", "B2", "nmt"],
+    "socraticPromptDirective": "Запропонуй учневі уявити об'єкт як точку (at), поверхню/лінію (on) або об'єм/межі (in), а в часі — дедлайн (by) чи тривалість (until).",
+    "stepFramework": [
+      "Для простору і часу застосувати піраміду точності: точка/момент (at) -> поверхня/день (on) -> об'єм/місяць/рік (in).",
+      "Розрізнити дедлайн завершення (by Friday — не пізніше) та тривалість до межі (until Friday — весь час до).",
+      "Перевірити прийменникові керування після прикметників і дієслів (interested in, depend on, keen on, apologize for).",
+      "Контролювати відсутність зайвого прийменника перед виразами last/next/this/every."
+    ],
+    "commonMistakes": [
+      "Плутанина 'in time' (вчасно, із запасом) та 'on time' (рівно за розкладом).",
+      "Зайвий прийменник 'in' перед 'next week' або 'on' перед 'yesterday'."
+    ],
+    "diagnosticMicroCheck": "У чому різниця між 'Finish the report by 5 p.m.' і 'Work on the report until 5 p.m.'?"
+  },
+  {
+    "id": "eng_reading_skimming_traps",
+    "title": "Критичне читання (Reading): скімінг та детекція пасток",
+    "domain": "language",
+    "subjectId": "english",
+    "standardIds": ["ua_nmt_nush", "us_ap_sat_cc", "kr_csat"],
+    "levels": ["B1", "B2", "C1", "nmt"],
+    "socraticPromptDirective": "Не приймай відповідь лише за збігом ключового слова з тексту. Запитай учня, чи не перекручує варіант заперечення, квантор (all/some) чи причину.",
+    "stepFramework": [
+      "Провести швидке сканування абзаців (Skimming) для визначення головної думки кожного блоку.",
+      "Знайти у тексті точну локалізацію питання (Scanning) за власними назвами, датами та синонімами.",
+      "Перевірити дистрактори на класичні пастки: заміна 'some/often' на 'all/always', перестановка причини й наслідку, слова-пастки без змісту.",
+      "Знайти перефразування (paraphrasing) в правильній відповіді замість буквального копіювання слів."
+    ],
+    "commonMistakes": [
+      "Вибір варіанта лише тому, що в ньому повторюються точні слова з абзацу (це найтиповіший дистрактор).",
+      "Плутанина між 'False' (суперечить тексту) та 'Not Given' (у тексті про це не сказано)."
+    ],
+    "diagnosticMicroCheck": "Якщо в тексті написано 'Many researchers argue...', чому варіант 'All scientists agree...' є хибним?"
+  },
+  {
+    "id": "eng_active_passive_transform",
+    "title": "Трансформація Active у Passive Voice без втрати часу",
+    "domain": "language",
+    "subjectId": "english",
+    "standardIds": ["cefr_a1_c2", "ua_nmt_nush", "uk_gcse_alevel"],
+    "levels": ["A2", "B1", "B2", "C1", "nmt"],
+    "socraticPromptDirective": "Попроси учня назвати базовий час активного дієслова, поставити допоміжне 'to be' саме в цей час і додати V3. Не розкривай готову формулу.",
+    "stepFramework": [
+      "Визначити прямий додаток (хто/що зазнає дії), який стає новим підметом.",
+      "Зафіксувати граматичний час і аспект активного речення (Simple, Continuous, Perfect, Modal).",
+      "Поставити дієслово 'be' у зафіксований час + додати дієприкметник минулого часу (V3).",
+      "Розрізнити виконавця дії (by + agent) та інструмент (with + tool), а також неперехідні дієслова, що не мають пасиву."
+    ],
+    "commonMistakes": [
+      "Втрата 'being' у Continuous Passive ('The road is repaired now' замість 'is being repaired').",
+      "Спроба утворити пасив від неперехідних дієслів на кшталт 'happen', 'arrive', 'exist'."
+    ],
+    "diagnosticMicroCheck": "Який елемент обов'язково з'являється між допоміжним дієсловом і V3 у реченні 'The data is ... analyzed right now'?"
+  },
+  {
+    "id": "eng_modal_nuance_spectrum",
+    "title": "Спектр модальних дієслів: обов'язок, дозвіл і припущення",
+    "domain": "language",
+    "subjectId": "english",
+    "standardIds": ["cefr_a1_c2", "ua_nmt_nush", "cambridge_igcse"],
+    "levels": ["B1", "B2", "C1", "C2", "nmt"],
+    "socraticPromptDirective": "Запитай учня, чи мова йде про заборону (mustn't), відсутність потреби (don't have to) чи ступінь впевненості про минуле (must have done).",
+    "stepFramework": [
+      "Розмежувати функцію зобов'язання: внутрішнє (must) vs зовнішнє правило (have to).",
+      "Розмежувати заперечення: категорична заборона (mustn't) vs відсутність необхідності (don't have to / needn't).",
+      "Застосувати шкалу припущень (deduction): 95% упевненості (must), 50% (might/could), неможливість (can't).",
+      "Для припущень і докорів щодо минулого використовувати конструкцію modal + have + V3 (should have studied, needn't have bought)."
+    ],
+    "commonMistakes": [
+      "Вживання 'mustn't' у значенні 'не обов'язково' (замість 'don't have to').",
+      "Застосування 'must' для заперечних логічних висновків ('He mustn't be at home' замість 'He can't be at home')."
+    ],
+    "diagnosticMicroCheck": "У чому різниця між 'You needn't have hurried' і 'You didn't need to hurry'?"
+  },
+  {
+    "id": "eng_reported_speech_backshift",
+    "title": "Непряма мова: зсув часів (Backshift) та порядок слів",
+    "domain": "language",
+    "subjectId": "english",
+    "standardIds": ["cefr_a1_c2", "ua_nmt_nush"],
+    "levels": ["B1", "B2", "C1", "nmt"],
+    "socraticPromptDirective": "Попроси учня перевірити три зміни при переході до непрямої мови: час дієслова в головній частині, займенники/вказівники часу та прямий порядок слів у запитаннях.",
+    "stepFramework": [
+      "Перевірити час дієслова мовлення (says -> без зсуву; said/asked -> потрібен backshift на один крок у минуле).",
+      "Застосувати зсув вказівників часу й місця (now -> then, today -> that day, here -> there, tomorrow -> the next day).",
+      "У непрямих запитаннях (asked if / wh-) повернути прямий порядок слів (Subject + Verb) без do/does/did.",
+      "Для наказів та порад використовувати дієслова введення з інфінітивом (told/advised/reminded someone to do)."
+    ],
+    "commonMistakes": [
+      "Збереження питального порядку слів у непрямому питанні ('She asked me where did I live').",
+      "Плутанина дієслів 'say' (без непрямого додатка чи з 'to') та 'tell' (обов'язковий адресат: told me)."
+    ],
+    "diagnosticMicroCheck": "Як правильно перебудувати питання 'Where are you going?' після слів 'He asked me...'?"
+  },
+  {
+    "id": "eng_phrasal_verbs_particles",
+    "title": "Фразові дієслова через семантику базових часток",
+    "domain": "language",
+    "subjectId": "english",
+    "standardIds": ["cefr_a1_c2", "ua_nmt_nush", "uk_gcse_alevel"],
+    "levels": ["B1", "B2", "C1", "C2", "nmt"],
+    "socraticPromptDirective": "Не давай готового перекладу фразового дієслова. Запитай, яке базове значення має частка (up — завершення, off — відрив, out — до кінця/назовні) у контексті речення.",
+    "stepFramework": [
+      "Визначати значення частки як просторово-метафоричного вектора (up = завершення/підвищення, down = зменшення/зупинка, off = старт/відділення, out = вичерпання/розподіл).",
+      "Перевірити перехідність та роздільність (separable: put it off vs inseparable: look after it).",
+      "Пам'ятати правило займенника: у роздільних фразових дієсловах особовий займенник стоїть виключно всередині (turn it on, НЕ turn on it).",
+      "Розрізняти пряме й ідіоматичне значення через контекст речення (make up a story vs make up after a fight)."
+    ],
+    "commonMistakes": [
+      "Розміщення займенника після частки в роздільних дієсловах ('pick up it' замість 'pick it up').",
+      "Спроба перекладати фразове дієслово за буквальним значенням першого дієслова без урахування частки."
+    ],
+    "diagnosticMicroCheck": "Чому фраза 'Look up it in the dictionary' граматично неправильна, а 'Look it up' — правильна?"
+  },
+  {
+    "id": "eng_listening_shadowing_rhythm",
+    "title": "Аудіювання та ритм мовлення (Connected Speech & Shadowing)",
+    "domain": "language",
+    "subjectId": "english",
+    "standardIds": ["cefr_a1_c2", "ca_ossd"],
+    "levels": ["A2", "B1", "B2", "C1", "C2"],
+    "socraticPromptDirective": "Запитай учня, які службові слова редукуються в потоці (linking, weak forms) і які ключові наголошені слова несуть основний зміст репліки.",
+    "stepFramework": [
+      "Перед прослуховуванням підкреслити в питаннях ключові смислові слова й передбачити частину мови відповіді.",
+      "Розпізнавати слабкі форми службових слів (to, for, have, can) та злиття на стику слів (linking r, elision).",
+      "Фіксувати слова-повороти (however, actually, on second thought), коли мовець змінює своє рішення в діалозі.",
+      "Тренувати техніку Shadowing (синхронне повторення за диктором з відставанням у півсекунди) для інтонаційного наголосу."
+    ],
+    "commonMistakes": [
+      "Фіксація першої почутої цифри чи слова в діалозі до того, як мовець уточнить або виправить себе.",
+      "Спроба почути кожне окреме слово замість виділення наголошених смислових центрів фрази."
+    ],
+    "diagnosticMicroCheck": "Навіщо в іспитових діалогах мовець часто спершу погоджується з варіантом, а потім вживає 'Wait, actually...'?"
+  },
+  {
+    "id": "de_v2_nebensatz_order",
+    "title": "Німецький синтаксис: закон V2 та рамка Nebensatz",
+    "domain": "language",
+    "subjectId": "german",
+    "standardIds": ["de_abitur_goethe", "cefr_a1_c2", "ch_matura"],
+    "levels": ["A1", "A2", "B1", "B2", "C1"],
+    "socraticPromptDirective": "Зупини переклад з української структури. Запитай, що стоїть на 1-й позиції, де фіксоване відмінюване дієслово і чи це підрядне речення зі сполучником.",
+    "stepFramework": [
+      "У головному розповідному реченні (Hauptsatz) тримати відмінюване дієслово строго на 2-й позиції (V2), навіть якщо 1-ше місце займає обставина часу.",
+      "Побудувати дієслівну рамку (Satzklammer): допоміжне чи модальне дієслово на 2-й позиції, інфінітив або Partizip II — у самому кінці.",
+      "Розрізнити сполучники нульової позиції (ADUSO: aber, denn, und, sondern, oder) та підрядні сполучники (weil, dass, wenn, obwohl).",
+      "У підрядному реченні (Nebensatz) перенести відмінюване дієслово у самий кінець речення."
+    ],
+    "commonMistakes": [
+      "Постановка дієслова на 3-тю позицію після обставини часу ('Heute ich gehe...' замість 'Heute gehe ich...').",
+      "Збереження порядку V2 після сполучників 'weil' чи 'dass' у письмовому мовленні."
+    ],
+    "diagnosticMicroCheck": "Куди переміщується дієслово 'habe' у реченні 'Ich bleibe zu Hause, weil ich keine Zeit ...'?"
+  },
+  {
+    "id": "de_cases_adj_declension",
+    "title": "Відмінки (N/G/D/A) та відмінювання німецьких прикметників",
+    "domain": "language",
+    "subjectId": "german",
+    "standardIds": ["de_abitur_goethe", "cefr_a1_c2", "ch_matura"],
+    "levels": ["A1", "A2", "B1", "B2", "C1"],
+    "socraticPromptDirective": "Попроси учня визначити: 1) рід/число іменника, 2) відмінок через дієслово чи прийменник, 3) чи несе артикль уже виразне закінчення роду/відмінка.",
+    "stepFramework": [
+      "Встановити точний відмінок через керування дієслова (helfen + D., sehen + A.) або прийменник (mit + D., für + A., Wechselpräpositionen).",
+      "Перевірити тип артикля перед прикметником: означений (слабке відмінювання: -e або -en), неозначений (мішане) чи нульовий (сильне).",
+      "Керуватися правилом 'сигналу': якщо артикль уже показує рід і відмінок (dem, des, der), прикметник бере нейтральне -en (або -e в N./A. одн.).",
+      "Якщо артикль нульовий або не має чіткого маркера (ein у N. ч.р. чи A. с.р.), сильне закінчення артикля переходить на прикметник (ein guter Mann)."
+    ],
+    "commonMistakes": [
+      "Вибір відмінка за українською логікою ('дякую кому' замість danken + Dativ, 'чекаю кого' замість warten auf + Akkusativ).",
+      "Забуття змінити закінчення прикметника на -en у Dativ, Genitiv та в усіх множинах із означеним артиклем."
+    ],
+    "diagnosticMicroCheck": "Яке закінчення матиме прикметник у фразі 'mit meinem neu... Laptop' (Laptop — der, Dativ) і чому?"
+  },
+  {
+    "id": "de_separable_verbs",
+    "title": "Відокремлювані й невідокремлювані префікси німецьких дієслів",
+    "domain": "language",
+    "subjectId": "german",
+    "standardIds": ["de_abitur_goethe", "cefr_a1_c2"],
+    "levels": ["A1", "A2", "B1", "B2"],
+    "socraticPromptDirective": "Запитай учня, чи падає наголос на префікс дієслова (тоді він відокремлюється) і в якій формі (теперішній час, Perfekt чи підрядне) вживається дієслово.",
+    "stepFramework": [
+      "Запам'ятати невідокремлювані ненаголошені префікси (be-, ge-, er-, ver-, zer-, ent-, emp-, miss-): вони не відділяються і не беруть ge- у Partizip II.",
+      "Наголошені префікси (ab-, an-, auf-, aus-, ein-, mit-, nach-, vor-, zu-) у Präsens/Präteritum головного речення відриваються в самий кінець.",
+      "У Partizip II ставити -ge- між відокремлюваним префіксом та коренем (aufgemacht), а з інфінітивом із zu — між ними (aufzumachen).",
+      "У підрядному реченні (Nebensatz) префікс знову зливається з дієсловом наприкінці (..., weil ich um 7 Uhr aufstehe)."
+    ],
+    "commonMistakes": [
+      "Додавання 'ge-' до дієслів із невідокремлюваним префіксом ('geverstanden' замість 'verstanden').",
+      "Розривання префікса всередині підрядного речення після 'weil' або 'dass'."
+    ],
+    "diagnosticMicroCheck": "Як утворюється Partizip II від дієслів 'einkaufen' і 'verkaufen'?"
+  },
+  {
+    "id": "pl_instrumental_locative",
+    "title": "Польський орудний (Narzędnik) та місцевий (Miejscownik) відмінки",
+    "domain": "language",
+    "subjectId": "polish",
+    "standardIds": ["pl_matura_cke", "cefr_a1_c2"],
+    "levels": ["A1", "A2", "B1", "B2"],
+    "socraticPromptDirective": "Попроси учня перевірити, чи йдеться про роль/професію (być + Narzędnik), чи про місце з w/na/o (Miejscownik із чергуванням приголосних).",
+    "stepFramework": [
+      "Після дієслова 'być' (бути кимось — професія, статус, національність) та 'interesować się' завжди ставити Narzędnik (-em/-ą; -ym/-ą для прикметників).",
+      "Запам'ятати типові прийменники для Miejscownik (w, na, o, przy, po) — цей відмінок ніколи не вживається без прийменника.",
+      "Відпрацювати обов'язкові чергування приголосних перед -e у Miejscownik (t->ci, d->dzi, r->rz, ł->l, k->c, g->dz: Kraków -> w Krakowie, uniwersytet -> na uniwersytecie).",
+      "Не переносити закінчення місцевого відмінка після 'k, g, ch' і м'яких основ (замість -e беремо -u: w parku, w domu)."
+    ],
+    "commonMistakes": [
+      "Вживання називного відмінка після 'Jestem' ('Jestem programista' замість 'Jestem programistą').",
+      "Відсутність чергування приголосних у Miejscownik ('na uniwersytete' замість 'na uniwersytecie')."
+    ],
+    "diagnosticMicroCheck": "Як зміниться фраза 'ten dobry student' після дієслова 'Jestem...' та після прийменника 'o...'?"
+  },
+  {
+    "id": "pl_aspect_pairs",
+    "title": "Вид польського дієслова (Aspekt dokonany i niedokonany)",
+    "domain": "language",
+    "subjectId": "polish",
+    "standardIds": ["pl_matura_cke", "cefr_a1_c2"],
+    "levels": ["A2", "B1", "B2", "C1"],
+    "socraticPromptDirective": "Запитай учня, чи мова про процес/регулярність (недоконаний) чи про одиничний завершений результат (доконаний), перш ніж будувати майбутній час.",
+    "stepFramework": [
+      "Визначати маркер контексту: тривалість і повтор (codziennie, długo -> niedokonany) проти результату і факту (już, w końcu, raz -> dokonany).",
+      "Пам'ятати, що доконаний вид не має теперішнього часу: його особові форми дають просте майбутнє (zrobię, napiszę).",
+      "Для майбутнього часу недоконаного виду будувати складену форму 'będę + інфінітив' або 'będę + -ł/-ła/-li' (będę pisać / pisał).",
+      "Вивчати дієслова парами (robić/zrobić, brać/wziąć, mówić/powiedzieć) без спроб механічно додавати префікси."
+    ],
+    "commonMistakes": [
+      "Конструкція 'będę + доконане дієслово' ('będę zrobić' — абсолютно неграматично).",
+      "Механічне перенесення теперішнього часу на доконане дієслово ('teraz napiszę' замість 'teraz piszę')."
+    ],
+    "diagnosticMicroCheck": "Чому конструкція 'będę napisać raport' неправильна і які два правильні варіанти майбутнього часу існують залежно від сенсу?"
+  },
+  {
+    "id": "pl_false_friends_ua",
+    "title": "Міжмовні омоніми: польсько-українські 'фальшиві друзі'",
+    "domain": "language",
+    "subjectId": "polish",
+    "standardIds": ["pl_matura_cke", "cefr_a1_c2"],
+    "levels": ["A1", "A2", "B1", "B2", "C1"],
+    "socraticPromptDirective": "Коли учень перекладає польське слово за звучанням як українське, зупини його і запитай про справжнє значення в реченні чи контексті.",
+    "stepFramework": [
+      "Перевіряти слова з оманливою схожістю за словниковим значенням (zapomnieć = забути, а не запам'ятати; szukać = шукати + Dopełniacz; czaszka = череп, а не чашка).",
+      "Контролювати календарно-побутові пастки (kwiecień = квітень, listopad = листопад, але wrzesień = вересень, październik = жовтень, dywan = килим, owoce = фрукти).",
+      "Відслідковувати керування відмінків, яке відрізняється від українського (szukać pracy — родовий; dziękować komuś za coś; rozmawiać o czymś).",
+      "Уникати суржикових гібридів при читанні вголос, тренуючи польський наголос на передостанньому складі."
+    ],
+    "commonMistakes": [
+      "Вживання 'zapomnieć' у значенні 'запам'ятати' (запам'ятати = zapamiętać).",
+      "Прохання в магазині 'owoce' для овочів (овочі = warzywa, owoce = фрукти) або 'sklep' як підвал (sklep = крамниця)."
+    ],
+    "diagnosticMicroCheck": "Що насправді означають у польській мові слова 'zapomnieć', 'owoce' та 'kawior'?"
+  },
+  {
+    "id": "es_ser_estar_past",
+    "title": "Іспанські осі: Ser vs Estar та Indefinido vs Imperfecto",
+    "domain": "language",
+    "subjectId": "spanish",
+    "standardIds": ["es_ebau_dele", "cefr_a1_c2"],
+    "levels": ["A1", "A2", "B1", "B2"],
+    "socraticPromptDirective": "Запитай учня: у прикметнику йдеться про постійну характеристику (ser) чи поточний стан (estar)? У минулому — це завершена подія (Indefinido) чи тло/звичка (Imperfecto)?",
+    "stepFramework": [
+      "Для Ser vs Estar застосувати опозицію сутність/ідентифікація/час/подія (Ser) проти місця перебування та змінного стану/результату (Estar).",
+      "Звертати увагу на прикметники, що змінюють значення залежно від дієслова (ser listo = бути розумним vs estar listo = бути готовим; ser aburrido vs estar aburrido).",
+      "Для минулих часів у розповіді розділити декорації/тривалий фон/регулярність (Imperfecto) та активні поворотні дії на передньому плані (Indefinido).",
+      "Закріплювати контраст на класичному шаблоні переривання: 'Cuando + Imperfecto (фон), + Indefinido (раптова дія)'."
+    ],
+    "commonMistakes": [
+      "Використання 'ser' для вказівки розташування будівель чи міст ('Madrid es en España' замість 'está en España').",
+      "Опис віку, часу доби чи погоди в минулому через Indefinido замість Imperfecto."
+    ],
+    "diagnosticMicroCheck": "У чому різниця між 'La manzana es verde' та 'La manzana está verde'?"
+  },
+  {
+    "id": "es_subjunctive_triggers",
+    "title": "Тригери іспанського Subjuntivo (WEIRDO)",
+    "domain": "language",
+    "subjectId": "spanish",
+    "standardIds": ["es_ebau_dele", "cefr_a1_c2"],
+    "levels": ["B1", "B2", "C1", "C2"],
+    "socraticPromptDirective": "Перед вибором Indicativo чи Subjuntivo запитай учня: у головному реченні є факт чи суб'єктивне ставлення (воля, сумнів, емоція), і чи різні підмети в обох частинах?",
+    "stepFramework": [
+      "Перевірити правило двох підметів: якщо в обох частинах один підмет (Quiero ir), вживаємо інфінітив без que; якщо різні (Quiero que vayas) — переходимо до перевірки тригера.",
+      "Ідентифікувати тригери WEIRDO: Wishes/Will, Emotions, Impersonal expressions, Recommendations/Requests, Doubt/Denial, Ojalá.",
+      "Розрізнити впевненість (Creo que + Indicativo) та заперечений сумнів (No creo que + Subjuntivo).",
+      "Пам'ятати про майбутні часові підрядні після 'cuando' (Cuando llegues, llámame — завжди Subjuntivo для ще не реалізованого майбутнього)."
+    ],
+    "commonMistakes": [
+      "Вживання Subjuntivo після стверджувального 'Creo que...' або 'Es verdad que...'.",
+      "Використання Indicativo майбутнього після 'cuando' для ще не насталої дії."
+    ],
+    "diagnosticMicroCheck": "Чому у реченні 'Creo que viene' вжито Indicativo, а в 'No creo que venga' — Subjuntivo?"
+  },
+  {
+    "id": "fr_passe_compose_imparfait",
+    "title": "Французький минулий: Passé Composé проти Imparfait",
+    "domain": "language",
+    "subjectId": "french",
+    "standardIds": ["fr_bac_delf", "cefr_a1_c2"],
+    "levels": ["A2", "B1", "B2", "C1"],
+    "socraticPromptDirective": "Попроси учня перевірити два кроки: по-перше, дія точкова (Passé Composé) чи фонова/регулярна (Imparfait); по-друге, допоміжне avoir чи être для руху/зворотних дієслів.",
+    "stepFramework": [
+      "Візуально розділити сюжет: Passé Composé просуває подію вперед (раптом, одного разу, скількись разів), Imparfait описує тло, звички, погоду та емоції.",
+      "Для Passé Composé обрати правильне допоміжне дієслово: être для 14 базових дієслів руху/стану ('дім ДР. МІС. ВАНДЕРТРАМП') і всіх зворотних дієслів (se lever), avoir — для решти.",
+      "Узгодити participe passé за родом і числом із підметом при être (Elle est allée), або з попереднім прямим додатком при avoir.",
+      "Пам'ятати зміну значення дієслів стану (savoir, connaître, pouvoir) між Passé Composé (дізнався/зміг) і Imparfait (знав/умів)."
+    ],
+    "commonMistakes": [
+      "Вживання avoir із зворотними дієсловами ('Je m'ai levé' замість 'Je me suis levé').",
+      "Відсутність узгодження жіночого роду чи множини participe passé при дієслові être."
+    ],
+    "diagnosticMicroCheck": "Яку різницю у змісті створюють 'Il faisait beau quand je suis sorti'?"
+  },
+  {
+    "id": "fr_partitive_pronouns_y_en",
+    "title": "Французький частковий артикль та займенники y / en",
+    "domain": "language",
+    "subjectId": "french",
+    "standardIds": ["fr_bac_delf", "cefr_a1_c2"],
+    "levels": ["A1", "A2", "B1", "B2"],
+    "socraticPromptDirective": "Запитай учня, з яким прийменником уживається іменник або дієслово (à/місце -> y; de/кількість -> en) та чи є заперечення перед частковим артиклем.",
+    "stepFramework": [
+      "Для невизначеної кількості незлічуваних іменників уживати частковий артикль (du, de la, de l'), який при абсолютному запереченні (ne... pas) переходить у чисте 'de/d''.",
+      "Виняток заперечення: після дієслова être частковий/неозначений артикль зберігається (Ce n'est pas du café).",
+      "Замінювати місце (à, dans, chez, sur) або додаток із прийменником 'à + неістота' займенником 'y' (J'y vais, J'y pense).",
+      "Замінювати кількість (частковий артикль, числівник + іменник) або додаток із 'de + неістота' займенником 'en' (J'en veux deux, J'en parle)."
+    ],
+    "commonMistakes": [
+      "Збереження 'du/des' після заперечення ('Je ne mange pas du pain' замість 'de pain').",
+      "Заміна людей займенниками y або en замість наголошених займенників (penser à lui, parler d'elle)."
+    ],
+    "diagnosticMicroCheck": "Яким займенником треба замінити підкреслений вираз у 'Tu veux du café? — Oui, je ... veux' і чому?"
+  },
+  {
+    "id": "zh_pinyin_tones_radicals",
+    "title": "Китайська фонетика (піньїнь і 4 тони) та ключі ієрогліфів",
+    "domain": "language",
+    "subjectId": "chinese",
+    "standardIds": ["cn_gaokao_hsk", "cefr_a1_c2"],
+    "levels": ["A1", "A2", "B1", "B2"],
+    "socraticPromptDirective": "Направ учня на контур тону (рівний, висхідний, нисхідно-висхідний, різко падаючий) і попроси знайти смисловий ключ (radical) у складі ієрогліфа.",
+    "stepFramework": [
+      "Опанувати контури чотирьох основних тонів і нейтрального легкого тону, оскільки зміна тону повністю змінює лексичне значення (mā / má / mǎ / mà).",
+      "Застосовувати правила сандхі тонів: два 3-ті тони поспіль (3+3 -> 2+3, як у nǐ hǎo), а також зміну тону 'bù' та 'yī'.",
+      "Розбирати фоно-семантичні ієрогліфи на два компоненти: смисловий ключ (radicals: вода 氵, дерево 木, мовлення 讠, серце 忄) та фонетичний компонент.",
+      "Дотримуватися порядку рисок (зверху вниз, зліва направо, зовнішнє перед внутрішнім) для м'язової пам'яті."
+    ],
+    "commonMistakes": [
+      "Ігнорування тонів як 'необов'язкового акценту', що робить мовлення незрозумілим.",
+      "Недотримання зміни тону 'bù' перед 4-м тоном (має бути bú shì, а не bù shì)."
+    ],
+    "diagnosticMicroCheck": "Як змінюється вимова першого складу в комбінації двох слів 3-го тону (наприклад, nǐ hǎo)?"
+  },
+  {
+    "id": "zh_measure_words_aspect",
+    "title": "Китайські лічильні слова (量词) та аспектні частки 了 / 过",
+    "domain": "language",
+    "subjectId": "chinese",
+    "standardIds": ["cn_gaokao_hsk", "cefr_a1_c2"],
+    "levels": ["A1", "A2", "B1", "B2"],
+    "socraticPromptDirective": "Запитай учня: для лічби чи вказівника перед іменником чи додано лічильне слово за формою предмета? Частка 了 позначає завершення/зміну чи це досвід 过?",
+    "stepFramework": [
+      "Обов'язково ставити лічильне слово (classifier) між числівником або вказівним займенником (这/那) та іменником: 本 для книг, 张 для плоских предметів, 条 для довгих, 个 універсальне.",
+      "Використовувати часову лінійку китайської мови (S + Time + Place + Verb), бо в китайських дієсловах немає граматичної зміни часів.",
+      "Розрізняти 了 після дієслова (завершення конкретної дії) або в кінці речення (нова ситуація/зміна стану) від 过 (життєвий досвід: 'колись робив').",
+      "Для заперечення завершеності чи досвіду з 了/过 вживати '没(有)' замість '不' (і прибирати 了 після дієслова у запереченні)."
+    ],
+    "commonMistakes": [
+      "Заперечення завершеної дії в минулому через '不' або залишення частки '了' разом із '没有' ('我没去了' замість '我没去').",
+      "Пропуск лічильного слова після числівника чи займенників 'ця/та' ('三书' замість '三本书')."
+    ],
+    "diagnosticMicroCheck": "Чому не можна сказати '我没去了北京', і як правильно заперечити дію з часткою 了?"
+  }
+]

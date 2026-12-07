@@ -308,6 +308,13 @@ export function createUpstashStore(env = {}, options = {}) {
   // In-memory mirrors / fallbacks (bounded)
   const memoryTelemetryByDay = new Map();
   const memoryAiGatewayByDay = new Map();
+  const memoryPublicTotals = {
+    anticheatChecks: 0,
+    jailbreaksBlocked: 0,
+    tutorMessages: 0,
+    gwTotal: 0,
+    photoScans: 0
+  };
   const memoryOrders = new Map();
   const memoryInvoiceToOrderId = new Map();
   const memoryRecentOrderIds = [];
@@ -458,6 +465,12 @@ export function createUpstashStore(env = {}, options = {}) {
         return { ok: true, accepted: 0, persistent, backend };
       }
 
+      const anticheatDelta =
+        (eventCounts.get('nmt_exam_started') || 0) + (eventCounts.get('anticheat_violation') || 0);
+      const tutorMessagesDelta = eventCounts.get('tutor_message_sent') || 0;
+      memoryPublicTotals.anticheatChecks += anticheatDelta;
+      memoryPublicTotals.tutorMessages += tutorMessagesDelta;
+
       if (!persistent) {
         return { ok: true, accepted: totalEventsDelta, persistent: false, backend: 'memory' };
       }
@@ -465,6 +478,7 @@ export function createUpstashStore(env = {}, options = {}) {
       const hashKey = `strictai:telemetry:${day}`;
       const sessionsKey = `strictai:telemetry:${day}:sessions`;
       const errorsKey = `strictai:telemetry:${day}:errors`;
+      const publicTotalsKey = 'strictai:public_stats:totals';
       const cmds = [['HINCRBY', hashKey, 'totalEvents', totalEventsDelta]];
 
       for (const [evName, count] of eventCounts.entries()) {
@@ -481,6 +495,13 @@ export function createUpstashStore(env = {}, options = {}) {
         cmds.push(['HINCRBY', hashKey, 'errorCount', errorCountDelta]);
       }
       cmds.push(['EXPIRE', hashKey, TTL_30_DAYS_SECONDS]);
+
+      if (anticheatDelta > 0) {
+        cmds.push(['HINCRBY', publicTotalsKey, 'anticheatChecks', anticheatDelta]);
+      }
+      if (tutorMessagesDelta > 0) {
+        cmds.push(['HINCRBY', publicTotalsKey, 'tutorMessages', tutorMessagesDelta]);
+      }
 
       if (sessionIds.size > 0) {
         cmds.push(['SADD', sessionsKey, ...Array.from(sessionIds)]);
@@ -553,19 +574,32 @@ export function createUpstashStore(env = {}, options = {}) {
       gwMem.latencyCount += latencyCountDelta;
       gwMem.total += totalDelta;
 
+      const blockedDelta = e1Delta + e2Delta + e3Delta;
+      memoryPublicTotals.gwTotal += totalDelta;
+      memoryPublicTotals.jailbreaksBlocked += blockedDelta;
+      memoryPublicTotals.photoScans += photoScansDelta;
+
       if (!persistent) {
         return { ok: true, persistent: false, backend: 'memory' };
       }
 
       const key = `strictai:aigateway:${day}`;
+      const publicTotalsKey = 'strictai:public_stats:totals';
       const cmds = [];
-      if (totalDelta > 0) cmds.push(['HINCRBY', key, 'total', totalDelta]);
+      if (totalDelta > 0) {
+        cmds.push(['HINCRBY', key, 'total', totalDelta]);
+        cmds.push(['HINCRBY', publicTotalsKey, 'gwTotal', totalDelta]);
+      }
       if (e1Delta > 0) cmds.push(['HINCRBY', key, 'E1', e1Delta]);
       if (e2Delta > 0) cmds.push(['HINCRBY', key, 'E2', e2Delta]);
       if (e3Delta > 0) cmds.push(['HINCRBY', key, 'E3', e3Delta]);
+      if (blockedDelta > 0) cmds.push(['HINCRBY', publicTotalsKey, 'jailbreaksBlocked', blockedDelta]);
       if (liveOkDelta > 0) cmds.push(['HINCRBY', key, 'liveOk', liveOkDelta]);
       if (fallbacksDelta > 0) cmds.push(['HINCRBY', key, 'fallbacks', fallbacksDelta]);
-      if (photoScansDelta > 0) cmds.push(['HINCRBY', key, 'photoScans', photoScansDelta]);
+      if (photoScansDelta > 0) {
+        cmds.push(['HINCRBY', key, 'photoScans', photoScansDelta]);
+        cmds.push(['HINCRBY', publicTotalsKey, 'photoScans', photoScansDelta]);
+      }
       if (latencySumDelta > 0) cmds.push(['HINCRBY', key, 'latencySum', latencySumDelta]);
       if (latencyCountDelta > 0) cmds.push(['HINCRBY', key, 'latencyCount', latencyCountDelta]);
       cmds.push(['EXPIRE', key, TTL_30_DAYS_SECONDS]);
@@ -715,6 +749,37 @@ export function createUpstashStore(env = {}, options = {}) {
               latencyCount: 0,
               avgLatencyMs: 0
             }
+      };
+    },
+
+    async getPublicStatsTotals() {
+      if (persistent) {
+        const res = await rest.command(['HGETALL', 'strictai:public_stats:totals']);
+        if (res.ok) {
+          const hash = parseHgetallResult(res.result);
+          const anticheatChecks = toFiniteNonNegInt(hash.anticheatChecks);
+          const jailbreaksBlocked = toFiniteNonNegInt(hash.jailbreaksBlocked);
+          const gwTotal = toFiniteNonNegInt(hash.gwTotal);
+          const tutorMessages = toFiniteNonNegInt(hash.tutorMessages);
+          const photoScans = toFiniteNonNegInt(hash.photoScans);
+          return {
+            persistent: true,
+            backend: 'upstash-redis',
+            anticheatChecks: Math.max(anticheatChecks, memoryPublicTotals.anticheatChecks),
+            jailbreaksBlocked: Math.max(jailbreaksBlocked, memoryPublicTotals.jailbreaksBlocked),
+            tutorSessions: Math.max(gwTotal, tutorMessages, memoryPublicTotals.gwTotal, memoryPublicTotals.tutorMessages),
+            photoScans: Math.max(photoScans, memoryPublicTotals.photoScans)
+          };
+        }
+      }
+
+      return {
+        persistent: false,
+        backend: 'memory',
+        anticheatChecks: memoryPublicTotals.anticheatChecks,
+        jailbreaksBlocked: memoryPublicTotals.jailbreaksBlocked,
+        tutorSessions: Math.max(memoryPublicTotals.gwTotal, memoryPublicTotals.tutorMessages),
+        photoScans: memoryPublicTotals.photoScans
       };
     },
 

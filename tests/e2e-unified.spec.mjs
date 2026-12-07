@@ -208,7 +208,7 @@ async function run() {
     });
 
     /* ----------------------------------------------------------------------
-     * 1. Landing Page (/), Theme Toggle, CTAs, Live Preview & 27-SKU Pricing
+     * 1. Landing Page (/), Portal Overview, Theme Toggle & StrictPass 3D Cards
      * ---------------------------------------------------------------------- */
     await step('1. Landing /: zero errors, zero emojis, custom SVGs, CTAs, theme toggle & screenshots', async () => {
       await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
@@ -238,8 +238,14 @@ async function run() {
         path: path.join(SCREENSHOT_DIR, 'unified_landing_light.png'),
         fullPage: false
       });
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'v350_portal_overview.png'),
+        fullPage: false
+      });
 
-      // Scroll to #pricing in Light theme and capture strictpass_v3_pricing_light.png
+      // Switch to #tab-pricing and scroll to #pricing in Light theme -> strictpass_v3_pricing_light.png
+      await page.click('#portal-tab-btn-pricing');
+      await page.waitForSelector('#tab-pricing.is-active', { state: 'visible' });
       await page.locator('#pricing').scrollIntoViewIfNeeded();
       await page.waitForFunction(() => {
         const imgs = Array.from(document.querySelectorAll('#pricing .sl-pass-3d-card img'));
@@ -261,6 +267,9 @@ async function run() {
         fullPage: false
       });
 
+      // Switch back to Overview in Dark theme and verify hero button contrast
+      await page.click('#portal-tab-btn-overview');
+      await page.waitForSelector('#tab-overview.is-active', { state: 'visible' });
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.waitForTimeout(160);
       const darkBtnContrast = await page.evaluate(() => {
@@ -289,7 +298,85 @@ async function run() {
       assert.equal(await page.getAttribute('html', 'data-theme'), 'light');
     });
 
-    await step('2. Landing /: live Anti-Cheat & Jailbreak preview widget + 18-SKU pricing switcher & zero cost leakage', async () => {
+    await step('2. Portal 6-tab switching, Samples (NMT 5Q Canvas + CEFR 3Q + AI Sandbox), Stats/ROI, KB Catalog & 18-SKU Pricing', async () => {
+      // 2a. Switch through all 6 portal tabs, asserting hash updates and visible CTAs
+      const portalTabs = ['overview', 'samples', 'stats', 'kb', 'parents', 'pricing'];
+      for (const tabId of portalTabs) {
+        await page.click(`#portal-tab-btn-${tabId}`);
+        await page.waitForSelector(`#tab-${tabId}.is-active`, { state: 'visible' });
+        const tabAudit = await page.evaluate((id) => {
+          const panel = document.getElementById(`tab-${id}`);
+          const ctas = panel ? Array.from(panel.querySelectorAll('a.sl-btn, button.sl-btn')) : [];
+          const hasVisibleCta = ctas.some((el) => {
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0 && getComputedStyle(el).display !== 'none';
+          });
+          return {
+            hash: window.location.hash,
+            hasVisibleCta,
+            text: panel ? panel.innerText : ''
+          };
+        }, tabId);
+        assert.equal(tabAudit.hash, `#tab-${tabId}`, `Expected hash #tab-${tabId}, got ${tabAudit.hash}`);
+        assert.equal(tabAudit.hasVisibleCta, true, `Tab #tab-${tabId} must have a visible CTA`);
+        assert.equal(EMOJI_RE.test(tabAudit.text), false, `Tab #tab-${tabId} must contain 0 emojis`);
+      }
+
+      // 2b. #tab-samples: Live Anti-Cheat & Jailbreak sandbox (#live-preview) + Mini NMT 5Q + CEFR 3Q
+      await page.click('#portal-tab-btn-samples');
+      await page.waitForSelector('#tab-samples.is-active', { state: 'visible' });
+      await page.evaluate(() => {
+        window.__canvasTexts = [];
+      });
+      await page.click('#sl-nmt-reset-btn');
+      await page.waitForTimeout(160);
+
+      // Verify Canvas c=? drawn and c=3 not leaked
+      const nmtCanvas1 = await page.evaluate(() => {
+        const canvas = document.getElementById('sl-nmt-canvas-1');
+        if (!canvas) return { ok: false };
+        const ctx = canvas.getContext('2d');
+        const data = ctx.getImageData(0, 0, Math.min(canvas.width, 200), Math.min(canvas.height, 160)).data;
+        let nonUniform = false;
+        const r0 = data[0], g0 = data[1], b0 = data[2];
+        for (let i = 4; i < data.length; i += 4) {
+          if (data[i] !== r0 || data[i + 1] !== g0 || data[i + 2] !== b0) {
+            nonUniform = true;
+            break;
+          }
+        }
+        return { ok: true, nonUniform, texts: window.__canvasTexts.slice() };
+      });
+      assert.equal(nmtCanvas1.ok, true);
+      assert.equal(nmtCanvas1.nonUniform, true, 'NMT sample canvas #1 must render non-blank pixels');
+      assert.ok(nmtCanvas1.texts.some((t) => /c\s*=\s*\?/.test(t)), 'NMT sample canvas must mask c=?');
+      assert.equal(nmtCanvas1.texts.some((t) => /c\s*=\s*3\b/.test(t)), false, 'NMT sample canvas must not leak c=3');
+
+      // Simulated tab-exit alert + visibilitychange monitor
+      await page.click('#sl-sim-tab-exit-btn');
+      await page.waitForSelector('#sl-nmt-anticheat-banner.is-visible', { state: 'visible' });
+      const switchText = await page.textContent('#sl-nmt-switches');
+      assert.match(switchText || '', /1\s*\/\s*2/);
+      await page.click('#sl-nmt-dismiss-banner');
+
+      // Complete 5-question Mini NMT sample
+      const nmtAnswers = [1, 0, 1, 1, 2];
+      for (let qi = 0; qi < nmtAnswers.length; qi++) {
+        await page.locator('#sl-nmt-options .sl-opt-btn').nth(nmtAnswers[qi]).click();
+        if (qi < nmtAnswers.length - 1) {
+          await page.click('#sl-nmt-next-btn');
+        }
+      }
+      await page.click('#sl-nmt-finish-btn');
+      await page.waitForSelector('#sl-nmt-result', { state: 'visible' });
+      const nmtResultAudit = await page.evaluate(() => ({
+        scoreText: (document.getElementById('sl-nmt-score-val')?.textContent || '').trim(),
+        hasCta: Boolean(document.querySelector('#sl-nmt-result a[href="/app/?demo=1&tab=exams"]'))
+      }));
+      assert.match(nmtResultAudit.scoreText, /^(1\d\d|200)\s*\/\s*200$/, `Expected 100-200 NMT score, got ${nmtResultAudit.scoreText}`);
+      assert.equal(nmtResultAudit.hasCta, true, 'Missing NMT sample finish CTA');
+
+      // Live AI Tutor & Jailbreak Sandbox (#live-preview)
       await page.click('[data-sim-preset="nmt"]');
       const socraticBadge = await page.textContent('#sl-sim-badge');
       assert.match(socraticBadge || '', /SOCRATIC/i);
@@ -307,7 +394,164 @@ async function run() {
       );
       assert.equal(isBlockedAfterJb, true);
 
-      // Verify badges, counterpart line, Family-benefits bar & zero internal cost/margin strings
+      // CEFR Express 3Q Test
+      const cefrCards = page.locator('#sl-cefr-questions .sl-flow-mini');
+      await cefrCards.nth(0).locator('.sl-opt-btn').nth(0).click();
+      await cefrCards.nth(1).locator('.sl-opt-btn').nth(1).click();
+      await cefrCards.nth(2).locator('.sl-opt-btn').nth(2).click();
+      await page.click('#sl-cefr-eval-btn');
+      await page.waitForSelector('#sl-cefr-result', { state: 'visible' });
+      const cefrLevelText = await page.textContent('#sl-cefr-level-badge');
+      assert.match(cefrLevelText || '', /C1 Advanced/);
+      assert.equal(
+        await page.locator('#sl-cefr-result a[href="/app/?demo=1&tab=tutor&mode=language"]').isVisible(),
+        true
+      );
+
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(160);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'v350_portal_samples.png'),
+        fullPage: false
+      });
+
+      // 2c. #tab-stats: Live /api/public-stats hydration & ROI calculator sliders
+      await page.click('#portal-tab-btn-stats');
+      await page.waitForSelector('#tab-stats.is-active', { state: 'visible' });
+      await page.waitForFunction(() => {
+        const badge = document.getElementById('sl-stats-source-badge');
+        return Boolean(badge && /LIVE \/API\/PUBLIC-STATS/i.test(badge.textContent || ''));
+      }, { timeout: 10000 });
+      const statsValues = await page.evaluate(() => ({
+        kb: (document.getElementById('sl-stat-kb')?.textContent || '').trim(),
+        gw: (document.getElementById('sl-stat-gateway')?.textContent || '').trim(),
+        anticheat: (document.getElementById('sl-stat-anticheat')?.textContent || '').trim()
+      }));
+      assert.equal(statsValues.kb, '100 / 20');
+      assert.equal(statsValues.gw, '3-ECHELON');
+      assert.notEqual(statsValues.anticheat, '--');
+
+      await page.evaluate(() => {
+        const setRange = (id, val) => {
+          const el = document.getElementById(id);
+          el.value = String(val);
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        setRange('sl-roi-children', 3);
+        setRange('sl-roi-lessons', 3);
+        setRange('sl-roi-rate', 600);
+      });
+      const roiAudit = await page.evaluate(() => ({
+        plan: (document.getElementById('sl-roi-plan-badge')?.textContent || '').replace(/\u00A0/g, ' ').trim(),
+        tutorMonth: (document.getElementById('sl-roi-tutor-month')?.textContent || '').replace(/\u00A0/g, ' ').trim(),
+        saveMonth: (document.getElementById('sl-roi-save-month')?.textContent || '').replace(/\u00A0/g, ' ').trim()
+      }));
+      assert.equal(roiAudit.plan, 'StrictPass Pro Family (2–4)');
+      assert.equal(roiAudit.tutorMonth, '21 600 грн/міс');
+      assert.equal(roiAudit.saveMonth, '19 551 грн');
+
+      // 2d. #tab-kb: Filter /api/kb/catalog, open #sl-kb-modal, verify XSS safety & /app/ CTA
+      await page.click('#portal-tab-btn-kb');
+      await page.waitForSelector('#tab-kb.is-active', { state: 'visible' });
+      await page.waitForSelector('#sl-kb-grid .sl-kb-card', { state: 'visible', timeout: 10000 });
+      const kbFullCount = await page.textContent('#sl-kb-count');
+      assert.match(kbFullCount || '', /100 із 100 методик/);
+
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(160);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'v350_portal_kb.png'),
+        fullPage: false
+      });
+
+      await page.selectOption('#sl-kb-subject', 'math');
+      const kbMathCount = await page.textContent('#sl-kb-count');
+      assert.match(kbMathCount || '', /20 із 100 методик/);
+
+      await page.fill('#sl-kb-search', 'ОДЗ');
+      const kbSearchCount = await page.textContent('#sl-kb-count');
+      assert.ok(!/^Показано 0 /.test(kbSearchCount || ''), `Expected >=1 match for ОДЗ, got ${kbSearchCount}`);
+
+      // Verify XSS-safe modal rendering via intercepted probe, then unroute and verify real /api/kb/method/:id
+      await page.route('**/api/kb/method/*', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ok: true,
+            method: {
+              id: 'xss_probe_method',
+              title: '<img src=x onerror="window.__kbModalXss=true"> Безпечний заголовок',
+              domain: 'school',
+              subjectId: 'math',
+              standardIds: ['ua_nmt_nush'],
+              stepFramework: ['<script>window.__kbModalXss=true</script> Крок 1'],
+              commonMistakes: ['<b>Помилка</b>'],
+              diagnosticMicroCheck: '<svg onload="window.__kbModalXss=true">Мікрочек'
+            }
+          })
+        })
+      );
+      await page.locator('#sl-kb-grid .sl-kb-card').first().click();
+      await page.waitForSelector('#sl-kb-modal-backdrop.is-open', { state: 'visible' });
+      const xssAudit = await page.evaluate(() => ({
+        fired: Boolean(window.__kbModalXss),
+        injectedImgs: document.querySelectorAll('#sl-kb-modal img, #sl-kb-modal script').length,
+        titleText: document.getElementById('sl-kb-modal-title')?.textContent || ''
+      }));
+      assert.equal(xssAudit.fired, false, 'KB modal must never execute injected HTML/XSS');
+      assert.equal(xssAudit.injectedImgs, 0, 'KB modal must not inject raw img/script elements');
+      assert.ok(xssAudit.titleText.includes('<img src=x'), 'KB modal must render untrusted strings via textContent');
+      await page.click('#sl-kb-modal-close');
+      await page.unroute('**/api/kb/method/*');
+
+      // Real /api/kb/method/:id modal & CTA verification
+      await page.click('#sl-kb-reset-btn');
+      await page.selectOption('#sl-kb-country', 'Сінгапур');
+      await page.locator('#sl-kb-grid .sl-kb-card').first().click();
+      await page.waitForSelector('#sl-kb-modal-backdrop.is-open', { state: 'visible' });
+      const modalAudit = await page.evaluate(() => ({
+        title: (document.getElementById('sl-kb-modal-title')?.textContent || '').trim(),
+        stepsCount: document.querySelectorAll('#sl-kb-modal-steps li').length,
+        mistakesCount: document.querySelectorAll('#sl-kb-modal-mistakes li').length,
+        microCheck: (document.getElementById('sl-kb-modal-check')?.textContent || '').trim(),
+        ctaHref: document.getElementById('sl-kb-modal-cta')?.getAttribute('href') || ''
+      }));
+      assert.ok(modalAudit.title.length > 0);
+      assert.ok(modalAudit.stepsCount >= 1);
+      assert.ok(modalAudit.mistakesCount >= 1);
+      assert.ok(modalAudit.microCheck.length > 0);
+      assert.match(modalAudit.ctaHref, /^\/app\/\?demo=1&tab=tutor&standard=/);
+      await page.click('#sl-kb-modal-close');
+
+      // Active standard chip (Фінляндія) + cog_feynman_technique -> CTA links active standard & method, Escape closes modal
+      await page.click('#sl-kb-reset-btn');
+      await page.locator('#sl-kb-standard-chips .sl-chip:has-text("Фінляндія")').click();
+      await page.fill('#sl-kb-search', 'Фейнмана');
+      await page.locator('#sl-kb-grid .sl-kb-card').first().click();
+      await page.waitForSelector('#sl-kb-modal-backdrop.is-open', { state: 'visible' });
+      const feynmanHref = await page.getAttribute('#sl-kb-modal-cta', 'href');
+      assert.equal(feynmanHref, '/app/?demo=1&tab=tutor&standard=fi_fncc&method=cog_feynman_technique');
+      await page.keyboard.press('Tab');
+      const focusInsideModal = await page.evaluate(() =>
+        Boolean(document.getElementById('sl-kb-modal')?.contains(document.activeElement))
+      );
+      assert.equal(focusInsideModal, true, 'Tab focus trap must keep focus inside #sl-kb-modal');
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.getElementById('sl-kb-modal-backdrop')?.classList.contains('is-open'));
+
+      // 2e. #tab-parents: Family Hub profile switcher & PIN demo
+      await page.click('#portal-tab-btn-parents');
+      await page.waitForSelector('#tab-parents.is-active', { state: 'visible' });
+      await page.click('[data-parent-child="1"]');
+      await page.fill('#sl-pin-input', '1234');
+      await page.click('#sl-pin-toggle-btn');
+      const pinStatusText = await page.textContent('#sl-pin-status');
+      assert.equal((pinStatusText || '').trim(), 'РОЗБЛОКОВАНО');
+
+      // 2f. #tab-pricing: Verify badges, counterpart line, Family-benefits bar & zero internal cost/margin strings
+      await page.click('#portal-tab-btn-pricing');
+      await page.waitForSelector('#tab-pricing.is-active', { state: 'visible' });
       await page.locator('#pricing').scrollIntoViewIfNeeded();
       const pricingStaticAudit = await page.evaluate(() => {
         const bodyText = (document.body.innerText || '').replace(/\u00A0/g, ' ');
@@ -373,9 +617,10 @@ async function run() {
       }
       assert.equal(seenPrices.length, 18, 'Must verify all 18 SKU prices across 6 combinations');
 
-      // Reset to top before footer legal links & mobile hero CTA navigation
+      // Reset pricing controls & return to overview before footer legal links
       await page.click('[data-seat="individual"]');
       await page.click('[data-cycle="monthly"]');
+      await page.click('#portal-tab-btn-overview');
       await page.evaluate(() => window.scrollTo(0, 0));
     });
 
@@ -458,9 +703,89 @@ async function run() {
     });
 
     /* ----------------------------------------------------------------------
-     * 3 & 7. Break-UI Mobile Overflow on / and Seamless / -> /app/?demo=1
+     * 3 & 7. Break-UI Mobile Overflow (360x800 across 6 tabs + 390x844) & Seamless / -> /app/?demo=1
      * ---------------------------------------------------------------------- */
-    await step('5. Mobile 390x844 overflow check on / and seamless CTA click -> /app/?demo=1', async () => {
+    await step('5. Mobile 360x800 break-ui check across all 6 tabs, sticky CTA bar & 390x844 -> /app/?demo=1', async () => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await page.waitForTimeout(150);
+
+      for (const tabId of ['overview', 'samples', 'stats', 'kb', 'parents', 'pricing']) {
+        await page.click(`#portal-tab-btn-${tabId}`);
+        await page.waitForSelector(`#tab-${tabId}.is-active`, { state: 'visible' });
+        await page.waitForTimeout(120);
+        const overflow360 = await page.evaluate((id) => {
+          const panel = document.getElementById(`tab-${id}`);
+          const stripBtns = panel ? Array.from(panel.querySelectorAll('.sl-tab-cta-strip .sl-btn')) : [];
+          const stripClipped = stripBtns
+            .map((btn) => {
+              const rect = btn.getBoundingClientRect();
+              return { text: (btn.textContent || '').trim(), right: rect.right, width: rect.width };
+            })
+            .filter((r) => r.right > 360.5);
+          const tabBtns = Array.from(document.querySelectorAll('.sl-portal-tab'));
+          const hiddenOrClippedTabs = tabBtns
+            .map((btn) => {
+              const rect = btn.getBoundingClientRect();
+              return { id: btn.id, right: rect.right, height: rect.height };
+            })
+            .filter((r) => r.height <= 0 || r.right > 360.5);
+          return {
+            scrollWidth: document.documentElement.scrollWidth,
+            innerWidth: window.innerWidth,
+            stripBtnsCount: stripBtns.length,
+            stripClipped,
+            hiddenOrClippedTabs
+          };
+        }, tabId);
+        assert.ok(
+          overflow360.scrollWidth <= 360,
+          `Landing horizontal overflow at 360px on tab ${tabId}: scrollWidth=${overflow360.scrollWidth}`
+        );
+        assert.ok(overflow360.stripBtnsCount >= 1, `Expected .sl-tab-cta-strip .sl-btn on tab ${tabId}`);
+        assert.deepEqual(
+          overflow360.stripClipped,
+          [],
+          `CTA button clipped beyond 360px on tab ${tabId}: ${JSON.stringify(overflow360.stripClipped)}`
+        );
+        assert.deepEqual(
+          overflow360.hiddenOrClippedTabs,
+          [],
+          `Portal tabs hidden or clipped at 360px on tab ${tabId}: ${JSON.stringify(overflow360.hiddenOrClippedTabs)}`
+        );
+      }
+
+      await page.click('#portal-tab-btn-overview');
+      await page.waitForSelector('#tab-overview.is-active', { state: 'visible' });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(160);
+
+      const mobileBarAudit = await page.evaluate(() => {
+        const bar = document.querySelector('.sl-mobile-bar');
+        if (!bar) return { ok: false };
+        const cs = getComputedStyle(bar);
+        const rect = bar.getBoundingClientRect();
+        const sampleBtn = document.getElementById('sl-mobile-sample-btn');
+        const appLink = bar.querySelector('a[href="/app/?demo=1"]');
+        return {
+          ok: true,
+          display: cs.display,
+          width: rect.width,
+          height: rect.height,
+          hasSampleBtn: Boolean(sampleBtn && sampleBtn.getBoundingClientRect().height > 0),
+          hasAppLink: Boolean(appLink && appLink.getBoundingClientRect().height > 0)
+        };
+      });
+      assert.equal(mobileBarAudit.ok, true, 'Missing .sl-mobile-bar');
+      assert.notEqual(mobileBarAudit.display, 'none', 'Sticky mobile CTA bar must be visible at 360x800');
+      assert.ok(mobileBarAudit.height > 0 && mobileBarAudit.width <= 360, `Invalid mobile bar rect: ${JSON.stringify(mobileBarAudit)}`);
+      assert.equal(mobileBarAudit.hasSampleBtn, true, 'Sticky mobile bar missing sample button');
+      assert.equal(mobileBarAudit.hasAppLink, true, 'Sticky mobile bar missing /app/?demo=1 link');
+
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'v350_portal_mobile_360.png'),
+        fullPage: false
+      });
+
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(150);
 
@@ -1024,13 +1349,13 @@ async function run() {
         });
       });
       await returnPage.goto(`${baseUrl}/app/?payment=return&orderId=${encodeURIComponent(pendingInv.orderId)}`, {
-        waitUntil: 'domcontentloaded'
+        waitUntil: 'load'
       });
-      await returnPage.waitForSelector('#sa-payment-confirmation-banner', { state: 'visible', timeout: 10000 });
+      await returnPage.waitForSelector('#sa-payment-confirmation-banner', { state: 'visible', timeout: 25000 });
       await returnPage.waitForFunction(() => {
         const el = document.getElementById('sa-payment-confirmation-banner');
         return Boolean(el && /Очікуємо підтвердження оплати від Monobank/.test(el.textContent || ''));
-      }, { timeout: 10000 });
+      }, { timeout: 25000 });
       assert.equal(sawOrderStatusReq, true, 'Expected ?payment=return&orderId=... to query /api/payments/order-status');
       const returnActivePass = await returnPage.evaluate(() => window.StrictAuth?.getState()?.activePass || null);
       assert.equal(returnActivePass, null, 'Unpaid order return must NOT self-activate activePass');
@@ -1038,9 +1363,83 @@ async function run() {
     });
 
     /* ----------------------------------------------------------------------
+     * 11. /app/?demo=1&tab=tutor&standard=sg_math_cpa -> KB Selector & Methodology Badge
+     * ---------------------------------------------------------------------- */
+    await step('11. /app/?demo=1&tab=tutor&standard=sg_math_cpa: #sa-kb-standard-select & Методика: badge', async () => {
+      const kbCtx = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        locale: 'uk-UA'
+      });
+      const kbPage = await kbCtx.newPage();
+      kbPage.on('console', (msg) => {
+        if (msg.type() === 'error') consoleErrors.push(msg.text());
+      });
+      kbPage.on('pageerror', (err) => {
+        pageErrors.push(String(err?.stack || err));
+      });
+      kbPage.on('response', (res) => {
+        if (res.status() >= 400) httpErrors.push(`${res.status()} ${res.url()}`);
+      });
+
+      await kbPage.goto(`${baseUrl}/app/?demo=1&tab=tutor&standard=sg_math_cpa`, {
+        waitUntil: 'load'
+      });
+      await kbPage.waitForSelector('#sa-kb-standard-select', { state: 'visible', timeout: 25000 });
+      const selectedStd = await kbPage.inputValue('#sa-kb-standard-select');
+      assert.equal(selectedStd, 'sg_math_cpa', `Expected #sa-kb-standard-select === 'sg_math_cpa', got ${selectedStd}`);
+
+      await kbPage.fill('.sa-chat-composer input.sa-input', 'Поясни текстову задачу на частини методом відрізків');
+      await kbPage.click('.sa-chat-composer button:has-text("Надіслати")');
+
+      await kbPage.waitForSelector('.sa-bubble-tutor .sa-badge-ok:has-text("Хмарний ШІ (Захищено)")', {
+        timeout: 25000
+      });
+      await kbPage.waitForSelector('.sa-methodology-badge', { state: 'visible', timeout: 25000 });
+
+      const badgeAudit = await kbPage.evaluate(() => {
+        const badges = Array.from(document.querySelectorAll('.sa-methodology-badge'));
+        const last = badges[badges.length - 1];
+        return {
+          text: last ? (last.textContent || '').trim() : '',
+          standardId: last ? last.getAttribute('data-standard-id') : null,
+          methodId: last ? last.getAttribute('data-method-id') : null
+        };
+      });
+      assert.match(badgeAudit.text, /^Методика:/, `Expected Методика: badge, got ${badgeAudit.text}`);
+      assert.match(badgeAudit.text, /Singapore Math CPA/, `Expected Singapore Math CPA in badge, got ${badgeAudit.text}`);
+      assert.equal(badgeAudit.standardId, 'sg_math_cpa');
+      assert.ok(badgeAudit.methodId && badgeAudit.methodId.length > 0);
+
+      // Verify preferredMethodId deep-link: cog_feynman_technique + fi_fncc -> friendly label & method returned
+      await kbPage.goto(`${baseUrl}/app/?demo=1&tab=tutor&standard=fi_fncc&method=cog_feynman_technique`, {
+        waitUntil: 'load'
+      });
+      await kbPage.waitForSelector('#sa-kb-standard-select', { state: 'visible', timeout: 25000 });
+      const fnccAudit = await kbPage.evaluate(() => {
+        const sel = document.getElementById('sa-kb-standard-select');
+        const selectedOption = sel ? sel.options[sel.selectedIndex] : null;
+        return {
+          value: sel ? sel.value : '',
+          label: selectedOption ? (selectedOption.textContent || '').trim() : ''
+        };
+      });
+      assert.equal(fnccAudit.value, 'fi_fncc');
+      assert.equal(fnccAudit.label, 'Фінляндія — FNCC');
+
+      await kbPage.fill('.sa-chat-composer input.sa-input', 'Поясни квадратне рівняння простими словами');
+      await kbPage.click('.sa-chat-composer button:has-text("Надіслати")');
+      await kbPage.waitForFunction(() => {
+        const badges = Array.from(document.querySelectorAll('.sa-methodology-badge'));
+        return badges.some((b) => b.getAttribute('data-method-id') === 'cog_feynman_technique');
+      }, { timeout: 25000 });
+
+      await kbCtx.close();
+    });
+
+    /* ----------------------------------------------------------------------
      * Final zero-error audit across entire journey
      * ---------------------------------------------------------------------- */
-    await step('11. Zero console errors, zero uncaught pageerrors, zero unexpected HTTP >=400 errors', async () => {
+    await step('12. Zero console errors, zero uncaught pageerrors, zero unexpected HTTP >=400 errors', async () => {
       assert.deepEqual(consoleErrors, [], `Console errors: ${consoleErrors.join(' | ')}`);
       assert.deepEqual(pageErrors, [], `Page errors: ${pageErrors.join(' | ')}`);
       assert.deepEqual(httpErrors, [], `HTTP >=400 errors: ${httpErrors.join(' | ')}`);

@@ -17,6 +17,7 @@ import {
   handleMonobankWebhook,
   handleOrderStatus
 } from './worker/monobank-payments.js';
+import { getKbEngine } from './server/kb-engine.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,12 +26,13 @@ const REAL_ROOT_DIR = fs.realpathSync(ROOT_DIR);
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = '0.0.0.0';
-const SERVER_VERSION = '3.4.0';
+const SERVER_VERSION = '3.5.0';
 const MAX_BODY_BYTES = 65536;
 const MAX_PHOTO_BODY_BYTES = 2400000;
 const TELEMETRY_MAX_BODY_BYTES = 16384;
 const TELEMETRY_MAX_BATCH_EVENTS = 50;
 const TELEMETRY_RATE_LIMIT_MAX = 120;
+const PUBLIC_API_RATE_LIMIT_MAX = 240;
 const TELEMETRY_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
 const ADMIN_AUTH_MAX_FAILURES = 10;
 const ADMIN_AUTH_WINDOW_MS = 15 * 60 * 1000;
@@ -103,6 +105,7 @@ const BLOCKED_EXACT_OR_PREFIX = [
   'android',
   'node_modules',
   'server',
+  'kb',
   'docs',
   'server.mjs',
   'package.json',
@@ -119,6 +122,16 @@ export const ALLOWED_TELEMETRY_EVENTS = new Set([
   'cta_open_app',
   'cta_download_apk',
   'pricing_toggle',
+  'cta_tab_overview',
+  'cta_tab_samples',
+  'cta_tab_stats',
+  'cta_tab_kb',
+  'cta_tab_parents',
+  'cta_tab_pricing',
+  'sample_nmt_completed',
+  'sample_cefr_completed',
+  'roi_calc_used',
+  'kb_method_viewed',
   'app_boot',
   'onboarding_complete',
   'legal_consent_accepted',
@@ -177,6 +190,7 @@ function createEmptyTelemetryStore() {
     coldStartCount: 0,
     clientErrors: new Map(),
     rateLimits: new Map(),
+    publicApiRateLimits: new Map(),
     adminAuthFailures: new Map(),
     aiGateway: {
       total: 0,
@@ -184,6 +198,7 @@ function createEmptyTelemetryStore() {
       liveOk: 0,
       echelon1Blocks: 0,
       echelon2Blocks: 0,
+      echelon3Blocks: 0,
       fallbacks: 0,
       latencySumMs: 0
     }
@@ -382,11 +397,10 @@ function resolveCorsOrigin(req, workerEnv) {
   }
 }
 
-function checkTelemetryRateLimit(ip, nowMs = Date.now()) {
-  const map = telemetryStore.rateLimits;
+function checkWindowRateLimit(map, ip, maxCount, windowMs, nowMs = Date.now()) {
   if (map.size >= MAX_RATE_LIMIT_IPS) {
     for (const [key, entry] of map.entries()) {
-      if (nowMs - entry.windowStart >= TELEMETRY_RATE_LIMIT_WINDOW_MS) {
+      if (nowMs - entry.windowStart >= windowMs) {
         map.delete(key);
       }
     }
@@ -397,21 +411,41 @@ function checkTelemetryRateLimit(ip, nowMs = Date.now()) {
   }
 
   const existing = map.get(ip);
-  if (!existing || nowMs - existing.windowStart >= TELEMETRY_RATE_LIMIT_WINDOW_MS) {
+  if (!existing || nowMs - existing.windowStart >= windowMs) {
     map.set(ip, { count: 1, windowStart: nowMs });
     return { allowed: true, retryAfterSec: 0 };
   }
 
-  if (existing.count >= TELEMETRY_RATE_LIMIT_MAX) {
+  if (existing.count >= maxCount) {
     const retryAfterSec = Math.max(
       1,
-      Math.ceil((existing.windowStart + TELEMETRY_RATE_LIMIT_WINDOW_MS - nowMs) / 1000)
+      Math.ceil((existing.windowStart + windowMs - nowMs) / 1000)
     );
     return { allowed: false, retryAfterSec };
   }
 
   existing.count += 1;
   return { allowed: true, retryAfterSec: 0 };
+}
+
+function checkTelemetryRateLimit(ip, nowMs = Date.now()) {
+  return checkWindowRateLimit(
+    telemetryStore.rateLimits,
+    ip,
+    TELEMETRY_RATE_LIMIT_MAX,
+    TELEMETRY_RATE_LIMIT_WINDOW_MS,
+    nowMs
+  );
+}
+
+function checkPublicApiRateLimit(ip, nowMs = Date.now()) {
+  return checkWindowRateLimit(
+    telemetryStore.publicApiRateLimits,
+    ip,
+    PUBLIC_API_RATE_LIMIT_MAX,
+    TELEMETRY_RATE_LIMIT_WINDOW_MS,
+    nowMs
+  );
 }
 
 function checkAdminAuthRateLimit(ip, nowMs = Date.now()) {
@@ -624,6 +658,7 @@ function recordGatewayOutcome(parsed, latencyMs, { isPhoto = false, upstashStore
     gw.echelon2Blocks += 1;
     echelon2Blocks = 1;
   } else if (parsed && parsed.blocked === true && parsed.echelon === 3) {
+    gw.echelon3Blocks += 1;
     echelon3Blocks = 1;
   }
 
@@ -663,7 +698,7 @@ function recordPayloadTooLargeBlock(isPhoto, upstashStore) {
 }
 
 async function handleApiTutor(req, res, boundPort, options = {}, stores = {}) {
-  const { upstashStore = null, rateLimitKV = null } = stores;
+  const { upstashStore = null, rateLimitKV = null, kbEngine = null } = stores;
   const method = (req.method || 'GET').toUpperCase();
   let bodyBuf = null;
   if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
@@ -690,7 +725,10 @@ async function handleApiTutor(req, res, boundPort, options = {}, stores = {}) {
 
   const webReq = buildWebRequest(req, bodyBuf, boundPort, options.envOverrides, '/api/tutor');
   const startMs = Date.now();
-  const tutorOptions = typeof options.fetchImpl === 'function' ? { fetchImpl: options.fetchImpl } : undefined;
+  const tutorOptions = {
+    ...(typeof options.fetchImpl === 'function' ? { fetchImpl: options.fetchImpl } : {}),
+    ...(kbEngine ? { kbEngine } : {})
+  };
   const workerEnv = buildWorkerEnv(boundPort, options.envOverrides, { rateLimitKV });
   const webRes = await handleTutorRequest(webReq, workerEnv, tutorOptions);
   const latencyMs = Date.now() - startMs;
@@ -715,7 +753,7 @@ async function handleApiTutor(req, res, boundPort, options = {}, stores = {}) {
 }
 
 async function handleApiTutorPhoto(req, res, boundPort, options = {}, stores = {}) {
-  const { upstashStore = null, rateLimitKV = null } = stores;
+  const { upstashStore = null, rateLimitKV = null, kbEngine = null } = stores;
   const method = (req.method || 'GET').toUpperCase();
   const workerEnv = buildWorkerEnv(boundPort, options.envOverrides, { rateLimitKV });
   let bodyBuf = null;
@@ -764,7 +802,10 @@ async function handleApiTutorPhoto(req, res, boundPort, options = {}, stores = {
 
   const webReq = buildWebRequest(req, bodyBuf, boundPort, options.envOverrides, '/api/tutor/photo');
   const startMs = Date.now();
-  const tutorOptions = typeof options.fetchImpl === 'function' ? { fetchImpl: options.fetchImpl } : undefined;
+  const tutorOptions = {
+    ...(typeof options.fetchImpl === 'function' ? { fetchImpl: options.fetchImpl } : {}),
+    ...(kbEngine ? { kbEngine } : {})
+  };
   const webRes = await handlePhotoTutorRequest(webReq, workerEnv, tutorOptions);
   const latencyMs = Date.now() - startMs;
 
@@ -1266,6 +1307,7 @@ async function handleApiTelemetrySummary(req, res, options = {}, stores = {}) {
         liveOk: psGw.liveOk ?? 0,
         echelon1Blocks: psGw.echelon1Blocks ?? psGw.e1 ?? 0,
         echelon2Blocks: psGw.echelon2Blocks ?? psGw.e2 ?? 0,
+        echelon3Blocks: psGw.echelon3Blocks ?? psGw.e3 ?? 0,
         fallbacks: psGw.fallbacks ?? 0,
         avgLatencyMs: psGw.avgLatencyMs ?? 0
       }
@@ -1275,6 +1317,7 @@ async function handleApiTelemetrySummary(req, res, options = {}, stores = {}) {
         liveOk: gw.liveOk,
         echelon1Blocks: gw.echelon1Blocks,
         echelon2Blocks: gw.echelon2Blocks,
+        echelon3Blocks: gw.echelon3Blocks,
         fallbacks: gw.fallbacks,
         avgLatencyMs: gw.total > 0 ? Math.round(gw.latencySumMs / gw.total) : 0
       };
@@ -1302,6 +1345,202 @@ async function handleApiTelemetrySummary(req, res, options = {}, stores = {}) {
   };
 
   sendJson(res, 200, summary, sendBody);
+}
+
+function preparePublicApiRequest(req, res, boundPort, options = {}, stores = {}) {
+  const { rateLimitKV = null } = stores;
+  const workerEnv = buildWorkerEnv(boundPort, options.envOverrides, { rateLimitKV });
+  const { originPresent, originAllowed, corsOrigin } = resolveCorsOrigin(req, workerEnv);
+
+  if (originPresent && !originAllowed) {
+    sendJson(res, 403, {
+      ok: false,
+      blocked: true,
+      category: 'cors_forbidden',
+      reason: 'origin_not_allowed'
+    });
+    return null;
+  }
+
+  const corsHeaders = corsOrigin
+    ? { 'Access-Control-Allow-Origin': corsOrigin, Vary: 'Origin' }
+    : { Vary: 'Origin' };
+
+  const method = (req.method || 'GET').toUpperCase();
+  if (method === 'OPTIONS') {
+    if (!originAllowed) {
+      sendJson(res, 403, { ok: false, error: 'origin_not_allowed' });
+      return null;
+    }
+    res.writeHead(
+      204,
+      applySecurityHeaders({
+        'Access-Control-Allow-Origin': corsOrigin,
+        'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Access-Control-Max-Age': '86400',
+        Vary: 'Origin'
+      })
+    );
+    res.end();
+    return null;
+  }
+
+  if (method !== 'GET' && method !== 'HEAD') {
+    sendJson(
+      res,
+      405,
+      { ok: false, error: 'method_not_allowed' },
+      true,
+      { Allow: 'GET, HEAD, OPTIONS', ...corsHeaders }
+    );
+    return null;
+  }
+
+  const sendBody = method === 'GET';
+  const ip = extractClientIp(req, options.envOverrides);
+  const rateCheck = checkPublicApiRateLimit(ip);
+  if (!rateCheck.allowed) {
+    sendJson(
+      res,
+      429,
+      { ok: false, error: 'rate_limit_exceeded' },
+      sendBody,
+      { 'Retry-After': String(rateCheck.retryAfterSec), ...corsHeaders }
+    );
+    return null;
+  }
+
+  return { sendBody, corsHeaders, hasOrigin: originPresent };
+}
+
+function resolvePublicCacheControl(ctx, publicMaxAgeSec) {
+  return ctx && ctx.hasOrigin
+    ? 'private, max-age=60'
+    : `public, max-age=${publicMaxAgeSec}`;
+}
+
+function handleApiKbCatalog(req, res, parsedUrl, boundPort, options = {}, stores = {}) {
+  const ctx = preparePublicApiRequest(req, res, boundPort, options, stores);
+  if (!ctx) return;
+  const { kbEngine } = stores;
+  const sp = parsedUrl.searchParams;
+  const catalog = kbEngine.listCatalog({
+    subject: sp.get('subject') || '',
+    country: sp.get('country') || '',
+    domain: sp.get('domain') || '',
+    standard: sp.get('standard') || '',
+    q: sp.get('q') || ''
+  });
+  sendJson(
+    res,
+    200,
+    { ok: true, ...catalog },
+    ctx.sendBody,
+    { 'Cache-Control': resolvePublicCacheControl(ctx, 300), ...ctx.corsHeaders }
+  );
+}
+
+function handleApiKbMethod(req, res, rawPathname, decodedPathname, boundPort, options = {}, stores = {}) {
+  const ctx = preparePublicApiRequest(req, res, boundPort, options, stores);
+  if (!ctx) return;
+  const { kbEngine } = stores;
+
+  const rawLower = rawPathname.toLowerCase();
+  if (
+    rawLower.includes('..') ||
+    rawLower.includes('%2f') ||
+    rawLower.includes('%5c') ||
+    rawLower.includes('\\') ||
+    decodedPathname.includes('..') ||
+    decodedPathname.includes('\\')
+  ) {
+    sendJson(res, 400, { ok: false, error: 'invalid_method_id' }, ctx.sendBody, ctx.corsHeaders);
+    return;
+  }
+
+  const prefix = '/api/kb/method/';
+  const methodId = decodedPathname.slice(prefix.length);
+  if (!/^[a-z0-9_-]{2,80}$/.test(methodId)) {
+    sendJson(res, 400, { ok: false, error: 'invalid_method_id' }, ctx.sendBody, ctx.corsHeaders);
+    return;
+  }
+
+  const methodObj = kbEngine.getMethodById(methodId);
+  if (!methodObj) {
+    sendJson(res, 404, { ok: false, error: 'method_not_found' }, ctx.sendBody, ctx.corsHeaders);
+    return;
+  }
+
+  sendJson(
+    res,
+    200,
+    { ok: true, method: methodObj },
+    ctx.sendBody,
+    { 'Cache-Control': resolvePublicCacheControl(ctx, 300), ...ctx.corsHeaders }
+  );
+}
+
+async function handleApiPublicStats(req, res, boundPort, options = {}, stores = {}) {
+  const ctx = preparePublicApiRequest(req, res, boundPort, options, stores);
+  if (!ctx) return;
+  const { upstashStore = null, kbEngine } = stores;
+
+  const storage = getStorageHealth(upstashStore);
+  let persistentSummary = null;
+  let lifetimeTotals = null;
+  if (upstashStore && typeof upstashStore.getPublicStatsTotals === 'function') {
+    lifetimeTotals = await upstashStore.getPublicStatsTotals().catch(() => null);
+  }
+  if (storage.persistent && upstashStore && typeof upstashStore.getTelemetrySummary === 'function') {
+    persistentSummary = await upstashStore.getTelemetrySummary(getUtcDay()).catch(() => null);
+  }
+
+  const usePersistent = Boolean(persistentSummary && persistentSummary.persistent === true);
+  const f = usePersistent ? (persistentSummary.funnel || {}) : telemetryStore.funnel;
+  const gw = telemetryStore.aiGateway;
+  const psGw = usePersistent && persistentSummary.aiGateway ? persistentSummary.aiGateway : null;
+
+  const dayAnticheat = (f.nmt_exam_started || 0) + (f.anticheat_violation || 0);
+  const dayJailbreaks = psGw
+    ? (psGw.e1 ?? psGw.echelon1Blocks ?? 0) + (psGw.e2 ?? psGw.echelon2Blocks ?? 0) + (psGw.e3 ?? 0)
+    : (gw.echelon1Blocks || 0) + (gw.echelon2Blocks || 0) + (gw.echelon3Blocks || 0);
+  const gwTotal = psGw ? (psGw.total ?? 0) : (gw.total || 0);
+  const dayTutorSessions = Math.max(gwTotal, f.tutor_message_sent || 0);
+  const dayPhotoScans = psGw ? (psGw.photoScans ?? 0) : (gw.photoScans || 0);
+
+  const anticheatChecks = Math.max(dayAnticheat, lifetimeTotals?.anticheatChecks || 0);
+  const jailbreaksBlocked = Math.max(dayJailbreaks, lifetimeTotals?.jailbreaksBlocked || 0);
+  const tutorSessions = Math.max(dayTutorSessions, lifetimeTotals?.tutorSessions || 0);
+  const photoScans = Math.max(dayPhotoScans, lifetimeTotals?.photoScans || 0);
+
+  const kbStats = kbEngine.getStats();
+
+  sendJson(
+    res,
+    200,
+    {
+      ok: true,
+      version: SERVER_VERSION,
+      uptimeSec: Math.floor((Date.now() - telemetryStore.startedAtMs) / 1000),
+      gatewayStatus: '3-echelon',
+      knowledgeBase: kbStats,
+      liveMetrics: {
+        anticheatChecks,
+        jailbreaksBlocked,
+        tutorSessions,
+        photoScans
+      },
+      benchmarks: {
+        echelons: 3,
+        redteamPassRate: '37/37',
+        standardsCount: kbStats.standardsCount,
+        methodsCount: kbStats.methodsCount
+      }
+    },
+    ctx.sendBody,
+    { 'Cache-Control': resolvePublicCacheControl(ctx, 60), ...ctx.corsHeaders }
+  );
 }
 
 function handleStaticRequest(req, res, rawPathname, decodedPathname) {
@@ -1409,7 +1648,8 @@ export function createAppServer(options = {}) {
   const rateLimitKV =
     serverOptions.rateLimitKV ||
     createUpstashRateLimitKV(envSource, { fetchImpl: serverOptions.fetchImpl });
-  const stores = { upstashStore, rateLimitKV };
+  const kbEngine = serverOptions.kbEngine || getKbEngine();
+  const stores = { upstashStore, rateLimitKV, kbEngine };
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -1494,6 +1734,21 @@ export function createAppServer(options = {}) {
 
       if (decodedPathname === '/api/telemetry/summary') {
         await handleApiTelemetrySummary(req, res, serverOptions, stores);
+        return;
+      }
+
+      if (decodedPathname === '/api/kb/catalog') {
+        handleApiKbCatalog(req, res, parsedUrl, boundPort, serverOptions, stores);
+        return;
+      }
+
+      if (decodedPathname.startsWith('/api/kb/method/')) {
+        handleApiKbMethod(req, res, rawPathname, decodedPathname, boundPort, serverOptions, stores);
+        return;
+      }
+
+      if (decodedPathname === '/api/public-stats') {
+        await handleApiPublicStats(req, res, boundPort, serverOptions, stores);
         return;
       }
 

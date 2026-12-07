@@ -22,6 +22,45 @@
     quest_tutor_topic: 40,
     quest_exam_run: 50
   };
+  var SAFE_STANDARD_IDS = [
+    'auto',
+    'ua_nmt_nush',
+    'sg_math_cpa',
+    'cefr_a1_c2',
+    'ib_diploma',
+    'us_ap_sat_cc',
+    'uk_gcse_alevel',
+    'de_abitur_goethe',
+    'pl_matura_cke',
+    'fi_fncc',
+    'fr_bac_delf',
+    'es_ebau_dele',
+    'cn_gaokao_hsk',
+    'jp_mext',
+    'kr_csat',
+    'ca_ossd',
+    'ch_matura',
+    'nl_vwo',
+    'it_esame',
+    'ee_riigieksamid',
+    'cambridge_igcse'
+  ];
+
+  function normalizePreferredStandardId(rawId) {
+    var clean = String(rawId || '').trim().toLowerCase();
+    if (SAFE_STANDARD_IDS.indexOf(clean) !== -1) {
+      return clean;
+    }
+    return 'auto';
+  }
+
+  function normalizePreferredMethodId(rawId) {
+    var clean = String(rawId || '').trim().toLowerCase();
+    if (!clean || clean === 'auto' || clean === 'none') {
+      return null;
+    }
+    return /^[a-z0-9_-]{2,80}$/.test(clean) ? clean : null;
+  }
 
   /* ------------------------------------------------------------------ */
   /* StrictUI Primitives (Strict React.createElement only)              */
@@ -679,6 +718,8 @@
       },
       paymentStatus: null,
       demoNmtAvailable: true,
+      preferredStandardId: 'auto',
+      preferredMethodId: null,
       deviceId: getOrCreateDeviceId(),
       toast: null,
 
@@ -765,6 +806,8 @@
         gradeBand: 'nmt-200',
         cefrLevel: 'B1',
         personaId: 'socratic',
+        preferredStandardId: 'auto',
+        preferredMethodId: null,
         topicTitle: 'Логарифмічні та показникові рівняння (ОДЗ)',
         promptText: '',
         notes: '',
@@ -876,6 +919,12 @@
       };
     }
     base.demoNmtAvailable = raw.demoNmtAvailable !== undefined ? Boolean(raw.demoNmtAvailable) : true;
+    base.preferredStandardId = normalizePreferredStandardId(
+      raw.preferredStandardId || (raw.tutorDraft && raw.tutorDraft.preferredStandardId)
+    );
+    base.preferredMethodId = normalizePreferredMethodId(
+      raw.preferredMethodId || (raw.tutorDraft && raw.tutorDraft.preferredMethodId)
+    );
     base.deviceId = raw.deviceId ? String(raw.deviceId) : getOrCreateDeviceId();
 
     if (raw.legalConsent && typeof raw.legalConsent === 'object') {
@@ -935,6 +984,8 @@
     if (raw.tutorDraft && typeof raw.tutorDraft === 'object') {
       base.tutorDraft = Object.assign({}, base.tutorDraft, raw.tutorDraft);
     }
+    base.tutorDraft.preferredStandardId = base.preferredStandardId;
+    base.tutorDraft.preferredMethodId = base.preferredMethodId;
     if (Array.isArray(raw.children) && raw.children.length > 0) {
       base.children = raw.children;
     }
@@ -1016,6 +1067,8 @@
         photoScansDateKey: nextState.photoScansDateKey || getTodayDateKey(),
         aiQuota: nextState.aiQuota || { dateKey: getTodayDateKey(), usedToday: 0 },
         demoNmtAvailable: nextState.demoNmtAvailable !== false,
+        preferredStandardId: normalizePreferredStandardId(nextState.preferredStandardId),
+        preferredMethodId: normalizePreferredMethodId(nextState.preferredMethodId),
         deviceId: nextState.deviceId || getOrCreateDeviceId(),
         legalConsent: nextState.legalConsent || {
           accepted: false,
@@ -1310,8 +1363,32 @@
         var paymentParam = urlParams ? String(urlParams.get('payment') || '').trim().toLowerCase() : '';
         var invoiceParam = urlParams ? String(urlParams.get('invoiceId') || '').trim() : '';
         var orderIdParam = urlParams ? String(urlParams.get('orderId') || '').trim() : '';
+        var standardParam = urlParams ? String(urlParams.get('standard') || '').trim().toLowerCase() : '';
+        var methodParam = urlParams ? String(urlParams.get('method') || '').trim().toLowerCase() : '';
 
         function applyBootUrlParams(draft, userObj) {
+          if (standardParam) {
+            var resolvedStd = normalizePreferredStandardId(standardParam);
+            draft.preferredStandardId = resolvedStd;
+            if (draft.tutorDraft && typeof draft.tutorDraft === 'object') {
+              draft.tutorDraft.preferredStandardId = resolvedStd;
+            }
+          }
+          if (methodParam) {
+            if (!standardParam && SAFE_STANDARD_IDS.indexOf(methodParam) !== -1) {
+              draft.preferredStandardId = methodParam;
+              if (draft.tutorDraft && typeof draft.tutorDraft === 'object') {
+                draft.tutorDraft.preferredStandardId = methodParam;
+              }
+            }
+            var resolvedMethod = normalizePreferredMethodId(methodParam);
+            if (resolvedMethod) {
+              draft.preferredMethodId = resolvedMethod;
+              if (draft.tutorDraft && typeof draft.tutorDraft === 'object') {
+                draft.tutorDraft.preferredMethodId = resolvedMethod;
+              }
+            }
+          }
           if (tierParam || seatsParam || cycleParam) {
             var resolvedPlan = resolveSkuDetails(
               seatsParam || (draft.planSelection && draft.planSelection.seats) || 'individual',
@@ -1531,6 +1608,20 @@
       return nextTab;
     }
 
+    function setPreferredStandardId(id) {
+      var nextStd = normalizePreferredStandardId(id);
+      commit(function (draft) {
+        draft.preferredStandardId = nextStd;
+        draft.preferredMethodId = null;
+        if (draft.tutorDraft && typeof draft.tutorDraft === 'object') {
+          draft.tutorDraft.preferredStandardId = nextStd;
+          draft.tutorDraft.preferredMethodId = null;
+        }
+        return draft;
+      });
+      return nextStd;
+    }
+
     function setControlSubTab(sub) {
       var nextSub = sub === 'parent' ? 'parent' : 'wallet';
       commit(function (draft) {
@@ -1603,11 +1694,20 @@
     }
 
     function getTutorRequestContext() {
-      var ent = resolveActiveEntitlement(getState());
+      var current = getState();
+      var ent = resolveActiveEntitlement(current);
+      var preferredStandardId = normalizePreferredStandardId(
+        current.preferredStandardId || (current.tutorDraft && current.tutorDraft.preferredStandardId)
+      );
+      var preferredMethodId = normalizePreferredMethodId(
+        current.preferredMethodId || (current.tutorDraft && current.tutorDraft.preferredMethodId)
+      );
       return {
         tier: ent.tier,
         seatType: ent.seatType,
-        familyId: ent.familyId
+        familyId: ent.familyId,
+        preferredStandardId: preferredStandardId,
+        preferredMethodId: preferredMethodId
       };
     }
 
@@ -1648,6 +1748,8 @@
         tier: ctx.tier,
         seatType: ctx.seatType,
         familyId: ctx.familyId,
+        preferredStandardId: (params && params.preferredStandardId) || ctx.preferredStandardId,
+        preferredMethodId: (params && params.preferredMethodId) || ctx.preferredMethodId,
         quotaRemaining: quota.remaining,
         quotaDailyLimit: quota.dailyLimit
       });
@@ -3155,6 +3257,7 @@
       toggleTheme: toggleTheme,
       setDeviceMode: setDeviceMode,
       setActiveTab: setActiveTab,
+      setPreferredStandardId: setPreferredStandardId,
       setControlSubTab: setControlSubTab,
       setOnboardingStep: setOnboardingStep,
       enterDemoMode: enterDemoMode,

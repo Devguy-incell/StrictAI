@@ -8,7 +8,19 @@
       "firebase.json",
       "**/.*",
       "**/node_modules/**",
-      "server/**"
+      "server/**",
+      "kb/**",
+      "worker/**",
+      "tests/**",
+      "docs/**",
+      "android/**",
+      "server.mjs",
+      "package.json",
+      "package-lock.json",
+      "firestore.rules",
+      "render.yaml",
+      "capacitor.config.json",
+      "ARCHITECTURE.md"
     ],
     "redirects": [
       {
