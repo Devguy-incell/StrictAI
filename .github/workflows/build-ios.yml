@@ -1,0 +1,188 @@
+name: Build & Release iOS IPA (Unsigned)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (e.g. v3.7.0) to publish to GitHub Releases'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios-ipa:
+    name: Build Capacitor iOS Unsigned IPA
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Syntax check
+        run: npm run check:syntax
+
+      - name: Ensure Capacitor iOS platform
+        run: |
+          set -euo pipefail
+          if ! node -e "require.resolve('@capacitor/ios')" 2>/dev/null; then
+            npm install --no-save @capacitor/ios@^7.6.11
+          fi
+          if [ ! -d ios/App ]; then
+            npx cap add ios
+          fi
+
+      - name: Sync Capacitor iOS assets
+        run: npx cap sync ios
+
+      - name: Apply StrictAI Panda icon to iOS AppIcon asset set
+        run: |
+          set -euo pipefail
+          APPICON_DIR="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+          SRC_ICON="app/assets/apple-touch-icon.png"
+          if [ -d "${APPICON_DIR}" ] && [ -f "${SRC_ICON}" ]; then
+            python3 - "${APPICON_DIR}" "${SRC_ICON}" <<'PY'
+          import json
+          import os
+          import subprocess
+          import sys
+
+          appicon_dir, src_icon = sys.argv[1], sys.argv[2]
+          contents_path = os.path.join(appicon_dir, "Contents.json")
+          targets = []
+
+          if os.path.isfile(contents_path):
+              with open(contents_path, "r", encoding="utf-8") as fh:
+                  data = json.load(fh)
+              changed = False
+              for entry in data.get("images", []):
+                  size_str = str(entry.get("size", "1024x1024"))
+                  scale_str = str(entry.get("scale", "1x"))
+                  try:
+                      base_px = float(size_str.split("x")[0])
+                  except ValueError:
+                      base_px = 1024.0
+                  try:
+                      scale_num = float(scale_str.rstrip("x") or "1")
+                  except ValueError:
+                      scale_num = 1.0
+                  px = max(16, int(round(base_px * scale_num)))
+                  fname = entry.get("filename")
+                  if not fname:
+                      fname = f"AppIcon-{px}.png"
+                      entry["filename"] = fname
+                      changed = True
+                  targets.append((os.path.join(appicon_dir, fname), px))
+              if changed:
+                  with open(contents_path, "w", encoding="utf-8") as fh:
+                      json.dump(data, fh, indent=2)
+                      fh.write("\n")
+
+          if not targets:
+              for fname in os.listdir(appicon_dir):
+                  if fname.lower().endswith(".png"):
+                      targets.append((os.path.join(appicon_dir, fname), 1024))
+
+          seen = set()
+          for dest_path, px in targets:
+              if dest_path in seen:
+                  continue
+              seen.add(dest_path)
+              subprocess.run(
+                  ["sips", "-s", "format", "png", "-z", str(px), str(px), src_icon, "--out", dest_path],
+                  check=True,
+                  stdout=subprocess.DEVNULL,
+              )
+          PY
+          fi
+
+      - name: Verify CocoaPods and build unsigned .app
+        run: |
+          set -euo pipefail
+          pod --version
+          if [ -f ios/App/Podfile ] && [ ! -d ios/App/Pods ]; then
+            (cd ios/App && pod install --repo-update)
+          fi
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "${PWD}/build-ios" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned IPA and SHA-256 checksum
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          RAW_TAG=""
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            RAW_TAG="${GITHUB_REF_NAME}"
+          elif [ -n "${INPUT_RELEASE_TAG}" ]; then
+            RAW_TAG="${INPUT_RELEASE_TAG}"
+          fi
+
+          VERSION="${RAW_TAG#v}"
+          if [ -z "${VERSION}" ]; then
+            VERSION="$(node -p "require('./package.json').version")"
+          fi
+
+          APP_BUNDLE=""
+          for candidate in "build-ios/Build/Products/Release-iphoneos/App.app" "build-ios/App.app" "ios/App/build-ios/App.app"; do
+            if [ -d "${candidate}" ]; then
+              APP_BUNDLE="${candidate}"
+              break
+            fi
+          done
+          if [ -z "${APP_BUNDLE}" ]; then
+            APP_BUNDLE="$(find . -maxdepth 4 -name 'App.app' -type d | head -n 1 || true)"
+          fi
+          if [ -z "${APP_BUNDLE}" ] || [ ! -d "${APP_BUNDLE}" ]; then
+            echo "Error: App.app bundle not found after xcodebuild" >&2
+            exit 1
+          fi
+
+          IPA_NAME="StrictAI-v${VERSION}-ios-unsigned.ipa"
+          mkdir -p dist tmp-ipa/Payload
+          cp -R "${APP_BUNDLE}" tmp-ipa/Payload/App.app
+          (cd tmp-ipa && zip -qry "../dist/${IPA_NAME}" Payload)
+          rm -rf tmp-ipa
+          (cd dist && shasum -a 256 "${IPA_NAME}" > "${IPA_NAME}.sha256")
+          ls -lh dist/
+          cat "dist/${IPA_NAME}.sha256"
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StrictAI-ios-ipa
+          path: |
+            dist/*.ipa
+            dist/*.sha256
+
+      - name: Publish to GitHub Releases
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          name: StrictAI ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          generate_release_notes: true
+          files: |
+            dist/*.ipa
+            dist/*.sha256

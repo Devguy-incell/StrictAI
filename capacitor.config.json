@@ -4,6 +4,7 @@
   "webDir": "app",
   "server": {
     "androidScheme": "https",
+    "iosScheme": "capacitor",
     "allowNavigation": [
       "*.firebaseapp.com",
       "*.googleapis.com",
@@ -18,6 +19,11 @@
     "backgroundColor": "#F6F6F7",
     "captureInput": true,
     "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "preferredContentMode": "mobile",
+    "backgroundColor": "#F6F6F7"
   },
   "plugins": {
     "StatusBar": {

@@ -70,7 +70,13 @@
   }
 
   function detectPlatform() {
-    return hasWindow() && window.Capacitor ? 'android_apk' : 'web_pwa';
+    if (hasWindow() && window.Capacitor) {
+      var capPlatform = typeof window.Capacitor.getPlatform === 'function'
+        ? window.Capacitor.getPlatform()
+        : '';
+      return capPlatform === 'ios' ? 'ios_ipa' : 'android_apk';
+    }
+    return 'web_pwa';
   }
 
   function resolveTelemetryUrl() {

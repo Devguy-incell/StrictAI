@@ -84,11 +84,11 @@ test('2. POST /api/telemetry validation, PII rejection, payload limit (413) & CO
   const sid = 'sess_telemetry_test_01';
 
   try {
-    for (const ev of ['landing_view', 'cta_open_app', 'app_boot', 'api_cold_start_ms', 'client_error']) {
+    for (const ev of ['landing_view', 'cta_open_app', 'ios_cta_click', 'app_boot', 'api_cold_start_ms', 'client_error']) {
       assert.equal(ALLOWED_TELEMETRY_EVENTS.has(ev), true, `Missing ${ev} in ALLOWED_TELEMETRY_EVENTS`);
     }
 
-    // 2a. Valid batch of 5 events
+    // 2a. Valid batch of 6 events (including ios_cta_click + ios_ipa platform)
     const validRes = await fetch(`${app.baseUrl}/api/telemetry`, {
       method: 'POST',
       headers: {
@@ -99,6 +99,7 @@ test('2. POST /api/telemetry validation, PII rejection, payload limit (413) & CO
         events: [
           { event: 'landing_view', platform: 'web_landing', sessionId: sid, props: { path: '/', theme: 'light' } },
           { event: 'cta_open_app', platform: 'web_landing', sessionId: sid, props: { source: 'hero' } },
+          { event: 'ios_cta_click', platform: 'ios_ipa', sessionId: sid, props: { source: 'ios_hero_safari' } },
           { event: 'app_boot', platform: 'web_pwa', sessionId: sid, props: { demoParam: true } },
           { event: 'api_cold_start_ms', platform: 'web_pwa', sessionId: sid, props: { endpoint: 'health', durationMs: 140 } },
           { event: 'client_error', platform: 'web_pwa', sessionId: sid, props: { source: 'app-main.js', message: 'TestError' } }
@@ -107,7 +108,7 @@ test('2. POST /api/telemetry validation, PII rejection, payload limit (413) & CO
     });
     assert.equal(validRes.status, 200);
     const validJson = await validRes.json();
-    assert.deepEqual(validJson, { ok: true, accepted: 5 });
+    assert.deepEqual(validJson, { ok: true, accepted: 6 });
 
     // 2b. Unknown event name -> 400
     const badEventRes = await fetch(`${app.baseUrl}/api/telemetry`, {
@@ -233,6 +234,7 @@ test('3. GET /api/telemetry/summary fail-closed auth & aggregated metrics', asyn
     assert.equal(summary.ok, true);
     assert.ok(summary.uniqueSessions >= 1, `Expected uniqueSessions >= 1, got ${summary.uniqueSessions}`);
     assert.ok(summary.funnel.landing_view >= 1, `Expected funnel.landing_view >= 1, got ${summary.funnel.landing_view}`);
+    assert.equal(typeof summary.platforms.ios_ipa, 'number', 'Expected platforms.ios_ipa in summary');
     assert.equal(typeof summary.aiGateway, 'object');
     assert.ok(summary.aiGateway !== null);
     assert.equal(summary.coldStartAvgMs, 220);

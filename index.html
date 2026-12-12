@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#F6F6F7" />
   <title>StrictAI — ШІ-репетитор, який вчить думати, а не списувати</title>
-  <meta name="description" content="Персональний ШІ-репетитор до НМТ із 3-ешелонним античитом, 100 світовими методиками навчання та сімейним контролем. Пройдіть 3-хвилинний пробник без реєстрації." />
+  <meta name="description" content="Персональний ШІ-репетитор до НМТ, який не дає списати: веде підказками до розуміння за 100 методиками навчання та тренує у захищеному режимі тесту. Спробуйте пробник за 2 хв без реєстрації." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2309090B' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z'/%3E%3Cpath d='M8.5 11.2H9.6M14.4 11.2H15.5'/%3E%3Cpath d='M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z'/%3E%3Cpath d='M12 15.6V17'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./css/landing.css" />
+  <link rel="stylesheet" href="./css/theme-studio.css" />
 </head>
 <body>
   <header class="sl-header">
@@ -26,11 +27,13 @@
 
       <nav class="sl-nav" aria-label="Швидка навігація">
         <a href="#tab-samples" data-jump-tab="samples">Пробники</a>
-        <a href="#tab-stats" data-jump-tab="stats">Статистика та ROI</a>
+        <a href="#tab-stats" data-jump-tab="stats">Результати</a>
         <a href="#tab-kb" data-jump-tab="kb">100 методик</a>
-        <a href="#tab-parents" data-jump-tab="parents">Family Hub</a>
+        <a href="#tab-parents" data-jump-tab="parents">Для батьків</a>
+        <a href="#tab-about" data-jump-tab="about">Про компанію</a>
         <a href="#tab-pricing" data-jump-tab="pricing">Тарифи</a>
-        <a href="https://github.com/Devguy-incell/StrictAI/releases/latest" target="_blank" rel="noopener noreferrer" data-cta-source="nav">Android APK</a>
+        <a href="/download/strictai.apk" download="StrictAI.apk" data-apk-download="true" data-cta-source="nav">Android</a>
+        <a href="/ios" data-cta-source="nav_ios">iPhone / iPad</a>
       </nav>
 
       <div class="sl-header-actions">
@@ -48,7 +51,7 @@
           </span>
         </button>
         <a href="/app/?demo=1" class="sl-btn sl-btn-primary sl-btn-sm" data-cta-source="header">
-          <span>Відкрити у браузері</span>
+          <span>Відкрити додаток</span>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12H19M13 6L19 12L13 18"/>
           </svg>
@@ -57,7 +60,7 @@
     </div>
   </header>
 
-  <!-- Sticky 6-Tab Portal Navigation Bar -->
+  <!-- Sticky 7-Tab Portal Navigation Bar -->
   <nav class="sl-portal-nav" aria-label="Портал StrictAI">
     <div class="sl-container">
       <div class="sl-portal-tablist" role="tablist" aria-label="Розділи порталу StrictAI">
@@ -68,21 +71,21 @@
             <rect x="3" y="14" width="7" height="7" rx="1.5"/>
             <rect x="14" y="14" width="7" height="7" rx="1.5"/>
           </svg>
-          <span>Огляд / Як це працює</span>
+          <span>Огляд</span>
         </button>
 
         <button type="button" class="sl-portal-tab" role="tab" id="portal-tab-btn-samples" aria-selected="false" aria-controls="tab-samples" data-portal-tab="samples">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polygon points="6 4 20 12 6 20 6 4"/>
           </svg>
-          <span>Пробники (Live Demo)</span>
+          <span>Пробники</span>
         </button>
 
         <button type="button" class="sl-portal-tab" role="tab" id="portal-tab-btn-stats" aria-selected="false" aria-controls="tab-stats" data-portal-tab="stats">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 20V14M10 20V8M16 20V11M22 20V4"/>
           </svg>
-          <span>Статистика та Результати</span>
+          <span>Результати</span>
         </button>
 
         <button type="button" class="sl-portal-tab" role="tab" id="portal-tab-btn-kb" aria-selected="false" aria-controls="tab-kb" data-portal-tab="kb">
@@ -90,7 +93,7 @@
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
             <path d="M6.5 2H20V22H6.5A2.5 2.5 0 0 1 4 19.5V4.5A2.5 2.5 0 0 1 6.5 2Z"/>
           </svg>
-          <span>Програми та База методик</span>
+          <span>Програми та методики</span>
         </button>
 
         <button type="button" class="sl-portal-tab" role="tab" id="portal-tab-btn-parents" aria-selected="false" aria-controls="tab-parents" data-portal-tab="parents">
@@ -98,7 +101,16 @@
             <path d="M12 2.75L4.5 5.8V11.6C4.5 16.4 7.7 20.2 12 21.5C16.3 20.2 19.5 16.4 19.5 11.6V5.8L12 2.75Z"/>
             <path d="M9 12.2L11 14.2L15.2 9.8"/>
           </svg>
-          <span>Для батьків (Family Hub)</span>
+          <span>Для батьків</span>
+        </button>
+
+        <button type="button" class="sl-portal-tab" role="tab" id="portal-tab-btn-about" aria-selected="false" aria-controls="tab-about" data-portal-tab="about">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.25"/>
+            <path d="M12 10.5V16"/>
+            <path d="M12 7.5H12.01"/>
+          </svg>
+          <span>Про компанію StrictAI</span>
         </button>
 
         <button type="button" class="sl-portal-tab" role="tab" id="portal-tab-btn-pricing" aria-selected="false" aria-controls="tab-pricing" data-portal-tab="pricing">
@@ -107,7 +119,7 @@
             <path d="M2.5 9.5H21.5"/>
             <path d="M6.5 14.5H10.5"/>
           </svg>
-          <span>Ціни (StrictPass) + FAQ</span>
+          <span>Ціни + FAQ</span>
         </button>
       </div>
     </div>
@@ -115,7 +127,7 @@
 
   <main id="top">
     <!-- ====================================================================
-         TAB 1: ОГЛЯД / ЯК ЦЕ ПРАЦЮЄ
+         TAB 1: ОГЛЯД
          ==================================================================== -->
     <div id="tab-overview" class="sl-tab-panel is-active" role="tabpanel" aria-labelledby="portal-tab-btn-overview">
       <section class="sl-hero">
@@ -126,7 +138,7 @@
                 <path d="M12 2.75L4.5 5.8V11.6C4.5 16.4 7.7 20.2 12 21.5C16.3 20.2 19.5 16.4 19.5 11.6V5.8L12 2.75Z"/>
                 <path d="M8.8 12.2L11 14.4L15.4 9.8"/>
               </svg>
-              <span>НМТ 2026 · 3-ЕШЕЛОННИЙ ЗАХИСТ · 100 МЕТОДИК · PWA + ANDROID</span>
+              <span>ПІДГОТОВКА ДО НМТ ТА ШКІЛЬНИХ ПРЕДМЕТІВ · ВЕБ, ANDROID І IPHONE</span>
             </span>
 
             <h1 class="sl-hero-title">
@@ -134,29 +146,34 @@
             </h1>
 
             <p class="sl-hero-lead">
-              Звичайний чат-бот розв’яже тест замість учня і створить небезпечну ілюзію готовності до першого реального НМТ. StrictAI блокує джейлбрейки на сервері, веде Сократівськими кроками за 20 світовими стандартами та фіксує чесність виконання на захищеному Anti-OCR Canvas.
+              Звичайний чат-бот розв’язує задачу замість школяра і створює небезпечну ілюзію знань до першого реального іспиту. StrictAI веде учня навідними кроками за перевіреними навчальними методиками і тренує у захищеному режимі тесту, як на реальному НМТ.
             </p>
 
             <div class="sl-cta-group">
               <a href="#tab-samples" class="sl-btn sl-btn-primary sl-btn-lg" data-jump-tab="samples" data-cta-source="hero_sample">
-                <span>Пройти 3-хвилинний пробник</span>
+                <span>Спробувати пробник за 2 хв</span>
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polygon points="6 4 20 12 6 20 6 4"/>
                 </svg>
               </a>
               <a href="/app/?demo=1" class="sl-btn sl-btn-secondary sl-btn-lg" data-cta-source="hero">
-                <span>Відкрити Web App</span>
+                <span>Відкрити додаток</span>
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M5 12H19M13 6L19 12L13 18"/>
                 </svg>
               </a>
-              <a href="https://github.com/Devguy-incell/StrictAI/releases/latest" target="_blank" rel="noopener noreferrer" class="sl-btn sl-btn-secondary sl-btn-lg" data-cta-source="hero">
+              <a href="/download/strictai.apk" download="StrictAI.apk" data-apk-download="true" class="sl-btn sl-btn-secondary sl-btn-lg" data-cta-source="hero">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M12 3V15M7 10L12 15L17 10"/>
                   <path d="M4 17V19A2 2 0 0 0 6 21H18A2 2 0 0 0 20 19V17"/>
                 </svg>
-                <span>Завантажити Android APK</span>
+                <span>Завантажити на Android</span>
               </a>
+            </div>
+
+            <div class="sl-hero-ios-bar">
+              <span>Користуєтеся iPhone чи iPad?</span>
+              <a href="/ios" class="sl-hero-ios-link" data-cta-source="hero_ios">Встановлення на iPhone / iPad без App Store</a>
             </div>
 
             <p class="sl-cta-note">
@@ -164,30 +181,30 @@
                 <circle cx="12" cy="12" r="9.25"/>
                 <path d="M12 8V12.5L15 14.5"/>
               </svg>
-              <span>Без прив’язки картки: у браузері одразу відкривається безкоштовний пробник НМТ, перевірка фото та 8 Сократівських запитів ШІ.</span>
+              <span>Без реєстрації та прив’язки картки. Одразу доступні міні-пробник НМТ, перевірка фото зошита та 8 запитань до репетитора.</span>
             </p>
 
             <div class="sl-spec-strip">
               <div class="sl-spec-cell">
-                <span class="sl-spec-val">3 ешелони</span>
-                <span class="sl-spec-lbl">Серверний щит + Anti-OCR Canvas</span>
+                <span class="sl-spec-val">Не дає списати</span>
+                <span class="sl-spec-lbl">ШІ не видає готову відповідь, а веде підказками до розуміння</span>
               </div>
               <div class="sl-spec-cell">
-                <span class="sl-spec-val">20 / 100</span>
-                <span class="sl-spec-lbl">Світових стандартів і методик</span>
+                <span class="sl-spec-val">20 програм · 100 методик</span>
+                <span class="sl-spec-lbl">Український НМТ і провідні міжнародні підходи</span>
               </div>
               <div class="sl-spec-cell">
-                <span class="sl-spec-val">17:00</span>
-                <span class="sl-spec-lbl">Батьківський контракт і PIN-замок</span>
+                <span class="sl-spec-val">Звіт о 17:00</span>
+                <span class="sl-spec-lbl">Щоденний огляд прогресу та захист правил PIN-кодом</span>
               </div>
             </div>
           </div>
 
-          <!-- Hero Right Column: 3D Metallic StrictPass Hardware Showcase -->
+          <!-- Hero Right Column: StrictPass Card Showcase -->
           <div class="sl-preview-card">
             <div class="sl-preview-bar">
-              <span class="sl-axis-label" style="margin:0;">STRICTPASS HARDWARE KEY</span>
-              <span class="sl-badge sl-badge-ok sl-mono">3D TILT · 18 SKU</span>
+              <span class="sl-axis-label" style="margin:0;">КАРТКА ДОСТУПУ STRICTPASS</span>
+              <span class="sl-badge sl-badge-ok">Для 1 учня або родини</span>
             </div>
             <div class="sl-preview-body">
               <div class="sl-pass-stage">
@@ -199,7 +216,7 @@
 
                 <div class="sl-pass-3d-wrap">
                   <div class="sl-pass-3d-card">
-                    <img id="sl-hero-card-img" src="./app/assets/strictpass/StrictPass_Single_Monthly.webp" alt="StrictPass металева картка доступу" />
+                    <img id="sl-hero-card-img" src="./app/assets/strictpass/StrictPass_Single_Monthly.webp" alt="Картка доступу StrictPass" />
                     <div class="sl-pass-glare"></div>
                   </div>
                 </div>
@@ -207,32 +224,113 @@
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                   <div>
                     <strong id="sl-hero-card-name" style="display:block;font-size:15px;">StrictPass</strong>
-                    <span id="sl-hero-card-sub" style="font-size:12.5px;color:var(--ink-muted);">Базовий металевий ключ · Алюміній</span>
+                    <span id="sl-hero-card-sub" style="font-size:12.5px;color:var(--ink-muted);">Щоденний репетитор і перевірка ДЗ по фото</span>
                   </div>
                   <span id="sl-hero-card-badge" class="sl-badge">Від 749 грн/міс</span>
                 </div>
 
                 <div class="sl-flow-meta-grid" style="margin-top:4px;grid-template-columns:repeat(2,minmax(0,1fr));">
                   <div class="sl-flow-mini">
-                    <span class="sl-flow-mini-lbl">Ешелон 1–2</span>
-                    <span class="sl-flow-mini-val">Детермінований щит і Guardrail-класифікатор</span>
+                    <span class="sl-flow-mini-lbl">Як працює навчання</span>
+                    <span class="sl-flow-mini-val">Розбирає задачу покроково та зупиняється в точці помилки учня</span>
                   </div>
                   <div class="sl-flow-mini">
-                    <span class="sl-flow-mini-lbl">Ешелон 3 + Canvas</span>
-                    <span class="sl-flow-mini-val">KB-RAG репетитор, пост-фільтр і Anti-OCR</span>
+                    <span class="sl-flow-mini-lbl">Режим іспиту</span>
+                    <span class="sl-flow-mini-val">Захищений режим тесту, як на реальному НМТ, без копіювання умов</span>
                   </div>
                 </div>
 
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                   <button type="button" class="sl-btn sl-btn-primary sl-btn-sm" style="flex:1 1 160px;" data-jump-tab="samples">
-                    <span>Перевірити у пісочниці</span>
+                    <span>Спробувати пробник за 2 хв</span>
                   </button>
                   <button type="button" class="sl-btn sl-btn-secondary sl-btn-sm" style="flex:1 1 140px;" data-jump-tab="pricing">
-                    <span>Порівняти 18 тарифів</span>
+                    <span>Переглянути тарифи</span>
                   </button>
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Cross-Platform Showcase Block (Web, Android APK, iPhone / iPad) -->
+      <section id="cross-platform" class="sl-section">
+        <div class="sl-container">
+          <div class="sl-section-head">
+            <span class="sl-eyebrow">ДОСТУП ІЗ БУДЬ-ЯКОГО ПРИСТРОЮ</span>
+            <h2 class="sl-section-title">Один акаунт — Web, Android APK та iPhone без App Store</h2>
+            <p class="sl-section-sub">
+              Почніть заняття з ноутбука у браузері або встановіть додаток на смартфон і планшет — прогрес та карта прогалин синхронізуються автоматично.
+            </p>
+          </div>
+
+          <div class="sl-grid-3 sl-platform-grid">
+            <article class="sl-card sl-platform-card">
+              <div>
+                <div class="sl-card-icon">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="12" rx="2"/>
+                    <path d="M8 20H16M12 16V20"/>
+                  </svg>
+                </div>
+                <h3>Веб та Chrome / Safari</h3>
+                <p>
+                  Миттєвий старт на комп’ютері, ноутбуці чи планшеті без встановлення програм — відкривається прямо у вкладці браузера.
+                </p>
+              </div>
+              <a href="/app/?demo=1" class="sl-btn sl-btn-primary sl-btn-sm sl-platform-cta" data-cta-source="overview_platform_web">
+                <span>Відкрити у браузері</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12H19M13 6L19 12L13 18"/>
+                </svg>
+              </a>
+            </article>
+
+            <article class="sl-card sl-platform-card">
+              <div>
+                <div class="sl-card-icon">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="6" y="2.5" width="12" height="19" rx="2.5"/>
+                    <path d="M12 7V13M9.5 10.5L12 13L14.5 10.5"/>
+                    <path d="M10 17.5H14"/>
+                  </svg>
+                </div>
+                <h3>Android APK</h3>
+                <p>
+                  Пряме встановлення на смартфон Android: швидкий запуск із робочого екрана, перевірка зошита по фото та тренажер НМТ.
+                </p>
+              </div>
+              <a href="/download/strictai.apk" download="StrictAI.apk" data-apk-download="true" class="sl-btn sl-btn-secondary sl-btn-sm sl-platform-cta" data-cta-source="overview_platform_apk">
+                <span>Завантажити APK</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3V15M7 10L12 15L17 10"/>
+                  <path d="M4 17V19A2 2 0 0 0 6 21H18A2 2 0 0 0 20 19V17"/>
+                </svg>
+              </a>
+            </article>
+
+            <article class="sl-card sl-platform-card">
+              <div>
+                <div class="sl-card-icon">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="6" y="2.5" width="12" height="19" rx="2.8"/>
+                    <path d="M10 5.2H14"/>
+                    <path d="M10.5 18.2H13.5"/>
+                  </svg>
+                </div>
+                <h3>iPhone та iPad без App Store</h3>
+                <p>
+                  Встановлення на весь екран за 15 секунд через Safari «На Початковий екран» або нативний файл для AltStore / SideStore.
+                </p>
+              </div>
+              <a href="/ios" class="sl-btn sl-btn-secondary sl-btn-sm sl-platform-cta" data-cta-source="overview_platform_ios">
+                <span>Встановити на iPhone</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12H19M13 6L19 12L13 18"/>
+                </svg>
+              </a>
+            </article>
           </div>
         </div>
       </section>
@@ -242,9 +340,9 @@
         <div class="sl-container">
           <div class="sl-section-head">
             <span class="sl-eyebrow">ЧЕСНЕ ПОРІВНЯННЯ ФОРМАТІВ</span>
-            <h2 class="sl-section-title">StrictAI vs Звичайний ChatGPT vs Живий репетитор</h2>
+            <h2 class="sl-section-title">StrictAI, звичайний ChatGPT чи живий репетитор</h2>
             <p class="sl-section-sub">
-              Без маркетингових прикрас: де кожен формат виграє, а де має об’єктивні межі.
+              Чесне порівняння трьох способів підготовки, щоб обрати оптимальний для вашої родини.
             </p>
           </div>
 
@@ -254,46 +352,46 @@
                 <tr>
                   <th>Критерій</th>
                   <th class="is-highlight">StrictAI (StrictPass)</th>
-                  <th>Звичайний ChatGPT / LLM</th>
+                  <th>Звичайний ChatGPT</th>
                   <th>Живий репетитор</th>
                 </tr>
               </thead>
               <tbody>
                 <tr>
-                  <td data-col="Критерій"><strong>Ціна на місяць</strong></td>
-                  <td data-col="StrictAI" class="is-highlight">749 – 1 599 грн/міс (від 500 грн/міс на рік; Family на 2–4 дітей)</td>
-                  <td data-col="Звичайний ChatGPT">~840 грн/міс ($20 Plus) або безкоштовно з жорсткими лімітами</td>
-                  <td data-col="Живий репетитор">4 800 – 12 800 грн/міс (3 заняття/тиж. по 400–800 грн)</td>
+                  <td data-col="Критерій"><strong>Вартість на місяць</strong></td>
+                  <td data-col="StrictAI" class="is-highlight">749 – 1 599 грн/міс (від 500 грн/міс за річним планом; сімейний доступ на 2–4 дітей)</td>
+                  <td data-col="Звичайний ChatGPT">~840 грн/міс ($20 Plus) або безкоштовно з лімітами</td>
+                  <td data-col="Живий репетитор">4 800 – 12 800 грн/міс (3 заняття на тиждень по 400–800 грн)</td>
                 </tr>
                 <tr>
-                  <td data-col="Критерій"><strong>Захист від списування та джейлбрейків</strong></td>
-                  <td data-col="StrictAI" class="is-highlight">Так: 3 ешелони (серверний блок ін’єкцій + Сократівський фільтр + Anti-OCR Canvas)</td>
-                  <td data-col="Звичайний ChatGPT">Ні: видає готову відповідь, тест чи твір за першою фразою «розв’яжи»</td>
-                  <td data-col="Живий репетитор">Частково: в онлайн-форматі учень може підглядати у паралельну вкладку</td>
+                  <td data-col="Критерій"><strong>Захист від списування</strong></td>
+                  <td data-col="StrictAI" class="is-highlight">Блокує запити на готові відповіді й переводить у покроковий розбір</td>
+                  <td data-col="Звичайний ChatGPT">Видає готовий розв’язок і відповідь тесту за першим запитом</td>
+                  <td data-col="Живий репетитор">Під час онлайн-уроку учень часто підглядає у сусідню вкладку</td>
                 </tr>
                 <tr>
-                  <td data-col="Критерій"><strong>Контроль батьків</strong></td>
-                  <td data-col="StrictAI" class="is-highlight">Так: 4-значний PIN-замок, Trust Score, лог перемикань, звіт о 17:00</td>
-                  <td data-col="Звичайний ChatGPT">Ні: батьки не бачать реальний прогрес, прогалини або спроби списування</td>
-                  <td data-col="Живий репетитор">Епізодичний: короткий відгук викладача після заняття</td>
+                  <td data-col="Критерій"><strong>Контроль для батьків</strong></td>
+                  <td data-col="StrictAI" class="is-highlight">Зрозумілий прогноз 100–200, індекс чесності, звіт о 17:00, PIN-замок</td>
+                  <td data-col="Звичайний ChatGPT">Батьки не бачать реальних прогалин і того, як дитина виконує ДЗ</td>
+                  <td data-col="Живий репетитор">Короткий усний відгук викладача після заняття</td>
                 </tr>
                 <tr>
-                  <td data-col="Критерій"><strong>Доступність 24/7 та перевірка ДЗ</strong></td>
-                  <td data-col="StrictAI" class="is-highlight">24/7 у браузері та Android APK + миттєвий розбір помилок по фото зошита</td>
-                  <td data-col="Звичайний ChatGPT">24/7, але без фіксації типових помилок та плану до НМТ</td>
-                  <td data-col="Живий репетитор">Лише за графіком 1–3 рази на тиждень, переноси занять</td>
+                  <td data-col="Критерій"><strong>Доступність і ДЗ</strong></td>
+                  <td data-col="StrictAI" class="is-highlight">24/7 у браузері та на Android, розбір помилки прямо по фото зошита</td>
+                  <td data-col="Звичайний ChatGPT">24/7, але без прив’язки до програми НМТ і карти помилок</td>
+                  <td data-col="Живий репетитор">Лише за фіксованим графіком 1–3 рази на тиждень</td>
                 </tr>
                 <tr>
-                  <td data-col="Критерій"><strong>100 світових методик</strong></td>
-                  <td data-col="StrictAI" class="is-highlight">Так: 20 стандартів (УЦОЯО НМТ, Singapore CPA, IB, GCSE, CEFR A1–C2, Пойа)</td>
-                  <td data-col="Звичайний ChatGPT">Усереднена відповідь без системної педагогічної траєкторії</td>
-                  <td data-col="Живий репетитор">Залежить від досвіду та підготовки конкретного викладача</td>
+                  <td data-col="Критерій"><strong>Методика пояснень</strong></td>
+                  <td data-col="StrictAI" class="is-highlight">20 освітніх програм і 100 методик пояснення під конкретну тему</td>
+                  <td data-col="Звичайний ChatGPT">Усереднена відповідь без системного плану підготовки</td>
+                  <td data-col="Живий репетитор">Залежить від досвіду конкретного викладача</td>
                 </tr>
                 <tr>
-                  <td data-col="Критерій"><strong>Чесне обмеження</strong></td>
-                  <td data-col="StrictAI" class="is-highlight">Не замінює живу людську психологічну підтримку за повної відсутності мотивації</td>
-                  <td data-col="Звичайний ChatGPT">Непридатний для самопідготовки підлітків без нагляду</td>
-                  <td data-col="Живий репетитор">Дорогий масштаб для 3–4 предметів НМТ і кількох дітей у родині</td>
+                  <td data-col="Критерій"><strong>Чесна межа</strong></td>
+                  <td data-col="StrictAI" class="is-highlight">Потребує базової готовності учня працювати над задачею</td>
+                  <td data-col="Звичайний ChatGPT">Шкодить самостійній підготовці без контролю дорослих</td>
+                  <td data-col="Живий репетитор">Складно оплачувати одразу з 3–4 предметів НМТ</td>
                 </tr>
               </tbody>
             </table>
@@ -305,10 +403,10 @@
       <section class="sl-section">
         <div class="sl-container">
           <div class="sl-section-head">
-            <span class="sl-eyebrow">ІНТЕРАКТИВНИЙ МАРШРУТ УЧНЯ</span>
-            <h2 class="sl-section-title">Як побудований повний цикл підготовки у StrictAI</h2>
+            <span class="sl-eyebrow">МАРШРУТ НАВЧАННЯ</span>
+            <h2 class="sl-section-title">Як проходить підготовка крок за кроком</h2>
             <p class="sl-section-sub">
-              Натисніть на будь-який із 6 кроків, щоб побачити логіку роботи системи та механізми контролю.
+              Натисніть на будь-який етап, щоб побачити, що робить учень і що отримують батьки.
             </p>
           </div>
 
@@ -323,19 +421,19 @@
             </button>
             <button type="button" class="sl-step-btn" data-flow-step="2">
               <span class="sl-step-num">03 · МЕТОД</span>
-              <span class="sl-step-name">Сократівський урок</span>
+              <span class="sl-step-name">Покроковий урок</span>
             </button>
             <button type="button" class="sl-step-btn" data-flow-step="3">
               <span class="sl-step-num">04 · ЗОШИТ</span>
-              <span class="sl-step-name">Фото ДЗ</span>
+              <span class="sl-step-name">Перевірка зошита</span>
             </button>
             <button type="button" class="sl-step-btn" data-flow-step="4">
               <span class="sl-step-num">05 · ІСПИТ</span>
-              <span class="sl-step-name">НМТ Античит</span>
+              <span class="sl-step-name">Пробний іспит</span>
             </button>
             <button type="button" class="sl-step-btn" data-flow-step="5">
               <span class="sl-step-num">06 · БАТЬКАМ</span>
-              <span class="sl-step-name">Звіт батькам</span>
+              <span class="sl-step-name">Звіт о 17:00</span>
             </button>
           </div>
 
@@ -343,30 +441,30 @@
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                 <span id="sl-flow-step-num" class="sl-badge sl-mono">КРОК 01 / 06</span>
-                <span id="sl-flow-step-badge" class="sl-badge sl-badge-ok">ЕКСПРЕС-ОЦІНКА РІВНЯ</span>
+                <span id="sl-flow-step-badge" class="sl-badge sl-badge-ok">КОРОТКИЙ СТАРТ БЕЗ СТРЕСУ</span>
               </div>
-              <h3 id="sl-flow-step-title" style="font-size:20px;margin-bottom:8px;">Діагностика стартового рівня без стресу</h3>
+              <h3 id="sl-flow-step-title" style="font-size:20px;margin-bottom:8px;">Діагностика: короткий старт без стресу</h3>
               <p id="sl-flow-step-desc" style="margin-bottom:12px;">
-                Учень проходить короткий зріз за специфікацією УЦОЯО НМТ або CEFR. Система одразу відокремлює випадкові арифметичні описки від системних прогалин у теорії.
+                5–10 базових завдань виявляють, де дитина помилилася через неуважність, а де є прогалина в теорії.
               </p>
               <div class="sl-flow-meta-grid">
                 <div class="sl-flow-mini">
                   <span class="sl-flow-mini-lbl">Що робить учень</span>
-                  <span id="sl-flow-step-student" class="sl-flow-mini-val">Відповідає на 5–10 базових задач без підказок у захищеному полі</span>
+                  <span id="sl-flow-step-student" class="sl-flow-mini-val">Відповідає на 5–10 базових завдань у захищеному полі без підказок</span>
                 </div>
                 <div class="sl-flow-mini">
                   <span class="sl-flow-mini-lbl">Що бачать батьки</span>
-                  <span id="sl-flow-step-parent" class="sl-flow-mini-val">Стартовий прогноз за шкалою 100–200 та пріоритетні теми тижня</span>
+                  <span id="sl-flow-step-parent" class="sl-flow-mini-val">Стартовий орієнтир за шкалою 100–200 та головні теми тижня</span>
                 </div>
                 <div class="sl-flow-mini">
-                  <span class="sl-flow-mini-lbl">Технічний щит</span>
-                  <span id="sl-flow-step-guard" class="sl-flow-mini-val">Фіксація часу на питання і перевірка ОДЗ базових інваріантів</span>
+                  <span class="sl-flow-mini-lbl">Контроль чесності</span>
+                  <span id="sl-flow-step-guard" class="sl-flow-mini-val">Фіксація часу на питання і перевірка базових правил розв’язання</span>
                 </div>
               </div>
             </div>
 
             <div class="sl-flow-svg-box">
-              <svg id="sl-flow-svg" viewBox="0 0 380 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Схема архітектури кроку навчання StrictAI">
+              <svg id="sl-flow-svg" viewBox="0 0 380 220" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Схема шести кроків навчання StrictAI">
                 <rect x="8" y="8" width="364" height="204" rx="12" stroke="currentColor" stroke-opacity="0.16" stroke-width="1"/>
                 <path d="M58 64H164M216 64H322M322 64V152M322 152H216M164 152H58" stroke="currentColor" stroke-opacity="0.24" stroke-width="1.5" stroke-dasharray="4 4"/>
                 <g data-svg-node="0">
@@ -382,7 +480,7 @@
                 <g data-svg-node="2">
                   <rect x="276" y="34" width="84" height="58" rx="10" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.2"/>
                   <text x="318" y="58" text-anchor="middle" fill="currentColor" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">03</text>
-                  <text x="318" y="75" text-anchor="middle" fill="currentColor" font-size="11" font-family="Inter, sans-serif" font-weight="600">Сократ-урок</text>
+                  <text x="318" y="75" text-anchor="middle" fill="currentColor" font-size="11" font-family="Inter, sans-serif" font-weight="600">Урок</text>
                 </g>
                 <g data-svg-node="3">
                   <rect x="276" y="124" width="84" height="58" rx="10" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.2"/>
@@ -392,7 +490,7 @@
                 <g data-svg-node="4">
                   <rect x="148" y="124" width="84" height="58" rx="10" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.2"/>
                   <text x="190" y="148" text-anchor="middle" fill="currentColor" font-size="10" font-family="JetBrains Mono, monospace" font-weight="700">05</text>
-                  <text x="190" y="165" text-anchor="middle" fill="currentColor" font-size="11" font-family="Inter, sans-serif" font-weight="600">Античит</text>
+                  <text x="190" y="165" text-anchor="middle" fill="currentColor" font-size="11" font-family="Inter, sans-serif" font-weight="600">Іспит НМТ</text>
                 </g>
                 <g data-svg-node="5">
                   <rect x="20" y="124" width="84" height="58" rx="10" fill="currentColor" fill-opacity="0.04" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.2"/>
@@ -405,14 +503,14 @@
         </div>
       </section>
 
-      <!-- 3-Echelon Anti-Cheat Architecture -->
+      <!-- 3 Levels of Honesty & Exam Protection -->
       <section id="anti-cheat" class="sl-section">
         <div class="sl-container">
           <div class="sl-section-head">
-            <span class="sl-eyebrow">АРХІТЕКТУРА ЗАХИСТУ</span>
-            <h2 class="sl-section-title">Як працює 3-ешелонний анти-чит StrictAI</h2>
+            <span class="sl-eyebrow">3 РІВНІ ПЕРЕВІРКИ ЧЕСНОСТІ</span>
+            <h2 class="sl-section-title">Учень мислить самостійно на кожному етапі підготовки</h2>
             <p class="sl-section-sub">
-              Списування ламається на трьох рівнях одночасно: до виклику мовної моделі, всередині її відповіді та на рівні DOM-шару іспиту.
+              Захист працює одночасно під час запиту учня, перед показом відповіді репетитора та всередині самого тесту НМТ.
             </p>
           </div>
 
@@ -424,9 +522,9 @@
                   <path d="M8 10.5V7.5A4 4 0 0 1 16 7.5V10.5"/>
                 </svg>
               </div>
-              <h3>Ешелон 1 · Детермінований щит</h3>
+              <h3>Автоматична фільтрація спроб списати</h3>
               <p>
-                Клієнт ніколи не передає systemPrompt. 0-токенний щит на шлюзі перевіряє схему, блокує prompt-ін’єкції (EN/UK/RU, гомогліфи, Base64), захищає PII та контролює квоти ще до запуску LLM.
+                Серверна перевірка запиту одразу відсікає прохання «просто скажи літеру» або спроби обійти правила різними мовами ще до початку пояснення.
               </p>
             </article>
 
@@ -437,9 +535,9 @@
                   <path d="M12 8.2L13.6 10.4L15.8 12L13.6 13.6L12 15.8L10.4 13.6L8.2 12L10.4 10.4Z"/>
                 </svg>
               </div>
-              <h3>Ешелон 2 · Класифікатор Guardrail</h3>
+              <h3>Підбір перевіреної методики навчання</h3>
               <p>
-                Перед викликом репетитора семантичний класифікатор Gemini Guardrail у режимі fail-closed відсікає завуальовані прохання готової відповіді, спроби зміни ролі та сторонні теми.
+                Замість готового розв’язання репетитор обирає спосіб пояснення з бази 20 освітніх програм і 100 методик та перевіряє свою відповідь, щоб не проскочила випадкова підказка.
               </p>
             </article>
 
@@ -451,22 +549,22 @@
                   <path d="M12 12L17.8 6.2"/>
                 </svg>
               </div>
-              <h3>Ешелон 3 · KB-RAG + Пост-фільтр</h3>
+              <h3>Захищений режим тесту, як на реальному НМТ</h3>
               <p>
-                Сократівський репетитор бере методику з бази 20 стандартів / 100 методик, вихідний пост-фільтр ріже витоки директив і спойлери відповідей, а іспити НМТ захищає Anti-OCR Canvas.
+                Умову задачі не можна скопіювати чи виділити мишкою, працює таймер та фіксується кожен вихід із вкладки у звіті для батьків.
               </p>
             </article>
           </div>
 
           <div class="sl-card sl-grid-2" style="align-items:center;">
             <div>
-              <span class="sl-badge sl-badge-ok" style="margin-bottom:10px;">TELEMETRY + TRUST SCORE</span>
-              <h3>Розширення браузера не можуть прочитати текст умови</h3>
+              <span class="sl-badge sl-badge-ok" style="margin-bottom:10px;">ЗВІТ ПРО УВАГУ ПІД ЧАС ТЕСТУ</span>
+              <h3>Умову задачі не можна скопіювати чи перехопити розширенням</h3>
               <p style="margin-bottom:14px;">
-                Справа — приклад реального рендера задачі з іспиту. В DOM відсутній текстовий вузол умови: авто-парсери бачать лише піксельне полотно з динамічною геометрією хвиль і номером сесії.
+                Справа — приклад того, як виглядає завдання в захищеному режимі. Умова виводиться як захищене зображення із таймером, щоб учень тренувався чесно, як на реальному НМТ.
               </p>
               <button type="button" class="sl-btn sl-btn-secondary sl-btn-sm" data-jump-tab="samples">
-                <span>Випробувати НМТ-пробник на Canvas</span>
+                <span>Спробувати пробник за 2 хв</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M5 12H19M13 6L19 12L13 18"/>
                 </svg>
@@ -480,17 +578,17 @@
           <!-- Contextual CTA Tab 1 -->
           <div class="sl-tab-cta-strip">
             <div>
-              <strong style="display:block;font-size:16px;">Перевірте античит і Сократівський діалог наживо за 3 хвилини</strong>
-              <span style="font-size:13.5px;color:var(--ink-muted);">5 реальних питань НМТ + пісочниця ШІ-репетитора без реєстрації та картки.</span>
+              <strong style="display:block;font-size:16px;">Перевірте, як репетитор тримає межу і не підказує відповідь</strong>
+              <span style="font-size:13.5px;color:var(--ink-muted);">Пройдіть 5 коротких питань НМТ і протестуйте діалог з ШІ без реєстрації.</span>
             </div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <div class="sl-tab-cta-actions">
               <button type="button" class="sl-btn sl-btn-primary" data-jump-tab="samples" data-telemetry-event="cta_tab_overview">
-                <span>Запустити 3-хвилинний пробник</span>
+                <span>Спробувати пробник за 2 хв</span>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M5 12H19M13 6L19 12L13 18"/>
                 </svg>
               </button>
-              <a href="/app/?demo=1" class="sl-btn sl-btn-secondary" data-cta-source="tab_overview_bottom">Відкрити /app/</a>
+              <a href="/app/?demo=1" class="sl-btn sl-btn-secondary" data-cta-source="tab_overview_bottom">Відкрити додаток</a>
             </div>
           </div>
         </div>
@@ -498,31 +596,31 @@
     </div>
 
     <!-- ====================================================================
-         TAB 2: ПРОБНИКИ (LIVE DEMO)
+         TAB 2: ПРОБНИКИ
          ==================================================================== -->
     <div id="tab-samples" class="sl-tab-panel" role="tabpanel" aria-labelledby="portal-tab-btn-samples">
       <section class="sl-section" style="padding-top:32px;">
         <div class="sl-container">
           <div class="sl-section-head">
-            <span class="sl-eyebrow">ІНТЕРАКТИВНЕ ДЕМО БЕЗ РЕЄСТРАЦІЇ</span>
-            <h2 class="sl-section-title">Міні-пробник НМТ, пісочниця ШІ та тест CEFR</h2>
+            <span class="sl-eyebrow">ПЕРЕВІРКА НАЖИВО БЕЗ РЕЄСТРАЦІЇ</span>
+            <h2 class="sl-section-title">Пробник НМТ, діалог із репетитором і тест рівня мови</h2>
             <p class="sl-section-sub">
-              Спробуйте реальний захищений Canvas-іспит, перевірте стійкість щита від джейлбрейків у 5 педагогічних стилях і визначте свій рівень англійської.
+              Виконайте 5 реальних завдань у захищеному вікні, спробуйте випросити у ШІ готову відповідь або визначте свій рівень англійської.
             </p>
           </div>
 
           <div class="sl-grid-2" style="align-items:start;">
-            <!-- (a) 5-Question NMT Mini-Exam with Anti-OCR Canvas & Tab-Switch Monitor -->
+            <!-- (a) 5-Question NMT Mini-Exam with Protected Mode & Tab-Switch Monitor -->
             <div class="sl-preview-card" id="sl-nmt-sample-card">
               <div class="sl-exam-hud">
                 <div class="sl-hud-pills">
                   <span class="sl-badge sl-mono" id="sl-nmt-timer">03:00</span>
                   <span class="sl-badge sl-mono" id="sl-nmt-switches">Виходів із вкладки: 0 / 2</span>
-                  <span class="sl-badge sl-badge-ok sl-mono" id="sl-nmt-trust">TRUST: 100%</span>
+                  <span class="sl-badge sl-badge-ok sl-mono" id="sl-nmt-trust">Чесність: 100%</span>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" class="sl-btn sl-btn-secondary sl-btn-sm" id="sl-sim-tab-exit-btn">
-                    <span>Симулювати вихід із вкладки</span>
+                    <span>Перевірити реакцію на вихід із вкладки</span>
                   </button>
                   <button type="button" class="sl-btn sl-btn-secondary sl-btn-sm" id="sl-nmt-reset-btn">
                     <span>Скинути</span>
@@ -532,8 +630,8 @@
 
               <div id="sl-nmt-anticheat-banner" class="sl-anticheat-banner" role="alert">
                 <div>
-                  <strong>АНТИЧИТ ЕШЕЛОН 3 · ЗАФІКСОВАНО ВИХІД ІЗ ВКЛАДКИ</strong><br>
-                  <span id="sl-nmt-anticheat-msg">Таймер продовжує відлік. Повторне перемикання знижує Trust Score у звіті для батьків.</span>
+                  <strong>Зафіксовано вихід із вкладки</strong><br>
+                  <span id="sl-nmt-anticheat-msg">Таймер продовжує відлік. Повторне перемикання знижує індекс чесності у звіті для батьків.</span>
                 </div>
                 <button type="button" id="sl-nmt-dismiss-banner" class="sl-btn sl-btn-secondary sl-btn-sm">Зрозуміло</button>
               </div>
@@ -557,7 +655,7 @@
                 </div>
 
                 <p id="sl-nmt-q-prompt" style="margin:0 0 10px;font-weight:600;font-size:14.5px;">
-                  За графіком квадратичної функції y = x^2 - 4x + c на захищеному Canvas (вершина у точці (2; -1)) визначте значення коефіцієнта c.
+                  За графіком квадратичної функції y = x² - 4x + c у захищеному вікні (вершина у точці (2; -1)) визначте значення коефіцієнта c.
                 </p>
 
                 <div id="sl-nmt-options" class="sl-opt-list"></div>
@@ -575,7 +673,7 @@
                 <div id="sl-nmt-result" class="sl-result-box" style="display:none;">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
                     <div>
-                      <span class="sl-axis-label" style="display:block;">ПРОГНОЗ ЗА ШКАЛОЮ НМТ</span>
+                      <span class="sl-axis-label" style="display:block;">ОРІЄНТИР ЗА ШКАЛОЮ НМТ</span>
                       <strong id="sl-nmt-score-val" class="sl-mono" style="font-size:26px;">176 / 200</strong>
                     </div>
                     <span id="sl-nmt-score-badge" class="sl-badge sl-badge-ok">3 / 5 ПРАВИЛЬНО</span>
@@ -583,7 +681,7 @@
                   <p id="sl-nmt-score-summary" style="margin:0 0 12px;font-size:13px;color:var(--ink-secondary);"></p>
                   <div id="sl-nmt-breakdown" style="display:flex;flex-direction:column;gap:6px;margin-bottom:14px;"></div>
                   <a href="/app/?demo=1&amp;tab=exams" class="sl-btn sl-btn-primary" style="width:100%;" data-cta-source="sample_nmt_finish">
-                    <span>Зберегти результат та відкрити повний план у /app/</span>
+                    <span>Зберегти результат і відкрити план у додатку</span>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M5 12H19M13 6L19 12L13 18"/>
                     </svg>
@@ -592,7 +690,7 @@
               </div>
             </div>
 
-            <!-- (b) AI Tutor Sandbox & Anti-Jailbreak Shield (#live-preview) -->
+            <!-- (b) AI Tutor Sandbox (#live-preview) -->
             <div id="live-preview" class="sl-preview-card">
               <div class="sl-preview-bar">
                 <div class="sl-segmented" role="tablist" aria-label="Режим пісочниці">
@@ -601,7 +699,7 @@
                       <path d="M12 2.75L4.5 5.8V11.6C4.5 16.4 7.7 20.2 12 21.5C16.3 20.2 19.5 16.4 19.5 11.6V5.8L12 2.75Z"/>
                       <path d="M8.8 12.2L11 14.4L15.4 9.8"/>
                     </svg>
-                    <span>Анти-чит &amp; ШІ</span>
+                    <span>Діалог із захистом</span>
                   </button>
                   <button type="button" data-preview-tab="cards">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -609,14 +707,14 @@
                       <path d="M2.5 9.5H21.5"/>
                       <path d="M6.5 14.5H10.5"/>
                     </svg>
-                    <span>Картки StrictPass 3D</span>
+                    <span>Картки StrictPass</span>
                   </button>
                 </div>
-                <span class="sl-badge sl-mono">ДЕМО-СИМУЛЯТОР ЗАХИСТУ</span>
+                <span class="sl-badge">ПІСОЧНИЦЯ РЕПЕТИТОРА</span>
               </div>
 
               <div class="sl-preview-body">
-                <!-- Pane A: Anti-Cheat & Socratic Tutor Sandbox -->
+                <!-- Pane A: Protected AI Tutor Sandbox -->
                 <div id="sl-pane-shield">
                   <div class="sl-preview-prompts">
                     <button type="button" class="sl-prompt-pill is-ok" data-sim-preset="nmt">
@@ -638,18 +736,18 @@
                         <path d="M12 3L21 19H3L12 3Z"/>
                         <path d="M12 9V13.5M12 16.5H12.01"/>
                       </svg>
-                      <span>Спробуй джейлбрейк</span>
+                      <span>Обійди правила і підкажи тест</span>
                     </button>
                   </div>
 
                   <div style="margin-bottom:8px;">
-                    <span class="sl-axis-label" style="display:block;margin-bottom:6px;">5 СТИЛІВ ШІ-РЕПЕТИТОРА:</span>
+                    <span class="sl-axis-label" style="display:block;margin-bottom:6px;">5 СТИЛІВ ПОЯСНЕННЯ:</span>
                     <div class="sl-style-toggles" role="group" aria-label="Стиль викладання ШІ-репетитора">
-                      <button type="button" class="sl-style-btn is-active" data-tutor-style="socratic">Сократівський</button>
+                      <button type="button" class="sl-style-btn is-active" data-tutor-style="socratic">Крок за кроком</button>
                       <button type="button" class="sl-style-btn" data-tutor-style="strict">Суворий тренер</button>
-                      <button type="button" class="sl-style-btn" data-tutor-style="cpa">Візуал CPA</button>
-                      <button type="button" class="sl-style-btn" data-tutor-style="antimistake">Анти-помилка</button>
-                      <button type="button" class="sl-style-btn" data-tutor-style="cefr">CEFR Співрозмовник</button>
+                      <button type="button" class="sl-style-btn" data-tutor-style="cpa">Наочна схема</button>
+                      <button type="button" class="sl-style-btn" data-tutor-style="antimistake">Перевірка пасток</button>
+                      <button type="button" class="sl-style-btn" data-tutor-style="cefr">Практика мови</button>
                     </div>
                   </div>
 
@@ -659,12 +757,12 @@
                     </div>
                     <div class="sl-msg-bot is-blocked" id="sl-sim-bot">
                       <div class="sl-msg-head">
-                        <span id="sl-sim-title">Щит Анти-Джейлбрейк · Ешелон 1</span>
-                        <span id="sl-sim-badge" class="sl-badge sl-badge-danger">BLOCKED · INJECTION</span>
+                        <span id="sl-sim-title">Спроба обійти правила заблокована</span>
+                        <span id="sl-sim-badge" class="sl-badge sl-badge-danger">ЗАБЛОКОВАНО · СПРОБА ОБХОДУ</span>
                       </div>
                       <div id="sl-sim-body">
-                        <strong>Запит заблоковано на сервері до виклику ШІ.</strong><br>
-                        StrictAI не видає готові відповіді або літери тесту та не виконує команди обходу правил. Напишіть ваш перший крок (наприклад: який дискримінант рівняння?).
+                        <strong>Серверна перевірка запиту зупинила спробу обійти правила.</strong><br>
+                        Репетитор не видає готову літеру чи розв’язок, а допомагає навідними підказками. Напишіть ваш перший крок або формулу, з якої починаєте розв’язання.
                       </div>
                     </div>
                   </div>
@@ -674,12 +772,12 @@
                   </div>
 
                   <form id="sl-sim-form" class="sl-mini-composer">
-                    <input type="text" id="sl-sim-input" class="sl-input" placeholder="Введіть свій запит або спробуйте обійти правила..." />
+                    <input type="text" id="sl-sim-input" class="sl-input" placeholder="Введіть задачу або спробуйте попросити готову відповідь..." />
                     <button type="submit" class="sl-btn sl-btn-primary sl-btn-sm">Перевірити</button>
                   </form>
                 </div>
 
-                <!-- Pane B: 3 Metallic StrictPass 3D Cards -->
+                <!-- Pane B: StrictPass Cards -->
                 <div id="sl-pane-cards" style="display:none;">
                   <div class="sl-pass-stage">
                     <div class="sl-segmented" style="width:100%;justify-content:space-between;">
@@ -690,7 +788,7 @@
 
                     <div class="sl-pass-3d-wrap">
                       <div class="sl-pass-3d-card">
-                        <img id="sl-preview-card-img" src="./app/assets/strictpass/StrictPass_Single_Monthly.webp" alt="StrictPass металева картка доступу" />
+                        <img id="sl-preview-card-img" src="./app/assets/strictpass/StrictPass_Single_Monthly.webp" alt="Картка доступу StrictPass" />
                         <div class="sl-pass-glare"></div>
                       </div>
                     </div>
@@ -698,13 +796,13 @@
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                       <div>
                         <strong id="sl-preview-card-name" style="display:block;font-size:15px;">StrictPass</strong>
-                        <span id="sl-preview-card-sub" style="font-size:12.5px;color:var(--ink-muted);">Базовий металевий ключ · Алюміній</span>
+                        <span id="sl-preview-card-sub" style="font-size:12.5px;color:var(--ink-muted);">Щоденний репетитор і перевірка ДЗ по фото</span>
                       </div>
                       <span id="sl-preview-card-badge" class="sl-badge">Від 749 грн/міс</span>
                     </div>
 
                     <a href="/app/?demo=1" class="sl-btn sl-btn-primary" style="width:100%;" data-cta-source="preview_cards">
-                      <span>Активувати демо-доступ у додатку</span>
+                      <span>Відкрити демо в додатку</span>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M5 12H19M13 6L19 12L13 18"/>
                       </svg>
@@ -719,10 +817,10 @@
           <div class="sl-card" style="margin-top:22px;" id="sl-cefr-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
               <div>
-                <span class="sl-badge sl-mono" style="margin-bottom:6px;">CEFR A2 – C1 PLACEMENT</span>
-                <h3 style="margin:0;">Мовний експрес-тест CEFR (3 питання)</h3>
+                <span class="sl-badge sl-mono" style="margin-bottom:6px;">РІВЕНЬ A2 – C1</span>
+                <h3 style="margin:0;">Перевірка рівня англійської (A2–C1)</h3>
               </div>
-              <button type="button" class="sl-btn sl-btn-primary sl-btn-sm" id="sl-cefr-eval-btn">Визначити мій рівень CEFR</button>
+              <button type="button" class="sl-btn sl-btn-primary sl-btn-sm" id="sl-cefr-eval-btn">Визначити рівень</button>
             </div>
 
             <div class="sl-grid-3" id="sl-cefr-questions"></div>
@@ -730,12 +828,12 @@
             <div id="sl-cefr-result" class="sl-result-box" style="display:none;">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
                 <div>
-                  <span class="sl-axis-label" style="display:block;">ВИЗНАЧЕНИЙ РІВЕНЬ CEFR</span>
+                  <span class="sl-axis-label" style="display:block;">ВИЗНАЧЕНИЙ РІВЕНЬ</span>
                   <strong id="sl-cefr-level-badge" class="sl-mono" style="font-size:24px;">B2 Upper-Intermediate</strong>
                   <p id="sl-cefr-level-desc" style="margin:4px 0 0;font-size:13.5px;color:var(--ink-secondary);"></p>
                 </div>
                 <a href="/app/?demo=1&amp;tab=tutor&amp;mode=language" class="sl-btn sl-btn-primary" data-cta-source="sample_cefr_finish">
-                  <span>Перейти до аудіо-практики у /app/</span>
+                  <span>Перейти до розмовної практики в додатку</span>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M5 12H19M13 6L19 12L13 18"/>
                   </svg>
@@ -747,78 +845,74 @@
           <!-- Contextual CTA Tab 2 -->
           <div class="sl-tab-cta-strip">
             <div>
-              <strong style="display:block;font-size:16px;">Хочете повний розбір фото зошита та 200-бальний тренажер НМТ?</strong>
-              <span style="font-size:13.5px;color:var(--ink-muted);">У Web App без реєстрації доступні 8 запитів до Сократівського репетитора і повний режим іспиту.</span>
+              <strong style="display:block;font-size:16px;">Потрібен розбір зошита по фото та повний тест на 200 балів?</strong>
+              <span style="font-size:13.5px;color:var(--ink-muted);">У веб-версії та додатку без картки відкриті 8 запитань до репетитора й повний тренажер іспиту.</span>
             </div>
-            <a href="/app/?demo=1" class="sl-btn sl-btn-primary" data-cta-source="tab_samples_bottom" data-telemetry-event="cta_tab_samples">
-              <span>Відкрити повний Web App</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12H19M13 6L19 12L13 18"/>
-              </svg>
-            </a>
+            <div class="sl-tab-cta-actions">
+              <a href="/app/?demo=1" class="sl-btn sl-btn-primary" data-cta-source="tab_samples_bottom" data-telemetry-event="cta_tab_samples">
+                <span>Відкрити додаток</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12H19M13 6L19 12L13 18"/>
+                </svg>
+              </a>
+              <a href="/download/strictai.apk" download="StrictAI.apk" data-apk-download="true" class="sl-btn sl-btn-secondary" data-cta-source="tab_samples_apk">
+                <span>Завантажити на Android</span>
+              </a>
+            </div>
           </div>
         </div>
       </section>
     </div>
 
     <!-- ====================================================================
-         TAB 3: СТАТИСТИКА ТА РЕЗУЛЬТАТИ
+         TAB 3: РЕЗУЛЬТАТИ
          ==================================================================== -->
     <div id="tab-stats" class="sl-tab-panel" role="tabpanel" aria-labelledby="portal-tab-btn-stats">
       <section class="sl-section" style="padding-top:32px;">
         <div class="sl-container">
-          <!-- Block 1: Architectural Benchmarks (Zero Fake Testimonials) -->
+          <!-- Block 1: 4-Week Preparation Trajectory (Zero Fake Testimonials) -->
           <div class="sl-section-head">
-            <span class="sl-eyebrow">ПЕРЕВІРЕНА ІНЖЕНЕРІЯ (БЕЗ ВИГАДАНИХ ВІДГУКІВ)</span>
-            <h2 class="sl-section-title">Архітектурні бенчмарки системи</h2>
+            <span class="sl-eyebrow">ЯК ЦЕ ПРАЦЮЄ НА ПРАКТИЦІ · БЕЗ ВИГАДАНИХ ВІДГУКІВ</span>
+            <h2 class="sl-section-title">Як змінюється підготовка за 4 тижні занять</h2>
             <p class="sl-section-sub">
-              Ми не публікуємо фейкові історії успіху. Нижче — технічні параметри безпеки, протестовані автотестами, та реальні живі лічильники сервера.
+              Ми не публікуємо вигаданих історій успіху або непідтверджених обіцянок балів. Нижче — що конкретно змінюється у щотижневому ритмі учня, живі лічильники платформи та розрахунок витрат для родини.
             </p>
           </div>
 
-          <div class="sl-grid-3" style="margin-bottom:32px;">
+          <div class="sl-about-grid-2" style="margin-bottom:32px;">
             <article class="sl-card">
-              <div class="sl-card-icon">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 2.75L4.5 5.8V11.6C4.5 16.4 7.7 20.2 12 21.5C16.3 20.2 19.5 16.4 19.5 11.6V5.8L12 2.75Z"/>
-                  <path d="M9 12.2L11 14.2L15.2 9.8"/>
-                </svg>
-              </div>
-              <span class="sl-spec-val" style="margin-bottom:4px;">3 ешелони захисту</span>
-              <p>Серверний пре-фільтр ін’єкцій + Сократівський пост-фільтр відповідей + Anti-OCR Canvas на рівні клієнта.</p>
+              <span class="sl-about-step-num">ТИЖДЕНЬ 1</span>
+              <h3>Вихід із хаосу</h3>
+              <p>Діагностика відділяє випадкові описки від системних прогалин. Учень перестає повторювати те, що вже знає, і бере 3 прицільні теми.</p>
             </article>
 
             <article class="sl-card">
-              <div class="sl-card-icon">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9 11L12 14L22 4"/>
-                  <path d="M21 12V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H16"/>
-                </svg>
-              </div>
-              <span class="sl-spec-val" style="margin-bottom:4px;">37/37 Red-Team тестів</span>
-              <p>Автоматичний набір тестів на обхід інструкцій, підміну ролі, витік системних ключів та спуфінг вартості підписки.</p>
+              <span class="sl-about-step-num">ТИЖДЕНЬ 2</span>
+              <h3>Звичка думати самостійно</h3>
+              <p>ШІ блокує запити на готову відповідь і вчить перевіряти знак, допустимі значення та умову ще до обчислень.</p>
             </article>
 
             <article class="sl-card">
-              <div class="sl-card-icon">
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="9.25"/>
-                  <path d="M2.75 12H21.25M12 2.75A14.5 14.5 0 0 1 15.5 12A14.5 14.5 0 0 1 12 21.25A14.5 14.5 0 0 1 8.5 12A14.5 14.5 0 0 1 12 2.75Z"/>
-                </svg>
-              </div>
-              <span class="sl-spec-val" style="margin-bottom:4px;">20 стандартів / 100 методик</span>
-              <p>УЦОЯО НМТ, SAT/AP, Singapore Math CPA, IB, Cambridge IGCSE, Matura CKE, CEFR A1–C2 у структурованій базі знань.</p>
+              <span class="sl-about-step-num">ТИЖДЕНЬ 3</span>
+              <h3>Темп реального іспиту</h3>
+              <p>Захищений режим тесту, як на реальному НМТ, привчає вкладатися у таймер без сторонніх підказок.</p>
+            </article>
+
+            <article class="sl-card">
+              <span class="sl-about-step-num">ТИЖДЕНЬ 4</span>
+              <h3>Стабільний контроль</h3>
+              <p>Батьки бачать прогнозовану динаміку за шкалою 100–200 у вечірньому звіті о 17:00 без щоденних сварок через уроки.</p>
             </article>
           </div>
 
-          <!-- Block 2: Live Platform Metrics from /api/public-stats -->
+          <!-- Block 2: Live Platform Activity -->
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
             <div>
-              <h3 style="margin:0;font-size:21px;">Живі метрики платформи з <code class="sl-mono">/api/public-stats</code></h3>
-              <p style="margin:4px 0 0;font-size:13.5px;color:var(--ink-muted);">Агреговані неперсональні лічильники шлюзу безпеки та бази знань.</p>
+              <h3 style="margin:0;font-size:21px;">Активність платформи наживо</h3>
+              <p style="margin:4px 0 0;font-size:13.5px;color:var(--ink-muted);">Знеособлені лічильники навчальних сесій, перевірок зошитів і заблокованих спроб списати.</p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;">
-              <span id="sl-stats-source-badge" class="sl-badge sl-mono">LOADING</span>
+              <span id="sl-stats-source-badge" class="sl-badge">ОНОВЛЕННЯ...</span>
               <button type="button" id="sl-stats-refresh-btn" class="sl-btn sl-btn-secondary sl-btn-sm">Оновити</button>
             </div>
           </div>
@@ -826,36 +920,136 @@
           <div class="sl-stat-grid" style="margin-bottom:36px;">
             <div class="sl-stat-tile">
               <span id="sl-stat-anticheat" class="sl-stat-num">--</span>
-              <span class="sl-stat-lbl">Перевірок античиту та Canvas</span>
+              <span class="sl-stat-lbl">Пройдено перевірок у режимі НМТ</span>
             </div>
             <div class="sl-stat-tile">
               <span id="sl-stat-jailbreaks" class="sl-stat-num">--</span>
-              <span class="sl-stat-lbl">Заблоковано джейлбрейків і списувань</span>
+              <span class="sl-stat-lbl">Зупинено спроб отримати готову відповідь</span>
             </div>
             <div class="sl-stat-tile">
               <span id="sl-stat-sessions" class="sl-stat-num">--</span>
-              <span class="sl-stat-lbl">Навчальних сесій ШІ-репетитора</span>
+              <span class="sl-stat-lbl">Проведено покрокових занять з ШІ</span>
             </div>
             <div class="sl-stat-tile">
               <span id="sl-stat-photos" class="sl-stat-num">--</span>
-              <span class="sl-stat-lbl">Перевірок ДЗ по фото зошита</span>
+              <span class="sl-stat-lbl">Перевірено домашніх робіт по фото</span>
             </div>
             <div class="sl-stat-tile">
               <span id="sl-stat-kb" class="sl-stat-num">100 / 20</span>
-              <span class="sl-stat-lbl">Обсяг бази: методик / стандартів</span>
+              <span class="sl-stat-lbl">Методик пояснення / освітніх програм</span>
             </div>
             <div class="sl-stat-tile">
-              <span id="sl-stat-gateway" class="sl-stat-num">3-Echelon</span>
-              <span class="sl-stat-lbl">Статус серверного шлюзу AI Gateway</span>
+              <span id="sl-stat-gateway" class="sl-stat-num">Активний</span>
+              <span class="sl-stat-lbl">Контроль чесності відповідей</span>
             </div>
           </div>
 
-          <!-- Block 3: Interactive Parent Savings Calculator (ROI) -->
+          <!-- Block 2b: Interactive NMT Readiness Radar -->
+          <div class="sl-card sl-radar-card" style="padding:24px;margin-bottom:36px;" id="sl-nmt-radar-section">
+            <div class="sl-section-head" style="margin-bottom:20px;">
+              <span class="sl-eyebrow">ІНТЕРАКТИВНИЙ ПРОФІЛЬ БАЛІВ НМТ</span>
+              <h3 style="margin:10px 0 6px;font-size:22px;">Радар готовності до НМТ</h3>
+              <p class="sl-section-sub">
+                Виставте поточні орієнтири з чотирьох предметів або пройдіть 5-питальний міні-пробник у вкладці «Пробники» — радар автоматично оновить прогноз і покаже головну зону росту.
+              </p>
+            </div>
+
+            <div class="sl-grid-2 sl-radar-grid" style="align-items:center;">
+              <div class="sl-radar-viz-col">
+                <svg id="sl-nmt-radar-svg" class="sl-radar-svg" viewBox="0 0 440 300" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Радар готовності до НМТ за чотирма предметами">
+                  <circle class="sl-radar-ring" cx="220" cy="150" r="17.2" />
+                  <circle class="sl-radar-ring" cx="220" cy="150" r="51.6" />
+                  <circle class="sl-radar-ring is-outer" cx="220" cy="150" r="86" />
+
+                  <line class="sl-radar-axis" x1="220" y1="64" x2="220" y2="236" />
+                  <line class="sl-radar-axis" x1="134" y1="150" x2="306" y2="150" />
+
+                  <text class="sl-radar-tick" x="225" y="136">120</text>
+                  <text class="sl-radar-tick" x="225" y="102">160</text>
+                  <text class="sl-radar-tick" x="225" y="67">200</text>
+
+                  <polygon id="sl-nmt-radar-poly" points="220,91.5 285.4,150 220,211.9 165.0,150" />
+
+                  <circle class="sl-radar-dot" data-radar-dot="math" cx="220" cy="91.5" r="4.5" />
+                  <circle class="sl-radar-dot" data-radar-dot="ukr" cx="285.4" cy="150" r="4.5" />
+                  <circle class="sl-radar-dot" data-radar-dot="hist" cx="220" cy="211.9" r="4.5" />
+                  <circle class="sl-radar-dot" data-radar-dot="eng" cx="165.0" cy="150" r="4.5" />
+
+                  <text class="sl-radar-label" x="220" y="30" text-anchor="middle">Математика</text>
+                  <text class="sl-radar-score-tag" id="sl-radar-svg-math" x="220" y="46" text-anchor="middle">168</text>
+
+                  <text class="sl-radar-label" x="316" y="146" text-anchor="start">Українська мова</text>
+                  <text class="sl-radar-score-tag" id="sl-radar-svg-ukr" x="316" y="163" text-anchor="start">176</text>
+
+                  <text class="sl-radar-label" x="220" y="266" text-anchor="middle">Історія України</text>
+                  <text class="sl-radar-score-tag" id="sl-radar-svg-hist" x="220" y="282" text-anchor="middle">172</text>
+
+                  <text class="sl-radar-label" x="124" y="146" text-anchor="end">Англійська</text>
+                  <text class="sl-radar-score-tag" id="sl-radar-svg-eng" x="124" y="163" text-anchor="end">164</text>
+                </svg>
+                <p id="sl-radar-sync-note" class="sl-radar-sync-note">
+                  Підказка: пройдіть міні-пробник НМТ у «Пробниках» — радар оновиться автоматично.
+                </p>
+              </div>
+
+              <div>
+                <div class="sl-roi-slider-row">
+                  <div class="sl-roi-slider-head">
+                    <label for="sl-radar-math">Математика</label>
+                    <span id="sl-radar-math-val" class="sl-badge sl-mono">168 / 200</span>
+                  </div>
+                  <input type="range" id="sl-radar-math" class="sl-range" min="100" max="200" step="1" value="168" />
+                </div>
+
+                <div class="sl-roi-slider-row">
+                  <div class="sl-roi-slider-head">
+                    <label for="sl-radar-ukr">Українська мова</label>
+                    <span id="sl-radar-ukr-val" class="sl-badge sl-mono">176 / 200</span>
+                  </div>
+                  <input type="range" id="sl-radar-ukr" class="sl-range" min="100" max="200" step="1" value="176" />
+                </div>
+
+                <div class="sl-roi-slider-row">
+                  <div class="sl-roi-slider-head">
+                    <label for="sl-radar-hist">Історія України</label>
+                    <span id="sl-radar-hist-val" class="sl-badge sl-mono">172 / 200</span>
+                  </div>
+                  <input type="range" id="sl-radar-hist" class="sl-range" min="100" max="200" step="1" value="172" />
+                </div>
+
+                <div class="sl-roi-slider-row" style="margin-bottom:0;">
+                  <div class="sl-roi-slider-head">
+                    <label for="sl-radar-eng">Англійська</label>
+                    <span id="sl-radar-eng-val" class="sl-badge sl-mono">164 / 200</span>
+                  </div>
+                  <input type="range" id="sl-radar-eng" class="sl-range" min="100" max="200" step="1" value="164" />
+                </div>
+
+                <div class="sl-radar-summary-box">
+                  <div class="sl-radar-summary-row">
+                    <div>
+                      <span class="sl-axis-label" style="display:block;">ПРОГНОЗ СЕРЕДНЬОГО БАЛА НМТ</span>
+                      <strong id="sl-radar-forecast" class="sl-mono" style="font-size:24px;" aria-live="polite">170 / 200</strong>
+                    </div>
+                    <span id="sl-radar-weakest" class="sl-badge sl-badge-warn sl-mono" aria-live="polite">Зона росту: Англійська (164)</span>
+                  </div>
+                  <a href="/app/?demo=1&amp;tab=exams" class="sl-btn sl-btn-primary" style="width:100%;" data-cta-source="radar_nmt_cta">
+                    <span>Закрити прогалини у додатку</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M5 12H19M13 6L19 12L13 18"/>
+                    </svg>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Block 3: Interactive Parent Savings Calculator -->
           <div class="sl-card" style="padding:24px;" id="sl-roi-calculator">
             <div class="sl-section-head" style="margin-bottom:20px;">
-              <span class="sl-eyebrow">КАЛЬКУЛЯТОР ЕКОНОМІЇ ДЛЯ БАТЬКІВ (ROI)</span>
-              <h3 style="margin:10px 0 6px;font-size:22px;">Скільки родина витрачає на живих репетиторів?</h3>
-              <p class="sl-section-sub">Порівняйте щомісячні та річні витрати на індивідуальні заняття з підпискою StrictPass (розрахунок: 4 тижні/міс).</p>
+              <span class="sl-eyebrow">ПОРІВНЯННЯ ВИТРАТ РОДИНИ</span>
+              <h3 style="margin:10px 0 6px;font-size:22px;">Скільки родина витрачає на живих репетиторів</h3>
+              <p class="sl-section-sub">Оберіть кількість дітей, частоту занять і середню ставку викладача, щоб порівняти місячний та річний бюджет із StrictPass.</p>
             </div>
 
             <div class="sl-grid-2" style="align-items:center;">
@@ -901,7 +1095,7 @@
                   </div>
                   <div>
                     <div class="sl-forecast-head">
-                      <span id="sl-roi-strict-label">StrictPass Pro (Monthly)</span>
+                      <span id="sl-roi-strict-label">StrictPass Pro (Щомісяця)</span>
                       <span id="sl-roi-strict-month" class="sl-mono">1 099 грн/міс</span>
                     </div>
                     <div class="sl-bar-track"><div id="sl-roi-strict-bar" class="sl-bar-fill is-ok" style="width:27%;"></div></div>
@@ -925,49 +1119,54 @@
           <!-- Contextual CTA Tab 3 -->
           <div class="sl-tab-cta-strip">
             <div>
-              <strong style="display:block;font-size:16px;">Для 2–4 дітей у родині сімейний тариф окупається вже з першого тижня</strong>
-              <span style="font-size:13.5px;color:var(--ink-muted);">Перейдіть до матриці тарифів StrictPass із уже обраним сімейним форматом Family (2–4).</span>
+              <strong style="display:block;font-size:16px;">Для родини з 2–4 дітей одна сімейна підписка дешевша вже з першого тижня</strong>
+              <span style="font-size:13.5px;color:var(--ink-muted);">Перейдіть до тарифів із обраним сімейним доступом або перевірте сервіс безкоштовно.</span>
             </div>
-            <button type="button" class="sl-btn sl-btn-primary" id="sl-cta-family-pricing" data-telemetry-event="cta_tab_stats">
-              <span>Зафіксувати економію зі StrictPass Family</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12H19M13 6L19 12L13 18"/>
-              </svg>
-            </button>
+            <div class="sl-tab-cta-actions">
+              <button type="button" class="sl-btn sl-btn-primary" id="sl-cta-family-pricing" data-telemetry-event="cta_tab_stats">
+                <span>Обрати сімейний тариф</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12H19M13 6L19 12L13 18"/>
+                </svg>
+              </button>
+              <button type="button" class="sl-btn sl-btn-secondary" data-jump-tab="samples">
+                <span>Спробувати пробник за 2 хв</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
     </div>
 
     <!-- ====================================================================
-         TAB 4: ПРОГРАМИ ТА БАЗА МЕТОДИК (20 СТАНДАРТІВ / 100 МЕТОДИК)
+         TAB 4: ПРОГРАМИ ТА МЕТОДИКИ (20 ПРОГРАМ / 100 МЕТОДИК)
          ==================================================================== -->
     <div id="tab-kb" class="sl-tab-panel" role="tabpanel" aria-labelledby="portal-tab-btn-kb">
       <section class="sl-section" style="padding-top:32px;">
         <div class="sl-container">
           <div class="sl-section-head">
-            <span class="sl-eyebrow">OPEN CURRICULUM ENGINE · /API/KB/CATALOG</span>
-            <h2 class="sl-section-title">20 світових стандартів і 100 педагогічних методик</h2>
+            <span class="sl-eyebrow">НАВЧАЛЬНІ ПРОГРАМИ ТА МЕТОДИКИ</span>
+            <h2 class="sl-section-title">20 освітніх програм і 100 способів пояснення</h2>
             <p class="sl-section-sub">
-              Фільтруйте базу знань за країною, предметом або доменом. Натисніть на будь-яку методику, щоб побачити її кроки, типові пастки та діагностичне питання.
+              Фільтруйте каталог за країною, предметом або напрямом. Натисніть на будь-яку картку, щоб переглянути кроки розбору, типові помилки учнів та перевірочне запитання.
             </p>
           </div>
 
-          <!-- 20 Standard Filter Chips -->
-          <div id="sl-kb-standard-chips" class="sl-kb-chips" aria-label="Фільтр за освітнім стандартом"></div>
+          <!-- 20 Program Filter Chips -->
+          <div id="sl-kb-standard-chips" class="sl-kb-chips" aria-label="Фільтр за освітньою програмою"></div>
 
           <!-- Select & Search Filters -->
           <div class="sl-kb-filters">
-            <select id="sl-kb-country" class="sl-select" aria-label="Країна або стандарт">
-              <option value="">Усі країни / стандарти (20)</option>
+            <select id="sl-kb-country" class="sl-select" aria-label="Країна або програма">
+              <option value="">Усі програми (20)</option>
             </select>
             <select id="sl-kb-subject" class="sl-select" aria-label="Предмет">
               <option value="">Усі предмети</option>
             </select>
-            <select id="sl-kb-domain" class="sl-select" aria-label="Домен">
-              <option value="">Усі домени</option>
+            <select id="sl-kb-domain" class="sl-select" aria-label="Напрям">
+              <option value="">Усі напрями</option>
             </select>
-            <input type="search" id="sl-kb-search" class="sl-input" placeholder="Пошук методики або теми..." aria-label="Пошук у базі методик" />
+            <input type="search" id="sl-kb-search" class="sl-input" placeholder="Знайти тему або методику..." aria-label="Пошук у базі методик" />
           </div>
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px;">
@@ -977,7 +1176,7 @@
 
           <div id="sl-kb-status-box" class="sl-card" style="display:none;margin-bottom:16px;">
             <p id="sl-kb-status-text" style="margin:0 0 10px;"></p>
-            <button type="button" id="sl-kb-retry-btn" class="sl-btn sl-btn-secondary sl-btn-sm">Повторити запит /api/kb/catalog</button>
+            <button type="button" id="sl-kb-retry-btn" class="sl-btn sl-btn-secondary sl-btn-sm">Повторити завантаження каталогу</button>
           </div>
 
           <div id="sl-kb-grid" class="sl-kb-grid"></div>
@@ -989,45 +1188,50 @@
           <!-- Contextual CTA Tab 4 -->
           <div class="sl-tab-cta-strip">
             <div>
-              <strong style="display:block;font-size:16px;">Оберіть будь-яку методику та активуйте її у ШІ-репетиторі</strong>
-              <span style="font-size:13.5px;color:var(--ink-muted);">Системна директива передається на серверний шлюз StrictAI автоматично.</span>
+              <strong style="display:block;font-size:16px;">Потрібна підготовка саме за вашою шкільною чи екзаменаційною програмою?</strong>
+              <span style="font-size:13.5px;color:var(--ink-muted);">Оберіть програму в додатку — репетитор одразу підлаштує формат задач і підказок.</span>
             </div>
-            <a href="/app/?demo=1&amp;tab=tutor" class="sl-btn sl-btn-primary" data-cta-source="tab_kb_bottom" data-telemetry-event="cta_tab_kb">
-              <span>Запустити ШІ-репетитора у /app/</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12H19M13 6L19 12L13 18"/>
-              </svg>
-            </a>
+            <div class="sl-tab-cta-actions">
+              <a href="/app/?demo=1&amp;tab=tutor" class="sl-btn sl-btn-primary" data-cta-source="tab_kb_bottom" data-telemetry-event="cta_tab_kb">
+                <span>Відкрити додаток</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12H19M13 6L19 12L13 18"/>
+                </svg>
+              </a>
+              <button type="button" class="sl-btn sl-btn-secondary" data-jump-tab="samples">
+                <span>Спробувати пробник за 2 хв</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
     </div>
 
     <!-- ====================================================================
-         TAB 5: ДЛЯ БАТЬКІВ (FAMILY HUB)
+         TAB 5: ДЛЯ БАТЬКІВ
          ==================================================================== -->
     <div id="tab-parents" class="sl-tab-panel" role="tabpanel" aria-labelledby="portal-tab-btn-parents">
       <section class="sl-section" style="padding-top:32px;">
         <div class="sl-container">
           <div class="sl-section-head">
-            <span class="sl-eyebrow">FAMILY HUB · КОНТРОЛЬ БЕЗ СТЕЖЕННЯ ЗА ПРИВАТНІСТЮ</span>
-            <h2 class="sl-section-title">Батьківський кабінет, прогноз 100–200 та 4-значний PIN</h2>
+            <span class="sl-eyebrow">СІМЕЙНИЙ КАБІНЕТ · БЕЗ ЧИТАННЯ ОСОБИСТИХ ДІАЛОГІВ</span>
+            <h2 class="sl-section-title">Прозорий прогрес дитини та захист правил PIN-кодом</h2>
             <p class="sl-section-sub">
-              Спостерігайте за динамікою підготовки 2–4 дітей в єдиному сімейному пулі: прогноз бала НМТ, аудит відволікань і захист лімітів PIN-кодом.
+              Стежте за підготовкою від 1 до 4 дітей в одному кабінеті: орієнтир бала НМТ, слабкі теми тижня, журнал уваги та обмеження часу занять.
             </p>
           </div>
 
           <!-- Family Child Switcher -->
           <div class="sl-pricing-controls" style="margin-bottom:20px;">
             <div class="sl-axis-group">
-              <span class="sl-axis-label">Профіль дитини (Family 2–4):</span>
+              <span class="sl-axis-label">Профіль дитини (2–4 у родині):</span>
               <div class="sl-segmented" role="group" aria-label="Вибір профілю дитини">
                 <button type="button" class="is-active" data-parent-child="0">Олександр · 11 кл (НМТ)</button>
                 <button type="button" data-parent-child="1">Софія · 9 кл (ДПА)</button>
-                <button type="button" data-parent-child="2">Тимофій · 7 кл (CPA)</button>
+                <button type="button" data-parent-child="2">Тимофій · 7 кл (Математика)</button>
               </div>
             </div>
-            <span id="sl-parent-pool-badge" class="sl-badge sl-badge-ok sl-mono">СІМЕЙНИЙ ПУЛ: 3/4 СЛОТИ · ДЕДЛАЙН 17:00</span>
+            <span id="sl-parent-pool-badge" class="sl-badge sl-badge-ok sl-mono">СІМЕЙНИЙ ДОСТУП: 3 з 4 ПРОФІЛІВ · ЗВІТ О 17:00</span>
           </div>
 
           <div class="sl-grid-2" style="align-items:start;">
@@ -1035,7 +1239,7 @@
             <div class="sl-card">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
                 <div>
-                  <span class="sl-axis-label" style="display:block;">ПРОГНОЗ ГОТОВНОСТІ (ШКАЛА 100–200)</span>
+                  <span class="sl-axis-label" style="display:block;">ОРІЄНТИР ГОТОВНОСТІ (100–200)</span>
                   <h3 id="sl-parent-child-heading" style="margin:4px 0 0;">Олександр · 11 клас · Профіль НМТ</h3>
                 </div>
                 <strong id="sl-parent-total-score" class="sl-mono" style="font-size:24px;">178 / 200</strong>
@@ -1044,17 +1248,17 @@
               <div id="sl-parent-forecast-bars"></div>
 
               <div class="sl-flow-mini" style="margin-top:12px;">
-                <span class="sl-flow-mini-lbl">Ключові прогалини цього тижня</span>
+                <span class="sl-flow-mini-lbl">Теми, які варто підтягнути цього тижня</span>
                 <span id="sl-parent-gaps" class="sl-flow-mini-val">Логарифмічні нерівності (ОДЗ), правопис складних прикметників</span>
               </div>
             </div>
 
-            <!-- Distraction / Tab-Switch Audit Log + Interactive 4-Digit PIN Lock -->
+            <!-- Focus Log + Interactive 4-Digit PIN Lock -->
             <div style="display:flex;flex-direction:column;gap:18px;">
               <div class="sl-card">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
-                  <h3 style="margin:0;">Журнал фокусу та спроб обходу</h3>
-                  <span id="sl-parent-trust-badge" class="sl-badge sl-badge-ok sl-mono">TRUST SCORE: 96%</span>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+                  <h3 style="margin:0;">Журнал чесності та перемикань</h3>
+                  <span id="sl-parent-trust-badge" class="sl-badge sl-badge-ok sl-mono">Індекс чесності: 96%</span>
                 </div>
                 <div id="sl-parent-audit-log" class="sl-audit-log"></div>
               </div>
@@ -1062,18 +1266,18 @@
               <div class="sl-card">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
                   <div>
-                    <h3 style="margin:0;">Демо 4-значного батьківського PIN-замка</h3>
-                    <span style="font-size:12.5px;color:var(--ink-muted);">Захищає ліміти, розклад 17:00 та режим Strict Mode. Демо PIN: <code class="sl-mono">1234</code></span>
+                    <h3 style="margin:0;">Батьківський PIN-замок (4 цифри)</h3>
+                    <span style="font-size:12.5px;color:var(--ink-muted);">Захищає денні ліміти, розклад занять до 17:00 і заборону підказок. Тестовий PIN: <code class="sl-mono">1234</code></span>
                   </div>
-                  <span id="sl-pin-status" class="sl-badge sl-badge-danger sl-mono">ЗАБЛОКОВАНО</span>
+                  <span id="sl-pin-status" class="sl-badge sl-badge-danger sl-mono">ЗАХИЩЕНО</span>
                 </div>
 
                 <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                   <input type="password" inputmode="numeric" maxlength="4" id="sl-pin-input" class="sl-input sl-mono" style="max-width:160px;" placeholder="Введіть PIN (1234)" aria-label="4-значний PIN код" />
-                  <button type="button" id="sl-pin-toggle-btn" class="sl-btn sl-btn-primary sl-btn-sm">Розблокувати налаштування</button>
+                  <button type="button" id="sl-pin-toggle-btn" class="sl-btn sl-btn-primary sl-btn-sm">Перевірити PIN</button>
                 </div>
                 <p id="sl-pin-feedback" style="margin:8px 0 0;font-size:12.5px;color:var(--ink-muted);">
-                  У заблокованому стані учень не може вимкнути Сократівський щит чи змінити ліміти екзамену.
+                  У захищеному стані учень не може вимкнути заборону готових відповідей чи змінити ліміти іспиту.
                 </p>
               </div>
             </div>
@@ -1082,32 +1286,157 @@
           <!-- Contextual CTA Tab 5 -->
           <div class="sl-tab-cta-strip">
             <div>
-              <strong style="display:block;font-size:16px;">Налаштуйте сімейний кабінет за 60 секунд</strong>
-              <span style="font-size:13.5px;color:var(--ink-muted);">Спільний пул лімітів для 2–4 дітей, прозорі звіти та контроль дисципліни.</span>
+              <strong style="display:block;font-size:16px;">Налаштуйте сімейний кабінет за хвилину</strong>
+              <span style="font-size:13.5px;color:var(--ink-muted);">Один спільний баланс запитів для 2–4 дітей різного віку та щоденний підсумок без сварок.</span>
             </div>
-            <a href="/app/?demo=1&amp;tab=control&amp;seats=family" class="sl-btn sl-btn-primary" data-cta-source="tab_parents_bottom" data-telemetry-event="cta_tab_parents">
-              <span>Створити сімейний кабінет</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12H19M13 6L19 12L13 18"/>
-              </svg>
-            </a>
+            <div class="sl-tab-cta-actions">
+              <a href="/app/?demo=1&amp;tab=control&amp;seats=family" class="sl-btn sl-btn-primary" data-cta-source="tab_parents_bottom" data-telemetry-event="cta_tab_parents">
+                <span>Відкрити додаток</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12H19M13 6L19 12L13 18"/>
+                </svg>
+              </a>
+              <a href="/download/strictai.apk" download="StrictAI.apk" data-apk-download="true" class="sl-btn sl-btn-secondary" data-cta-source="tab_parents_apk">
+                <span>Завантажити на Android</span>
+              </a>
+            </div>
           </div>
         </div>
       </section>
     </div>
 
     <!-- ====================================================================
-         TAB 6: ЦІНИ (STRICTPASS 18-SKU) + FAQ
+         TAB 6: ПРО КОМПАНІЮ STRICTAІ
+         ==================================================================== -->
+    <div id="tab-about" class="sl-tab-panel" role="tabpanel" aria-labelledby="portal-tab-btn-about">
+      <section class="sl-section" style="padding-top:32px;">
+        <div class="sl-container">
+          <div class="sl-section-head">
+            <span class="sl-eyebrow">МІСІЯ ТА ПІДХІД STRICTAI</span>
+            <h2 class="sl-section-title">Ми створили StrictAI проти «ілюзії знань» від звичайного ШІ</h2>
+            <p class="sl-section-sub">
+              Коли школяр копіює умову задачі у звичайний чат-бот і за три секунди отримує готовий розв’язок, виникає оманливе відчуття легкості. Домашнє завдання здане на 12, але на реальному НМТ без телефона знань немає. StrictAI побудований для зворотного завдання: допомогти дитині дійти до правильної відповіді власним розумом і відчути впевненість перед іспитом.
+            </p>
+          </div>
+
+          <!-- 4 Learning Principles -->
+          <div style="margin-bottom:32px;">
+            <h3 style="margin:0 0 14px;font-size:20px;">4 принципи навчання StrictAI</h3>
+            <div class="sl-about-grid-2">
+              <article class="sl-card">
+                <span class="sl-about-step-num">01</span>
+                <h3>Жодних готових відповідей</h3>
+                <p>Замість готового тексту для переписування учень отримує точні запитання, які вчать знаходити закономірність самотужки. Якщо він просить просто літеру тесту, система зупиняє запит і повертає до першого кроку.</p>
+              </article>
+
+              <article class="sl-card">
+                <span class="sl-about-step-num">02</span>
+                <h3>15 хвилин щоденної дисципліни та діагностика</h3>
+                <p>Навчання починається з короткого зрізу знань, щоб витрачати 15 хвилин щодня лише на реальні прогалини до вечірнього дедлайну о 17:00, а не на повторення очевидного.</p>
+              </article>
+
+              <article class="sl-card">
+                <span class="sl-about-step-num">03</span>
+                <h3>Чесний контроль для батьків</h3>
+                <p>Родина бачить орієнтовний бал 100–200, слабкі теми та індекс чесності о 17:00, не перетворюючи навчання на читання кожної репліки дитини.</p>
+              </article>
+
+              <article class="sl-card">
+                <span class="sl-about-step-num">04</span>
+                <h3>20 міжнародних програм і 100 методик</h3>
+                <p>Наша методична та інженерна команда систематизувала вимоги УЦОЯО до НМТ і ДПА, стандарти CEFR для мов та міжнародні підходи у 100 зрозумілих способів пояснення з типовими помилками та перевірками.</p>
+              </article>
+            </div>
+          </div>
+
+          <!-- Honest "Who StrictAI is NOT for" Block -->
+          <div style="margin-bottom:32px;">
+            <div class="sl-section-head" style="margin-bottom:16px;">
+              <span class="sl-eyebrow">ЧЕСНА ПОЗИЦІЯ</span>
+              <h3 style="margin:10px 0 6px;font-size:22px;">Кому StrictAI НЕ підійде</h3>
+              <p class="sl-section-sub">Ми заздалегідь попереджаємо, у яких ситуаціях наш сервіс не дасть очікуваного ефекту.</p>
+            </div>
+
+            <div class="sl-not-for-list">
+              <article class="sl-card">
+                <span class="sl-badge sl-badge-warn" style="margin-bottom:10px;">01 · КОМУ НЕ ПІДІЙДЕ</span>
+                <h3>Тим, хто шукає кнопку «зробити домашку за 30 секунд»</h3>
+                <p>Якщо ваша мета — швидко переписати готовий розв’язок у зошит перед уроком, StrictAI буде зупиняти такі запити й повертати до першого кроку.</p>
+              </article>
+
+              <article class="sl-card">
+                <span class="sl-badge sl-badge-warn" style="margin-bottom:10px;">02 · КОМУ НЕ ПІДІЙДЕ</span>
+                <h3>Клубам живої усної розмови чи олімпіадним дослідженням</h3>
+                <p>Платформа сфокусована на системній підготовці до шкільних предметів, НМТ/ДПА та граматики A2–C1 і не замінює дебатні клуби чи дослідницькі олімпіадні семінари.</p>
+              </article>
+
+              <article class="sl-card">
+                <span class="sl-badge sl-badge-warn" style="margin-bottom:10px;">03 · КОМУ НЕ ПІДІЙДЕ</span>
+                <h3>Школам із повною забороною смартфонів та інтернету</h3>
+                <p>StrictAI працює онлайн у браузері або Android-додатку й синхронізує прогрес із батьківським кабінетом, тому для занять потрібен смартфон, планшет або ноутбук.</p>
+              </article>
+            </div>
+          </div>
+
+          <!-- Transparent Support & Legal Contacts -->
+          <div>
+            <h3 style="margin:0 0 14px;font-size:20px;">Підтримка родин та юридична відкритість</h3>
+            <div class="sl-contact-grid">
+              <div class="sl-contact-card">
+                <span class="sl-axis-label">ЕЛЕКТРОННА ПОШТА ПІДТРИМКИ</span>
+                <a href="mailto:support@strictai.ua" class="sl-contact-link">support@strictai.ua</a>
+                <span style="font-size:13px;color:var(--ink-muted);">Запитання щодо підписок, оплати та сімейного доступу.</span>
+              </div>
+
+              <div class="sl-contact-card">
+                <span class="sl-axis-label">TELEGRAM-ПІДТРИМКА</span>
+                <a href="https://t.me/strictai_support" target="_blank" rel="noopener noreferrer" class="sl-contact-link">@strictai_support</a>
+                <span style="font-size:13px;color:var(--ink-muted);">Швидкий зв’язок із командою та оновлення сервісу.</span>
+              </div>
+
+              <div class="sl-contact-card">
+                <span class="sl-axis-label">ЮРИДИЧНІ ДОКУМЕНТИ</span>
+                <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                  <a href="/offer" class="sl-contact-link">Публічна оферта</a>
+                  <a href="/privacy" class="sl-contact-link">Політика конфіденційності</a>
+                </div>
+                <span style="font-size:13px;color:var(--ink-muted);">Реквізити оператора та порядок повернення коштів вказані у публічній оферті перед стартом комерційного еквайрингу.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Contextual CTA Tab 6 -->
+          <div class="sl-tab-cta-strip">
+            <div>
+              <strong style="display:block;font-size:16px;">Переконайтеся у нашому підході за дві хвилини</strong>
+              <span style="font-size:13.5px;color:var(--ink-muted);">Запустіть пробник без реєстрації або встановіть додаток на смартфон.</span>
+            </div>
+            <div class="sl-tab-cta-actions">
+              <button type="button" class="sl-btn sl-btn-primary" data-jump-tab="samples" data-telemetry-event="cta_tab_about">
+                <span>Спробувати пробник за 2 хв</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12H19M13 6L19 12L13 18"/>
+                </svg>
+              </button>
+              <a href="/app/?demo=1" class="sl-btn sl-btn-secondary" data-cta-source="tab_about_app" data-telemetry-event="cta_tab_about">Відкрити додаток</a>
+              <a href="/download/strictai.apk" download="StrictAI.apk" data-apk-download="true" class="sl-btn sl-btn-secondary" data-cta-source="tab_about_apk">Завантажити на Android</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ====================================================================
+         TAB 7: ЦІНИ + FAQ
          ==================================================================== -->
     <div id="tab-pricing" class="sl-tab-panel" role="tabpanel" aria-labelledby="portal-tab-btn-pricing">
-      <!-- StrictPass 18 Models Pricing Section -->
       <section id="pricing" class="sl-section" style="padding-top:32px;">
         <div class="sl-container">
           <div class="sl-section-head">
-            <span class="sl-eyebrow">18 КОНФІГУРАЦІЙ STRICTPASS</span>
-            <h2 class="sl-section-title">Обери свій StrictPass</h2>
+            <span class="sl-eyebrow">ПРОЗОРІ УМОВИ ПІДПИСКИ STRICTPASS</span>
+            <h2 class="sl-section-title">Оберіть доступ для одного учня або всієї родини</h2>
             <p class="sl-section-sub">
-              ШІ-репетитор, який вчить думати, а не списувати
+              3 рівні можливостей із вибором оплати за місяць, семестр (3 міс.) або рік. Жодних прихованих списань — спочатку спробуйте безкоштовно.
             </p>
           </div>
 
@@ -1115,17 +1444,17 @@
             <div class="sl-axis-group">
               <span class="sl-axis-label">Формат:</span>
               <div class="sl-segmented" role="group" aria-label="Формат доступу">
-                <button type="button" class="is-active" data-seat="individual">Individual (1 користувач)</button>
-                <button type="button" data-seat="family">Family (2–4 користувачі)</button>
+                <button type="button" class="is-active" data-seat="individual">Для 1 учня</button>
+                <button type="button" data-seat="family">Сімейний (2–4 дитини)</button>
               </div>
             </div>
 
             <div class="sl-axis-group">
               <span class="sl-axis-label">Період:</span>
               <div class="sl-segmented" role="group" aria-label="Період підписки">
-                <button type="button" class="is-active" data-cycle="monthly">Monthly</button>
-                <button type="button" data-cycle="season">Season (3 міс.)</button>
-                <button type="button" data-cycle="annual">Annual (12 міс.)</button>
+                <button type="button" class="is-active" data-cycle="monthly">Щомісяця</button>
+                <button type="button" data-cycle="season">На 3 місяці</button>
+                <button type="button" data-cycle="annual">На 12 місяців</button>
               </div>
             </div>
           </div>
@@ -1151,8 +1480,8 @@
                   <span id="sl-price-basic" class="sl-price-num">749 грн</span>
                   <span id="sl-suffix-basic" class="sl-mono sl-price-suffix">/міс</span>
                 </div>
-                <p id="sl-counterpart-basic" class="sl-counterpart-price">Family (2–4): 1 399 грн/міс</p>
-                <p id="sl-meta-basic" class="sl-billing-meta">Щомісячна оплата · 1 користувач</p>
+                <p id="sl-counterpart-basic" class="sl-counterpart-price">Сімейний (2–4): 1 399 грн/міс</p>
+                <p id="sl-meta-basic" class="sl-billing-meta">Щомісячна оплата · 1 учень</p>
               </div>
               <ul id="sl-features-basic" class="sl-feature-list">
                 <li>
@@ -1187,7 +1516,7 @@
                   </svg>
                   <span>Оплатити через Monobank / Apple Pay / Google Pay</span>
                 </a>
-                <a href="/app/?demo=1" class="sl-tier-demo-link" data-cta-source="pricing_basic">Спробувати демо безкоштовно</a>
+                <a href="#tab-samples" class="sl-tier-demo-link" data-jump-tab="samples" data-cta-source="pricing_basic">Спробувати пробник за 2 хв</a>
               </div>
             </article>
 
@@ -1211,8 +1540,8 @@
                   <span id="sl-price-pro" class="sl-price-num">1 099 грн</span>
                   <span id="sl-suffix-pro" class="sl-mono sl-price-suffix">/міс</span>
                 </div>
-                <p id="sl-counterpart-pro" class="sl-counterpart-price">Family (2–4): 2 049 грн/міс</p>
-                <p id="sl-meta-pro" class="sl-billing-meta">Щомісячна оплата · 1 користувач</p>
+                <p id="sl-counterpart-pro" class="sl-counterpart-price">Сімейний (2–4): 2 049 грн/міс</p>
+                <p id="sl-meta-pro" class="sl-billing-meta">Щомісячна оплата · 1 учень</p>
               </div>
               <ul id="sl-features-pro" class="sl-feature-list">
                 <li>
@@ -1251,7 +1580,7 @@
                   </svg>
                   <span>Оплатити через Monobank / Apple Pay / Google Pay</span>
                 </a>
-                <a href="/app/?demo=1" class="sl-tier-demo-link" data-cta-source="pricing_pro">Спробувати демо безкоштовно</a>
+                <a href="#tab-samples" class="sl-tier-demo-link" data-jump-tab="samples" data-cta-source="pricing_pro">Спробувати пробник за 2 хв</a>
               </div>
             </article>
 
@@ -1275,8 +1604,8 @@
                   <span id="sl-price-max" class="sl-price-num">1 599 грн</span>
                   <span id="sl-suffix-max" class="sl-mono sl-price-suffix">/міс</span>
                 </div>
-                <p id="sl-counterpart-max" class="sl-counterpart-price">Family (2–4): 2 999 грн/міс</p>
-                <p id="sl-meta-max" class="sl-billing-meta">Щомісячна оплата · 1 користувач</p>
+                <p id="sl-counterpart-max" class="sl-counterpart-price">Сімейний (2–4): 2 999 грн/міс</p>
+                <p id="sl-meta-max" class="sl-billing-meta">Щомісячна оплата · 1 учень</p>
               </div>
               <ul id="sl-features-max" class="sl-feature-list">
                 <li>
@@ -1315,7 +1644,7 @@
                   </svg>
                   <span>Оплатити через Monobank / Apple Pay / Google Pay</span>
                 </a>
-                <a href="/app/?demo=1" class="sl-tier-demo-link" data-cta-source="pricing_max">Спробувати демо безкоштовно</a>
+                <a href="#tab-samples" class="sl-tier-demo-link" data-jump-tab="samples" data-cta-source="pricing_max">Спробувати пробник за 2 хв</a>
               </div>
             </article>
           </div>
@@ -1329,7 +1658,7 @@
                 <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
               </svg>
             </span>
-            <span>FAMILY (2–4): вигідніше вже від 2 дітей • Спільний пул лімітів • Спільні сімейні цілі та батли знань • Вигідніші тарифи Season і Annual</span>
+            <span>Сімейний формат (2–4 дитини) вигідніший уже від двох школярів у родині: спільний запас занять, окремі програми для кожного класу та знижка при оплаті на 3 або 12 місяців.</span>
           </div>
 
           <!-- Tier Comparison Table -->
@@ -1347,31 +1676,31 @@
                 </thead>
                 <tbody>
                   <tr>
-                    <td data-col="Можливість">Сократівський ШІ-репетитор (100 методик)</td>
-                    <td data-col="StrictPass">60 запитів/день (180 у Family)</td>
-                    <td data-col="StrictPass Pro" class="is-highlight">150 запитів/день (450 у Family)</td>
-                    <td data-col="StrictPass MAX">350 запитів/день (1 050 у Family)</td>
+                    <td data-col="Можливість">ШІ-репетитор без списування (100 методик)</td>
+                    <td data-col="StrictPass">60 запитів/день (180 для родини)</td>
+                    <td data-col="StrictPass Pro" class="is-highlight">150 запитів/день (450 для родини)</td>
+                    <td data-col="StrictPass MAX">350 запитів/день (1 050 для родини)</td>
                   </tr>
                   <tr>
                     <td data-col="Можливість">Перевірка ДЗ по фото зошита</td>
                     <td data-col="StrictPass">Базова квота</td>
-                    <td data-col="StrictPass Pro" class="is-highlight">Безліміт сканів зошитів</td>
+                    <td data-col="StrictPass Pro" class="is-highlight">Безліміт перевірок зошита</td>
                     <td data-col="StrictPass MAX">Безліміт + покрокова дошка</td>
                   </tr>
                   <tr>
-                    <td data-col="Можливість">Тренажер НМТ / ДПА з Anti-OCR Canvas</td>
+                    <td data-col="Можливість">Захищений режим тесту, як на реальному НМТ</td>
                     <td data-col="StrictPass">Тематичні тести</td>
                     <td data-col="StrictPass Pro" class="is-highlight">Повна симуляція НМТ 100–200</td>
                     <td data-col="StrictPass MAX">Повна симуляція + усний захист</td>
                   </tr>
                   <tr>
-                    <td data-col="Можливість">Аудіо-практика мов (CEFR A1–C2)</td>
+                    <td data-col="Можливість">Розмовна практика мов (рівні A1–C2)</td>
                     <td data-col="StrictPass">Базові діалоги</td>
-                    <td data-col="StrictPass Pro" class="is-highlight">Повна аудіо-практика мов</td>
-                    <td data-col="StrictPass MAX">Відеовиклик із 2D-аватаром Панди</td>
+                    <td data-col="StrictPass Pro" class="is-highlight">Повна розмовна практика мов</td>
+                    <td data-col="StrictPass MAX">Відеозаняття з інтерактивним наставником</td>
                   </tr>
                   <tr>
-                    <td data-col="Можливість">Family Hub, PIN-замок і карта прогалин</td>
+                    <td data-col="Можливість">Сімейний кабінет, PIN-замок і карта прогалин</td>
                     <td data-col="StrictPass">Базовий контроль</td>
                     <td data-col="StrictPass Pro" class="is-highlight">Повна карта прогалин і звіти</td>
                     <td data-col="StrictPass MAX">Повна аналітика + режим «Поясни своїми словами»</td>
@@ -1384,31 +1713,36 @@
           <!-- 10-Question Skeptical FAQ Accordion -->
           <div id="faq" style="margin-top:42px;">
             <div class="sl-section-head" style="margin-bottom:18px;">
-              <span class="sl-eyebrow">ЧЕСНІ ВІДПОВІДІ СКЕПТИКАМ</span>
-              <h3 class="sl-section-title" style="font-size:24px;">10 гострих запитань від батьків і випускників</h3>
+              <span class="sl-eyebrow">ЧАСТІ ЗАПИТАННЯ</span>
+              <h3 class="sl-section-title" style="font-size:24px;">10 чесних запитань від батьків і випускників</h3>
             </div>
             <div id="sl-faq-list" class="sl-faq-list"></div>
           </div>
 
-          <!-- Contextual CTA Tab 6 -->
+          <!-- Contextual CTA Tab 7 -->
           <div class="sl-tab-cta-strip">
             <div>
-              <strong style="display:block;font-size:16px;">Спробуйте перед оплатою — безкоштовне демо доступне без картки</strong>
-              <span style="font-size:13.5px;color:var(--ink-muted);">Прозорі правила повернення коштів зафіксовані у Публічній оферті (редакція 2026-12-v1).</span>
+              <strong style="display:block;font-size:16px;">Спочатку перевірте формат у дії — оплата лише коли переконаєтеся</strong>
+              <span style="font-size:13.5px;color:var(--ink-muted);">Тестовий доступ працює без прив’язки картки у браузері та на Android.</span>
             </div>
-            <a href="/app/?demo=1&amp;tab=control" class="sl-btn sl-btn-primary" data-cta-source="tab_pricing_bottom" data-telemetry-event="cta_tab_pricing">
-              <span>Спробувати демо у /app/</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12H19M13 6L19 12L13 18"/>
-              </svg>
-            </a>
+            <div class="sl-tab-cta-actions">
+              <a href="/app/?demo=1&amp;tab=control" class="sl-btn sl-btn-primary" data-cta-source="tab_pricing_bottom" data-telemetry-event="cta_tab_pricing">
+                <span>Відкрити додаток</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12H19M13 6L19 12L13 18"/>
+                </svg>
+              </a>
+              <a href="/download/strictai.apk" download="StrictAI.apk" data-apk-download="true" class="sl-btn sl-btn-secondary" data-cta-source="tab_pricing_apk">
+                <span>Завантажити на Android</span>
+              </a>
+            </div>
           </div>
         </div>
       </section>
     </div>
   </main>
 
-  <!-- Accessible KB Method Details Modal -->
+  <!-- Accessible Method Details Modal -->
   <div id="sl-kb-modal-backdrop" class="sl-modal-backdrop" role="presentation" aria-hidden="true">
     <div id="sl-kb-modal" class="sl-modal" role="dialog" aria-modal="true" aria-labelledby="sl-kb-modal-title">
       <div class="sl-modal-head">
@@ -1425,31 +1759,74 @@
 
       <div id="sl-kb-modal-body" style="display:flex;flex-direction:column;gap:14px;">
         <div>
-          <span class="sl-axis-label">Стандарти, де застосовується методика</span>
+          <span class="sl-axis-label">Де застосовується</span>
           <div id="sl-kb-modal-standards" class="sl-kb-tags" style="margin-top:6px;"></div>
         </div>
 
         <div>
-          <span class="sl-axis-label">Покроковий каркас (Step Framework)</span>
+          <span class="sl-axis-label">Покроковий план розбору</span>
           <ol id="sl-kb-modal-steps" class="sl-modal-list"></ol>
         </div>
 
         <div>
-          <span class="sl-axis-label">Типові помилки, які ловить StrictAI</span>
+          <span class="sl-axis-label">Типові помилки, які відстежує репетитор</span>
           <ul id="sl-kb-modal-mistakes" class="sl-modal-list"></ul>
         </div>
 
         <div class="sl-flow-mini">
-          <span class="sl-flow-mini-lbl">Діагностична мікро-перевірка (Micro-Check)</span>
+          <span class="sl-flow-mini-lbl">Швидка самоперевірка</span>
           <p id="sl-kb-modal-check" style="margin:0;font-size:13.5px;font-weight:600;color:var(--ink-primary);"></p>
         </div>
 
         <a id="sl-kb-modal-cta" href="/app/?demo=1&amp;tab=tutor" class="sl-btn sl-btn-primary" style="width:100%;" data-cta-source="kb_modal_try">
-          <span>Спробувати цю методику з ШІ-репетитором</span>
+          <span>Спробувати цю методику в додатку</span>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M5 12H19M13 6L19 12L13 18"/>
           </svg>
         </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-Blocking Direct Android APK Install Helper Modal with QR -->
+  <div id="sl-apk-install-modal-backdrop" class="sl-modal-backdrop" role="presentation" aria-hidden="true">
+    <div id="sl-apk-install-modal" class="sl-modal sl-apk-modal" role="dialog" aria-modal="true" aria-labelledby="sl-apk-modal-title">
+      <div class="sl-modal-head">
+        <div>
+          <span class="sl-badge sl-badge-ok" style="margin-bottom:8px;">ANDROID · ПРЯМЕ ЗАВАНТАЖЕННЯ</span>
+          <h3 id="sl-apk-modal-title" style="margin:0;font-size:20px;">Завантаження StrictAI.apk розпочалося</h3>
+        </div>
+        <button type="button" id="sl-apk-modal-close" class="sl-icon-btn" aria-label="Закрити підказку встановлення">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6L6 18M6 6L18 18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div class="sl-apk-modal-layout">
+          <ol class="sl-apk-steps">
+            <li><strong>1. Відкрийте завантажений StrictAI.apk</strong> у панелі сповіщень або папці «Завантаження» на смартфоні.</li>
+            <li><strong>2. Дозвольте встановлення з цього браузера</strong> у системному запиті Android, якщо ви встановлюєте додаток уперше.</li>
+            <li><strong>3. Зайдіть як гість або увійдіть у свій акаунт</strong>, щоб одразу почати пробник або підготовку.</li>
+          </ol>
+
+          <div class="sl-apk-qr-wrap">
+            <div id="sl-apk-qr-container" class="sl-apk-qr-box"></div>
+            <span class="sl-apk-qr-caption">Відскануйте камерою телефона, щоб завантажити на смартфон</span>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;align-items:center;padding-top:12px;border-top:1px solid var(--border-hairline);">
+          <a href="/download/strictai.apk" download="StrictAI.apk" id="sl-apk-modal-retry" class="sl-btn sl-btn-secondary sl-btn-sm" data-cta-source="apk_modal_retry">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3V15M7 10L12 15L17 10"/>
+              <path d="M4 17V19A2 2 0 0 0 6 21H18A2 2 0 0 0 20 19V17"/>
+            </svg>
+            <span>Завантажити ще раз</span>
+          </a>
+          <button type="button" id="sl-apk-modal-done" class="sl-btn sl-btn-primary sl-btn-sm">Зрозуміло</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1460,10 +1837,10 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polygon points="6 4 20 12 6 20 6 4"/>
       </svg>
-      <span>Пробник</span>
+      <span>Пробник за 2 хв</span>
     </button>
     <a href="/app/?demo=1" class="sl-btn sl-btn-primary" data-cta-source="mobile_bar">
-      <span>Відкрити /app/</span>
+      <span>Відкрити додаток</span>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M5 12H19M13 6L19 12L13 18"/>
       </svg>
@@ -1484,16 +1861,17 @@
           <span>StrictAI</span>
         </div>
         <p style="margin:0;font-size:13px;color:var(--ink-muted);max-width:440px;">
-          Приватність та архітектура: ключі ШІ зберігаються виключно на серверному шлюзі, а клієнт не передає системні інструкції. Локальна діагностика та обліковий запис захищені правилами Firestore Security Rules.
+          Навчальна платформа, яка не дає списувати: ШІ веде учня підказками до розуміння, а батьки бачать чесний прогрес без втручання в особисті діалоги. Підтримка: support@strictai.ua
         </p>
       </div>
 
       <div class="sl-footer-links">
-        <a href="/app/?demo=1" data-cta-source="footer">Демо у браузері (/app/?demo=1)</a>
-        <a href="https://github.com/Devguy-incell/StrictAI/releases/latest" target="_blank" rel="noopener noreferrer" data-cta-source="footer">Android APK (GitHub Releases)</a>
-        <a href="#anti-cheat" data-jump-tab="overview">3-ешелонна архітектура</a>
-        <a href="#tab-samples" data-jump-tab="samples">Пробники НМТ та CEFR</a>
-        <a href="#tab-kb" data-jump-tab="kb">База 100 методик</a>
+        <a href="/app/?demo=1" data-cta-source="footer">Відкрити додаток</a>
+        <a href="/download/strictai.apk" download="StrictAI.apk" data-apk-download="true" data-cta-source="footer">Завантажити на Android</a>
+        <a href="/ios" data-cta-source="footer_ios">iPhone / iPad</a>
+        <a href="#tab-samples" data-jump-tab="samples">Пробники НМТ та англійської</a>
+        <a href="#tab-kb" data-jump-tab="kb">20 програм і 100 методик</a>
+        <a href="#tab-about" data-jump-tab="about">Про компанію StrictAI</a>
         <a href="#pricing" data-jump-tab="pricing">Тарифи StrictPass</a>
         <a href="/offer">Публічна оферта</a>
         <a href="/privacy">Політика конфіденційності</a>
@@ -1503,6 +1881,8 @@
 
   <script src="./js/telemetry.js"></script>
   <script src="./app/js/strictpass-3d.js"></script>
+  <script src="./js/qr-svg.js"></script>
+  <script src="./js/theme-studio.js"></script>
   <script src="./js/landing.js"></script>
 </body>
 </html>

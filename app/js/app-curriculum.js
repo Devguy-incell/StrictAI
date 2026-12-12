@@ -2480,7 +2480,7 @@
         blocked: true,
         echelon: Number(data.echelon) || 1,
         reason: data.reason || 'policy_block',
-        text: String(data.reply || data.text || data.message || 'Запит заблоковано щитом Анти-Джейлбрейк StrictAI.').trim(),
+        text: String(data.reply || data.text || data.message || 'Запит зупинено: захист від списування (підказка без готової відповіді).').trim(),
         steps: Array.isArray(data.steps) ? data.steps : [],
         exercise: null,
         source: 'blocked'

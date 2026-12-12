@@ -8,6 +8,9 @@
 
   var STORAGE_KEY_STATE = 'strictai_mobile_state_v1';
   var STORAGE_KEY_DEVICE = 'strictai_device_id_v1';
+  var STORAGE_KEY_OFFLINE_QUEUE = 'strictai_offline_sync_queue_v1';
+  var MAX_OFFLINE_QUEUE_SIZE = 50;
+  var MAX_BLITZ_XP_PER_RUN = 150;
   var LEGAL_CONSENT_VERSION = '2026-12-v1';
   var DEMO_AI_LIMIT = 8;
   var DEMO_PHOTO_LIMIT = 2;
@@ -697,6 +700,239 @@
     return created;
   }
 
+  var DEFAULT_PREP_PLAN = {
+    targetScore: 175,
+    examDate: '2027-05-20',
+    subjects: ['math', 'ukrainian', 'history'],
+    dailyMinutes: 20,
+    completedChecklistDate: null,
+    completedChecklistIds: [],
+    updatedAt: null
+  };
+
+  function getActiveChildIdFromState(s) {
+    if (s && s.selectedChildId) return String(s.selectedChildId);
+    if (s && s.activeChildId) return String(s.activeChildId);
+    if (s && Array.isArray(s.children) && s.children[0] && s.children[0].id) {
+      return String(s.children[0].id);
+    }
+    return 'child_1';
+  }
+
+  function getPrimaryChildIdFromState(s) {
+    if (s && Array.isArray(s.children) && s.children[0] && s.children[0].id) {
+      return String(s.children[0].id);
+    }
+    return 'child_1';
+  }
+
+  function isErrorItemForChild(item, childId, primaryChildId) {
+    if (!item || typeof item !== 'object') return false;
+    if (!childId) return true;
+    if (!item.childId) return childId === primaryChildId;
+    return String(item.childId) === String(childId);
+  }
+
+  function normalizePrepPlan(raw, fallback) {
+    var base = fallback && typeof fallback === 'object' ? fallback : DEFAULT_PREP_PLAN;
+    var src = raw && typeof raw === 'object' ? raw : {};
+
+    var targetRaw = src.targetScore !== undefined ? src.targetScore : base.targetScore;
+    var targetScore = Math.round(Number(targetRaw));
+    if (!isFinite(targetScore)) targetScore = 175;
+    targetScore = Math.max(100, Math.min(200, targetScore));
+
+    var examDate = String(src.examDate !== undefined ? src.examDate : (base.examDate || '2027-05-20')).trim().slice(0, 20);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
+      examDate = base.examDate && /^\d{4}-\d{2}-\d{2}$/.test(base.examDate) ? base.examDate : '2027-05-20';
+    }
+
+    var rawSubj = Array.isArray(src.subjects)
+      ? src.subjects
+      : (Array.isArray(base.subjects) ? base.subjects : ['math', 'ukrainian', 'history']);
+    var subjects = [];
+    for (var si = 0; si < rawSubj.length && subjects.length < 6; si++) {
+      var sid = String(rawSubj[si] || '').trim().slice(0, 40);
+      if (sid && subjects.indexOf(sid) === -1) {
+        subjects.push(sid);
+      }
+    }
+    if (!subjects.length) {
+      subjects = ['math'];
+    }
+
+    var minsRaw = src.dailyMinutes !== undefined ? src.dailyMinutes : base.dailyMinutes;
+    var dailyMinutes = Math.round(Number(minsRaw));
+    if (!isFinite(dailyMinutes)) dailyMinutes = 20;
+    dailyMinutes = Math.max(10, Math.min(180, dailyMinutes));
+
+    var todayKey = getTodayDateKey();
+    var rawDate = src.completedChecklistDate !== undefined
+      ? src.completedChecklistDate
+      : base.completedChecklistDate;
+    var checklistDate = /^\d{4}-\d{2}-\d{2}$/.test(String(rawDate || '').trim())
+      ? String(rawDate).trim()
+      : todayKey;
+
+    var rawChecks = [];
+    if (checklistDate === todayKey) {
+      rawChecks = Array.isArray(src.completedChecklistIds)
+        ? src.completedChecklistIds
+        : (Array.isArray(base.completedChecklistIds) ? base.completedChecklistIds : []);
+    }
+    var completedChecklistIds = [];
+    for (var ci = 0; ci < rawChecks.length && completedChecklistIds.length < 30; ci++) {
+      var cid = String(rawChecks[ci] || '').trim().slice(0, 64);
+      if (cid && completedChecklistIds.indexOf(cid) === -1) {
+        completedChecklistIds.push(cid);
+      }
+    }
+
+    var updatedAt = src.updatedAt !== undefined ? src.updatedAt : (base.updatedAt || null);
+    if (updatedAt !== null) {
+      updatedAt = String(updatedAt).trim().slice(0, 40) || null;
+    }
+
+    return {
+      targetScore: targetScore,
+      examDate: examDate,
+      subjects: subjects,
+      dailyMinutes: dailyMinutes,
+      completedChecklistDate: todayKey,
+      completedChecklistIds: completedChecklistIds,
+      updatedAt: updatedAt
+    };
+  }
+
+  function normalizeErrorNotebookItem(raw) {
+    var src = raw && typeof raw === 'object' ? raw : {};
+    var rawQid = String(src.questionId || src.id || randomTag('q')).trim().slice(0, 80) || randomTag('q');
+    var questionId = rawQid.replace(/_v\d+$/, '') || rawQid;
+    var childId = src.childId ? String(src.childId).trim().slice(0, 80) : null;
+    var cleanId = String(src.id || ('err_' + questionId)).trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80) || randomTag('err');
+    var subjectId = String(src.subjectId || src.subject || 'math').trim().slice(0, 40) || 'math';
+    var topicTitle = String(src.topicTitle || src.topic || 'Повторення теми').trim().slice(0, 160) || 'Повторення теми';
+    var promptText = String(src.promptText || src.prompt || src.questionText || 'Завдання для повторення').trim().slice(0, 600) || 'Завдання для повторення';
+
+    var rawOpts = Array.isArray(src.options) ? src.options : [];
+    var options = [];
+    for (var oi = 0; oi < rawOpts.length && options.length < 6; oi++) {
+      var optStr = String(rawOpts[oi] === undefined || rawOpts[oi] === null ? '' : rawOpts[oi]).trim().slice(0, 300);
+      if (optStr) options.push(optStr);
+    }
+    if (!options.length) {
+      options = ['Варіант А', 'Варіант Б'];
+    }
+
+    var maxIdx = Math.min(5, options.length - 1);
+    var correctIndex = Math.round(Number(src.correctIndex));
+    if (!isFinite(correctIndex) || correctIndex < 0) correctIndex = 0;
+    if (correctIndex > maxIdx) correctIndex = maxIdx;
+
+    var userWrongIndex = Math.round(Number(src.userWrongIndex));
+    if (!isFinite(userWrongIndex) || userWrongIndex < 0 || userWrongIndex > maxIdx) {
+      userWrongIndex = options.length > 1 ? (correctIndex + 1) % options.length : 0;
+    }
+
+    var explanation = src.explanation !== undefined && src.explanation !== null
+      ? String(src.explanation).slice(0, 800)
+      : '';
+
+    var consecutiveCorrect = Math.round(Number(src.consecutiveCorrect));
+    if (!isFinite(consecutiveCorrect) || consecutiveCorrect < 0) consecutiveCorrect = 0;
+    if (consecutiveCorrect > 10) consecutiveCorrect = 10;
+
+    var mastered = consecutiveCorrect >= 2;
+    var ts = nowIso();
+
+    return {
+      id: cleanId,
+      questionId: questionId,
+      childId: childId,
+      subjectId: subjectId,
+      topicTitle: topicTitle,
+      promptText: promptText,
+      options: options,
+      correctIndex: correctIndex,
+      userWrongIndex: userWrongIndex,
+      explanation: explanation,
+      consecutiveCorrect: consecutiveCorrect,
+      mastered: mastered,
+      lastReviewedAt: src.lastReviewedAt ? String(src.lastReviewedAt).slice(0, 40) : null,
+      createdAt: src.createdAt ? String(src.createdAt).slice(0, 40) : ts,
+      updatedAt: src.updatedAt ? String(src.updatedAt).slice(0, 40) : ts
+    };
+  }
+
+  function detectNavigatorOnline() {
+    if (typeof navigator !== 'undefined' && typeof navigator.onLine === 'boolean') {
+      return navigator.onLine !== false;
+    }
+    return true;
+  }
+
+  function normalizeBlitzStats(raw) {
+    var src = raw && typeof raw === 'object' ? raw : {};
+    return {
+      bestScore: Math.max(0, Math.round(Number(src.bestScore) || 0)),
+      bestCombo: Math.max(0, Math.round(Number(src.bestCombo) || 0)),
+      totalRuns: Math.max(0, Math.round(Number(src.totalRuns) || 0)),
+      lastXp: Math.max(0, Math.min(MAX_BLITZ_XP_PER_RUN, Math.round(Number(src.lastXp) || 0)))
+    };
+  }
+
+  function normalizeOfflineSyncItem(raw, defaultUid) {
+    var src = raw && typeof raw === 'object' ? raw : {};
+    var cleanType = String(src.type || 'study_event').trim().slice(0, 64) || 'study_event';
+    var cleanId = String(src.id || randomTag('sync')).trim().slice(0, 80) || randomTag('sync');
+    var cleanUid = String(src.uid || defaultUid || 'guest').trim().slice(0, 128) || 'guest';
+    var cleanPayload = src.payload && typeof src.payload === 'object' ? clone(src.payload) : {};
+    return {
+      id: cleanId,
+      uid: cleanUid,
+      type: cleanType,
+      payload: cleanPayload,
+      createdAt: src.createdAt ? String(src.createdAt).slice(0, 40) : nowIso()
+    };
+  }
+
+  function loadOfflineSyncQueue() {
+    var rawStr = safeStorageGet(STORAGE_KEY_OFFLINE_QUEUE);
+    if (!rawStr) return [];
+    try {
+      var parsed = JSON.parse(rawStr);
+      if (!Array.isArray(parsed)) return [];
+      return parsed.slice(-MAX_OFFLINE_QUEUE_SIZE).map(normalizeOfflineSyncItem);
+    } catch (_err) {
+      return [];
+    }
+  }
+
+  function persistOfflineSyncQueue(queue) {
+    var trimmed = Array.isArray(queue)
+      ? queue.slice(-MAX_OFFLINE_QUEUE_SIZE).map(normalizeOfflineSyncItem)
+      : [];
+    safeStorageSet(STORAGE_KEY_OFFLINE_QUEUE, JSON.stringify(trimmed));
+    return trimmed;
+  }
+
+  function sanitizeHandoffSourceUrl(rawUrl) {
+    if (!rawUrl) return null;
+    var s = String(rawUrl).trim();
+    if (!s) return null;
+    try {
+      var u = new URL(s, 'https://strictai.local');
+      if (u.searchParams && (u.searchParams.has('ht') || u.searchParams.has('token'))) {
+        u.searchParams.delete('ht');
+        u.searchParams.delete('token');
+      }
+      var cleanSearch = u.searchParams ? u.searchParams.toString() : '';
+      return u.pathname + (cleanSearch ? '?' + cleanSearch : '');
+    } catch (_err) {
+      return null;
+    }
+  }
+
   function createDefaultState() {
     var defaultPlan = resolveSkuDetails('individual', 'monthly', 'pro');
     return {
@@ -722,6 +958,11 @@
       preferredMethodId: null,
       deviceId: getOrCreateDeviceId(),
       toast: null,
+      isOnline: detectNavigatorOnline(),
+      isSyncing: false,
+      lastSyncedAt: null,
+      offlineSyncQueue: loadOfflineSyncQueue(),
+      blitzStats: normalizeBlitzStats(null),
 
       legalConsent: {
         accepted: false,
@@ -791,6 +1032,11 @@
 
       quests: buildDefaultQuests(),
 
+      errorNotebook: [],
+
+      prepPlan: normalizePrepPlan(DEFAULT_PREP_PLAN),
+      prepPlanByChild: {},
+
       missedLesson: {
         simulated: false,
         isOverdue: false,
@@ -841,6 +1087,7 @@
         }
       ],
       selectedChildId: 'child_oleksandr',
+      activeChildId: 'child_oleksandr',
 
       assignedLectures: [
         {
@@ -937,7 +1184,15 @@
     }
 
     if (raw.handoffStatus && typeof raw.handoffStatus === 'object') {
-      base.handoffStatus = Object.assign({}, base.handoffStatus, raw.handoffStatus);
+      base.handoffStatus = Object.assign({}, base.handoffStatus, raw.handoffStatus, {
+        sourceUrl: sanitizeHandoffSourceUrl(raw.handoffStatus.sourceUrl)
+      });
+    }
+    if (raw.blitzStats && typeof raw.blitzStats === 'object') {
+      base.blitzStats = normalizeBlitzStats(raw.blitzStats);
+    }
+    if (raw.lastSyncedAt) {
+      base.lastSyncedAt = String(raw.lastSyncedAt).slice(0, 40) || null;
     }
     if (raw.goals && typeof raw.goals === 'object') {
       base.goals = Object.assign({}, base.goals, raw.goals);
@@ -978,6 +1233,22 @@
       });
     }
 
+    if (Array.isArray(raw.errorNotebook)) {
+      base.errorNotebook = raw.errorNotebook.map(normalizeErrorNotebookItem).slice(0, 100);
+    }
+    if (raw.prepPlanByChild && typeof raw.prepPlanByChild === 'object') {
+      var cleanMap = {};
+      Object.keys(raw.prepPlanByChild).forEach(function (cid) {
+        if (raw.prepPlanByChild[cid] && typeof raw.prepPlanByChild[cid] === 'object') {
+          cleanMap[cid] = normalizePrepPlan(raw.prepPlanByChild[cid], DEFAULT_PREP_PLAN);
+        }
+      });
+      base.prepPlanByChild = cleanMap;
+    }
+    if (raw.prepPlan && typeof raw.prepPlan === 'object') {
+      base.prepPlan = normalizePrepPlan(raw.prepPlan, base.prepPlan);
+    }
+
     if (raw.missedLesson && typeof raw.missedLesson === 'object') {
       base.missedLesson = Object.assign({}, base.missedLesson, raw.missedLesson);
     }
@@ -989,8 +1260,15 @@
     if (Array.isArray(raw.children) && raw.children.length > 0) {
       base.children = raw.children;
     }
-    if (raw.selectedChildId) {
-      base.selectedChildId = raw.selectedChildId;
+    if (raw.selectedChildId || raw.activeChildId) {
+      base.selectedChildId = raw.selectedChildId || raw.activeChildId;
+    }
+    base.activeChildId = base.selectedChildId;
+    var resolvedChildId = getActiveChildIdFromState(base);
+    if (base.prepPlanByChild && base.prepPlanByChild[resolvedChildId]) {
+      base.prepPlan = normalizePrepPlan(base.prepPlanByChild[resolvedChildId], base.prepPlan);
+    } else if (resolvedChildId) {
+      base.prepPlanByChild[resolvedChildId] = normalizePrepPlan(base.prepPlan, DEFAULT_PREP_PLAN);
     }
     if (Array.isArray(raw.assignedLectures)) {
       base.assignedLectures = raw.assignedLectures;
@@ -1038,6 +1316,9 @@
     var toastTimerId = null;
     var initPromise = null;
     var authUnsub = null;
+    var lastHydratedErrorUid = null;
+    var networkListenersBound = false;
+    var flushInFlightPromise = null;
 
     function loadInitialState() {
       var rawStr = safeStorageGet(STORAGE_KEY_STATE);
@@ -1075,15 +1356,23 @@
           version: LEGAL_CONSENT_VERSION,
           acceptedAt: null
         },
-        handoffStatus: nextState.handoffStatus,
+        handoffStatus: Object.assign({}, nextState.handoffStatus || {}, {
+          sourceUrl: sanitizeHandoffSourceUrl(nextState.handoffStatus && nextState.handoffStatus.sourceUrl)
+        }),
+        blitzStats: normalizeBlitzStats(nextState.blitzStats),
+        lastSyncedAt: nextState.lastSyncedAt || null,
         goals: nextState.goals,
         telemetry: nextState.telemetry,
         antiCheat: nextState.antiCheat,
         quests: nextState.quests,
+        errorNotebook: Array.isArray(nextState.errorNotebook) ? nextState.errorNotebook : [],
+        prepPlan: normalizePrepPlan(nextState.prepPlan, DEFAULT_PREP_PLAN),
+        prepPlanByChild: nextState.prepPlanByChild || {},
         missedLesson: nextState.missedLesson,
         tutorDraft: nextState.tutorDraft,
         children: nextState.children,
         selectedChildId: nextState.selectedChildId,
+        activeChildId: nextState.selectedChildId,
         assignedLectures: nextState.assignedLectures,
         contract: nextState.contract,
         planSelection: nextState.planSelection,
@@ -1105,6 +1394,7 @@
         primaryIdx = 0;
         draft.selectedChildId = children[0].id;
       }
+      draft.activeChildId = draft.selectedChildId;
       if (primaryIdx === 0) {
         var childName = children[0].name;
         if (draft.auth && draft.auth.user && draft.auth.user.role === 'student' && draft.auth.user.displayName) {
@@ -1126,6 +1416,7 @@
             : (children[0].microChecksPassed || '4/4'),
           streakDays: draft.telemetry.streakDays,
           focusMinutesToday: draft.telemetry.focusMinutesToday,
+          totalFocusMinutes: draft.telemetry.totalFocusMinutes,
           weakTopics: draft.telemetry.weakTopics.slice()
         });
       }
@@ -1274,7 +1565,7 @@
           imported: true,
           sid: sourceMeta.sid || (diag && diag.sid) || null,
           importedAt: sourceMeta.importedAt || nowIso(),
-          sourceUrl: sourceMeta.sourceUrl || null,
+          sourceUrl: sanitizeHandoffSourceUrl(sourceMeta.sourceUrl),
           error: null
         };
       }
@@ -1282,6 +1573,46 @@
       if (draft.onboardingStep < 2) {
         draft.onboardingStep = 2;
       }
+    }
+
+    function hydrateErrorNotebookForUid(uid) {
+      if (!uid || lastHydratedErrorUid === uid) return;
+      var authApi = getAuthApi();
+      if (!authApi || typeof authApi.loadErrorNotebook !== 'function') return;
+      lastHydratedErrorUid = uid;
+      authApi.loadErrorNotebook().then(function (remoteList) {
+        if (!Array.isArray(remoteList) || remoteList.length === 0) return;
+        commit(function (draft) {
+          var existing = Array.isArray(draft.errorNotebook) ? draft.errorNotebook.slice() : [];
+          var primaryCid = getPrimaryChildIdFromState(draft);
+          var byId = {};
+          for (var i = 0; i < existing.length; i++) {
+            var normLocal = normalizeErrorNotebookItem(existing[i]);
+            if (!normLocal.childId) normLocal.childId = primaryCid;
+            existing[i] = normLocal;
+            byId[normLocal.id] = normLocal;
+          }
+          for (var j = 0; j < remoteList.length; j++) {
+            var r = normalizeErrorNotebookItem(remoteList[j]);
+            if (!r.childId) r.childId = primaryCid;
+            var localItem = byId[r.id];
+            if (!localItem) {
+              existing.push(r);
+              byId[r.id] = r;
+            } else {
+              var remoteTs = Date.parse(r.updatedAt || r.lastReviewedAt || r.createdAt || '') || 0;
+              var localTs = Date.parse(localItem.updatedAt || localItem.lastReviewedAt || localItem.createdAt || '') || 0;
+              if (remoteTs > localTs) {
+                var idx = existing.indexOf(localItem);
+                if (idx !== -1) existing[idx] = r;
+                byId[r.id] = r;
+              }
+            }
+          }
+          draft.errorNotebook = existing.slice(0, 100);
+          return draft;
+        });
+      }).catch(function () {});
     }
 
     function syncFromAuthEngine(authSnap) {
@@ -1310,6 +1641,30 @@
         if (snap.family && snap.family.contractTerms) {
           draft.contract = Object.assign({}, draft.contract, snap.family.contractTerms);
         }
+        if (snap.user && snap.user.prepPlan) {
+          var existingChecklist = (draft.prepPlan && Array.isArray(draft.prepPlan.completedChecklistIds))
+            ? draft.prepPlan.completedChecklistIds
+            : [];
+          var existingCheckDate = (draft.prepPlan && draft.prepPlan.completedChecklistDate) || getTodayDateKey();
+          var mergedPlan = normalizePrepPlan(
+            Object.assign(
+              {},
+              snap.user.prepPlan,
+              Array.isArray(snap.user.prepPlan.completedChecklistIds)
+                ? {}
+                : { completedChecklistIds: existingChecklist, completedChecklistDate: existingCheckDate }
+            ),
+            draft.prepPlan
+          );
+          var primaryCid = getPrimaryChildIdFromState(draft);
+          if (!draft.prepPlanByChild || typeof draft.prepPlanByChild !== 'object') {
+            draft.prepPlanByChild = {};
+          }
+          draft.prepPlanByChild[primaryCid] = mergedPlan;
+          if (getActiveChildIdFromState(draft) === primaryCid) {
+            draft.prepPlan = mergedPlan;
+          }
+        }
         if (snap.latestDiagnostic && !draft.handoffStatus.imported) {
           if (typeof snap.latestDiagnostic.predictedScore === 'number' && snap.latestDiagnostic.predictedScore > 0) {
             draft.telemetry.predictedScore = snap.latestDiagnostic.predictedScore;
@@ -1323,7 +1678,229 @@
         }
         return draft;
       });
+      if (snap.user && snap.user.uid) {
+        hydrateErrorNotebookForUid(snap.user.uid);
+        if (state.isOnline && Array.isArray(state.offlineSyncQueue) && state.offlineSyncQueue.length > 0) {
+          flushOfflineSyncQueue().catch(function () {});
+        }
+      } else {
+        lastHydratedErrorUid = null;
+      }
     }
+
+    function setOnlineStatus(online) {
+      var nextOnline = Boolean(online);
+      commit(function (draft) {
+        draft.isOnline = nextOnline;
+        if (draft.auth && typeof draft.auth === 'object') {
+          draft.auth.online = nextOnline;
+        }
+        return draft;
+      }, { skipPersist: true });
+      return nextOnline;
+    }
+
+    function enqueueOfflineSync(type, payload) {
+      var ownerUid = (state.auth && state.auth.user && state.auth.user.uid) || 'guest';
+      var item = normalizeOfflineSyncItem({
+        id: randomTag('sync'),
+        uid: ownerUid,
+        type: String(type || 'study_event'),
+        payload: payload && typeof payload === 'object' ? clone(payload) : { value: payload },
+        createdAt: nowIso()
+      }, ownerUid);
+      commit(function (draft) {
+        var cur = Array.isArray(draft.offlineSyncQueue) ? draft.offlineSyncQueue.slice() : [];
+        cur.push(item);
+        if (cur.length > MAX_OFFLINE_QUEUE_SIZE) {
+          cur = cur.slice(-MAX_OFFLINE_QUEUE_SIZE);
+        }
+        draft.offlineSyncQueue = cur;
+        persistOfflineSyncQueue(cur);
+        return draft;
+      }, { skipPersist: true });
+      return item;
+    }
+
+    async function flushOfflineSyncQueue(options) {
+      var opts = options || {};
+      var manual = Boolean(opts.manual);
+      if (!state.isOnline) {
+        if (manual) {
+          showToast('Офлайн: дані збережено локально у черзі', 'info');
+        }
+        return {
+          ok: false,
+          offline: true,
+          flushedCount: 0,
+          remainingCount: Array.isArray(state.offlineSyncQueue) ? state.offlineSyncQueue.length : 0
+        };
+      }
+
+      if (flushInFlightPromise) {
+        return flushInFlightPromise;
+      }
+
+      flushInFlightPromise = (async function () {
+        var snapshot = Array.isArray(state.offlineSyncQueue) ? state.offlineSyncQueue.slice() : [];
+        commit(function (draft) {
+          draft.isSyncing = true;
+          return draft;
+        }, { skipPersist: true });
+
+        var flushedIds = {};
+        var flushedCount = 0;
+
+        try {
+          var telemetryApi = getTelemetryApi();
+          var telemetryFlushOk = true;
+          if (telemetryApi && typeof telemetryApi.flush === 'function') {
+            try {
+              var telRes = await telemetryApi.flush(false);
+              if (telRes && (telRes.requeued || telRes.offline)) {
+                telemetryFlushOk = false;
+              }
+            } catch (_telErr) {
+              telemetryFlushOk = false;
+            }
+          }
+
+          var authApi = getAuthApi();
+          var currentUid = (state.auth && state.auth.user && state.auth.user.uid)
+            ? String(state.auth.user.uid)
+            : null;
+          var isSignedIn = Boolean(currentUid);
+          var profileSyncedResult = null;
+
+          for (var i = 0; i < snapshot.length; i++) {
+            var item = snapshot[i];
+            if (!item || !item.id) continue;
+            var itemUid = item.uid ? String(item.uid) : 'guest';
+            var itemOk = false;
+
+            if (itemUid && itemUid !== 'guest') {
+              if (!isSignedIn || currentUid !== itemUid) {
+                itemOk = false;
+              } else if (item.type === 'errorNotebook') {
+                if (authApi && typeof authApi.syncErrorNotebookItem === 'function') {
+                  try {
+                    var errRes = await authApi.syncErrorNotebookItem(item.payload);
+                    itemOk = Boolean(errRes && errRes.ok === true && !errRes.localOnly);
+                  } catch (_errSync) {
+                    itemOk = false;
+                  }
+                }
+              } else if (item.type === 'prepPlan') {
+                if (authApi && typeof authApi.savePrepPlan === 'function') {
+                  try {
+                    var prepRes = await authApi.savePrepPlan(item.payload);
+                    itemOk = Boolean(prepRes && prepRes.ok === true && !prepRes.localOnly);
+                  } catch (_prepSync) {
+                    itemOk = false;
+                  }
+                }
+              } else if (item.type === 'study_event' || item.type === 'blitz_sprint_completed') {
+                var profileOk = false;
+                if (authApi && typeof authApi.savePrepPlan === 'function' && state.prepPlan) {
+                  if (profileSyncedResult === null) {
+                    try {
+                      var syncPlanRes = await authApi.savePrepPlan({
+                        targetScore: state.prepPlan.targetScore,
+                        examDate: state.prepPlan.examDate,
+                        subjects: state.prepPlan.subjects,
+                        dailyMinutes: state.prepPlan.dailyMinutes,
+                        completedChecklistDate: state.prepPlan.completedChecklistDate,
+                        completedChecklistIds: state.prepPlan.completedChecklistIds,
+                        updatedAt: state.prepPlan.updatedAt || nowIso()
+                      });
+                      profileSyncedResult = Boolean(syncPlanRes && syncPlanRes.ok === true && !syncPlanRes.localOnly);
+                    } catch (_profileSyncErr) {
+                      profileSyncedResult = false;
+                    }
+                  }
+                  profileOk = profileSyncedResult;
+                }
+                itemOk = Boolean(telemetryFlushOk && profileOk);
+              } else {
+                itemOk = false;
+              }
+            } else {
+              // Demo Mode ('guest'): telemetry flushed above, settle cleanly when online
+              itemOk = Boolean(state.isOnline);
+            }
+
+            if (itemOk) {
+              flushedIds[item.id] = true;
+              flushedCount += 1;
+            }
+          }
+
+          var syncedAt = nowIso();
+          commit(function (draft) {
+            var currentQueue = Array.isArray(draft.offlineSyncQueue) ? draft.offlineSyncQueue : [];
+            var remaining = currentQueue.filter(function (q) {
+              return q && q.id && !flushedIds[q.id];
+            });
+            draft.offlineSyncQueue = remaining;
+            draft.isSyncing = false;
+            draft.lastSyncedAt = syncedAt;
+            persistOfflineSyncQueue(remaining);
+            return draft;
+          });
+
+          if (flushedCount > 0) {
+            emitTelemetry('offline_queue_synced', {
+              flushedCount: flushedCount,
+              remainingCount: state.offlineSyncQueue.length,
+              manual: manual
+            });
+            if (telemetryApi && typeof telemetryApi.flush === 'function') {
+              telemetryApi.flush(false).catch(function () {});
+            }
+            showToast('Синхронізовано елементів: ' + flushedCount, 'success');
+          } else if (manual) {
+            showToast('Усі дані синхронізовано', 'success');
+          }
+
+          return {
+            ok: true,
+            flushedCount: flushedCount,
+            remainingCount: state.offlineSyncQueue.length,
+            lastSyncedAt: syncedAt
+          };
+        } catch (err) {
+          commit(function (draft) {
+            draft.isSyncing = false;
+            return draft;
+          }, { skipPersist: true });
+          return {
+            ok: false,
+            error: (err && err.message) || 'sync_failed',
+            flushedCount: flushedCount,
+            remainingCount: Array.isArray(state.offlineSyncQueue) ? state.offlineSyncQueue.length : 0
+          };
+        } finally {
+          flushInFlightPromise = null;
+        }
+      })();
+
+      return flushInFlightPromise;
+    }
+
+    function bindNetworkListeners() {
+      if (networkListenersBound) return;
+      if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+      networkListenersBound = true;
+      window.addEventListener('online', function () {
+        setOnlineStatus(true);
+        flushOfflineSyncQueue().catch(function () {});
+      });
+      window.addEventListener('offline', function () {
+        setOnlineStatus(false);
+      });
+    }
+
+    bindNetworkListeners();
 
     async function init() {
       if (initPromise) {
@@ -1332,6 +1909,8 @@
 
       initPromise = (async function () {
         applyThemeToDom(state.theme);
+        bindNetworkListeners();
+        setOnlineStatus(detectNavigatorOnline());
 
         var authApi = getAuthApi();
         if (authApi && typeof authApi.init === 'function') {
@@ -1462,7 +2041,7 @@
               applyDiagnosticHydration(draft, handoffRes.diagnostic, {
                 sid: handoffRes.sid,
                 importedAt: handoffRes.importedAt,
-                sourceUrl: window.location.href
+                sourceUrl: sanitizeHandoffSourceUrl(window.location.href)
               });
               applyBootUrlParams(draft, freshAuth.user);
               return draft;
@@ -1474,7 +2053,7 @@
                 imported: false,
                 sid: null,
                 importedAt: null,
-                sourceUrl: searchStr,
+                sourceUrl: sanitizeHandoffSourceUrl(searchStr),
                 error: err && err.message ? err.message : 'Не вдалося імпортувати токен'
               };
               applyBootUrlParams(draft, draft.auth && draft.auth.user);
@@ -1533,6 +2112,9 @@
           if (telemetryApiNoHt && typeof telemetryApiNoHt.warmupHealth === 'function') {
             telemetryApiNoHt.warmupHealth().catch(function () {});
           }
+          if (state.isOnline && Array.isArray(state.offlineSyncQueue) && state.offlineSyncQueue.length > 0) {
+            flushOfflineSyncQueue().catch(function () {});
+          }
           return getState();
         }
 
@@ -1567,6 +2149,9 @@
         var telemetryApi = getTelemetryApi();
         if (telemetryApi && typeof telemetryApi.warmupHealth === 'function') {
           telemetryApi.warmupHealth().catch(function () {});
+        }
+        if (state.isOnline && Array.isArray(state.offlineSyncQueue) && state.offlineSyncQueue.length > 0) {
+          flushOfflineSyncQueue().catch(function () {});
         }
         return getState();
       })();
@@ -1983,6 +2568,7 @@
         }
       }
       safeStorageRemove(STORAGE_KEY_STATE);
+      safeStorageRemove(STORAGE_KEY_OFFLINE_QUEUE);
       var prevTheme = state.theme;
       var prevDeviceMode = state.deviceMode;
       commit(
@@ -1998,6 +2584,7 @@
         { skipPersist: true }
       );
       safeStorageRemove(STORAGE_KEY_STATE);
+      safeStorageRemove(STORAGE_KEY_OFFLINE_QUEUE);
       showToast('Акаунт та локальні дані видалено', 'success');
       return { ok: true, deleted: true };
     }
@@ -2113,7 +2700,7 @@
           applyDiagnosticHydration(draft, consumed.diagnostic, {
             sid: consumed.sid,
             importedAt: consumed.importedAt,
-            sourceUrl: tokenRes.url
+            sourceUrl: sanitizeHandoffSourceUrl(tokenRes.url)
           });
           return draft;
         });
@@ -2141,7 +2728,7 @@
           applyDiagnosticHydration(draft, consumed.diagnostic, {
             sid: consumed.sid,
             importedAt: consumed.importedAt,
-            sourceUrl: String(urlOrToken)
+            sourceUrl: sanitizeHandoffSourceUrl(String(urlOrToken))
           });
           return draft;
         });
@@ -2286,8 +2873,20 @@
       var awardedXp = 0;
 
       commit(function (draft) {
-        draft.telemetry.focusMinutesToday += durationMinutes;
-        draft.telemetry.totalFocusMinutes += durationMinutes;
+        var activeCid = getActiveChildIdFromState(draft);
+        var primaryCid = getPrimaryChildIdFromState(draft);
+        if (activeCid === primaryCid) {
+          draft.telemetry.focusMinutesToday += durationMinutes;
+          draft.telemetry.totalFocusMinutes += durationMinutes;
+        } else if (Array.isArray(draft.children)) {
+          for (var ci = 0; ci < draft.children.length; ci++) {
+            if (draft.children[ci] && draft.children[ci].id === activeCid) {
+              draft.children[ci].focusMinutesToday = (Number(draft.children[ci].focusMinutesToday) || 0) + durationMinutes;
+              draft.children[ci].totalFocusMinutes = (Number(draft.children[ci].totalFocusMinutes) || 0) + durationMinutes;
+              break;
+            }
+          }
+        }
 
         if (cleanRun) {
           draft.telemetry.trustScore = Math.min(100, draft.telemetry.trustScore + 1);
@@ -2342,6 +2941,17 @@
           'Зафіксовано виходів з фокусу: ' + switches + '. Квест не зараховано.',
           'warn'
         );
+      }
+
+      if (!state.isOnline) {
+        enqueueOfflineSync('study_event', {
+          kind: 'focus',
+          sessionId: sessionId,
+          subjectId: subjectId,
+          durationMinutes: durationMinutes,
+          clean: cleanRun,
+          awardedXp: awardedXp
+        });
       }
 
       return { ok: true, clean: cleanRun, sessionId: sessionId, awardedXp: awardedXp };
@@ -2449,6 +3059,15 @@
         msg += ' · Домашнє завдання від батьків виконано';
       }
       showToast(msg, 'success');
+
+      if (!state.isOnline) {
+        enqueueOfflineSync('study_event', {
+          kind: 'tutor',
+          sessionId: sessionId,
+          subjectId: subjectId,
+          awardedXp: awardedXp
+        });
+      }
 
       return {
         ok: true,
@@ -2575,7 +3194,7 @@
 
       if (cleanExam) {
         showToast(
-          'Іспит складено (' + score + ' б.). Trust Score: ' + state.telemetry.trustScore + '%',
+          'Іспит складено (' + score + ' б.). Індекс чесності: ' + state.telemetry.trustScore + '%',
           'success'
         );
       } else {
@@ -2583,6 +3202,18 @@
           'Іспит завершено (' + score + ' б.), але виявлено порушення античиту. Квест не зараховано.',
           'warn'
         );
+      }
+
+      if (!state.isOnline) {
+        enqueueOfflineSync('study_event', {
+          kind: 'exam',
+          sessionId: sessionId,
+          examMode: examMode,
+          subjectId: subjectId,
+          score100To200: score,
+          clean: cleanExam,
+          awardedXp: awardedXp
+        });
       }
 
       return {
@@ -2594,17 +3225,356 @@
       };
     }
 
+    function completeBlitzSprint(params) {
+      var p = params || {};
+      var totalAnswered = Math.max(0, Math.round(Number(p.totalAnswered) || 0));
+      var correctCount = Math.max(0, Math.round(Number(p.correctCount) || 0));
+      if (totalAnswered > 0 && correctCount > totalAnswered) {
+        correctCount = totalAnswered;
+      }
+      var maxCombo = Math.max(0, Math.round(Number(p.maxCombo) || 0));
+      var score = Math.max(0, Math.round(Number(p.score) || 0));
+      var rawXp = p.xpEarned !== undefined
+        ? Number(p.xpEarned)
+        : (correctCount * 10 + Math.min(30, maxCombo * 3));
+      var awardedXp = Math.max(0, Math.min(MAX_BLITZ_XP_PER_RUN, Math.round(isFinite(rawXp) ? rawXp : 0)));
+      var sessionId = randomTag('blz');
+
+      commit(function (draft) {
+        draft.telemetry.xp = (Number(draft.telemetry.xp) || 0) + awardedXp;
+        var prev = normalizeBlitzStats(draft.blitzStats);
+        draft.blitzStats = {
+          bestScore: Math.max(prev.bestScore, score),
+          bestCombo: Math.max(prev.bestCombo, maxCombo),
+          totalRuns: prev.totalRuns + 1,
+          lastXp: awardedXp
+        };
+        draft.telemetry.recentSessions.unshift({
+          id: sessionId,
+          type: 'blitz',
+          title: '60-секундний Бліц-спринт: ' + score + ' очок (' + correctCount + '/' + totalAnswered + ')',
+          subjectId: 'mixed',
+          score: score,
+          correctCount: correctCount,
+          totalAnswered: totalAnswered,
+          maxCombo: maxCombo,
+          xpEarned: awardedXp,
+          createdAt: nowIso()
+        });
+        draft.telemetry.recentSessions = draft.telemetry.recentSessions.slice(0, 20);
+        return draft;
+      });
+
+      if (!state.isOnline) {
+        enqueueOfflineSync('blitz_sprint_completed', {
+          sessionId: sessionId,
+          correctCount: correctCount,
+          totalAnswered: totalAnswered,
+          maxCombo: maxCombo,
+          score: score,
+          xpEarned: awardedXp
+        });
+      }
+
+      emitTelemetry('blitz_sprint_completed', {
+        sessionId: sessionId,
+        correctCount: correctCount,
+        totalAnswered: totalAnswered,
+        maxCombo: maxCombo,
+        score: score,
+        xpEarned: awardedXp
+      });
+
+      showToast('Бліц завершено: +' + awardedXp + ' XP', 'success');
+
+      return {
+        ok: true,
+        sessionId: sessionId,
+        xpEarned: awardedXp,
+        blitzStats: clone(state.blitzStats)
+      };
+    }
+
+    /* ---------------- Error Notebook & Personal Prep Plan ---------------- */
+
+    function recordErrorNotebookItem(item) {
+      var rawObj = item && typeof item === 'object' ? item : {};
+      var activeCid = String(rawObj.childId || getActiveChildIdFromState(state) || 'child_1').trim();
+      var primaryCid = getPrimaryChildIdFromState(state);
+      var rawQuestionId = String(rawObj.questionId || rawObj.id || randomTag('q')).trim().slice(0, 80) || randomTag('q');
+      var baseQuestionId = rawQuestionId.replace(/_v\d+$/, '') || rawQuestionId;
+      var scopedId = activeCid === primaryCid
+        ? ('err_' + baseQuestionId)
+        : ('err_' + activeCid + '_' + baseQuestionId);
+      var normalized = normalizeErrorNotebookItem(Object.assign({}, rawObj, {
+        id: rawObj.id || scopedId,
+        questionId: baseQuestionId,
+        childId: activeCid
+      }));
+      var savedItem = null;
+      var ts = nowIso();
+
+      commit(function (draft) {
+        if (!Array.isArray(draft.errorNotebook)) {
+          draft.errorNotebook = [];
+        }
+        var draftPrimaryCid = getPrimaryChildIdFromState(draft);
+        var existingIdx = -1;
+        for (var i = 0; i < draft.errorNotebook.length; i++) {
+          var cur = draft.errorNotebook[i];
+          if (
+            cur &&
+            (cur.id === normalized.id ||
+              (cur.questionId &&
+                cur.questionId.replace(/_v\d+$/, '') === normalized.questionId &&
+                isErrorItemForChild(cur, activeCid, draftPrimaryCid)))
+          ) {
+            existingIdx = i;
+            break;
+          }
+        }
+        if (existingIdx !== -1) {
+          var prev = draft.errorNotebook[existingIdx];
+          savedItem = Object.assign({}, prev, {
+            questionId: normalized.questionId,
+            childId: activeCid,
+            subjectId: normalized.subjectId,
+            topicTitle: normalized.topicTitle,
+            promptText: normalized.promptText,
+            options: normalized.options,
+            correctIndex: normalized.correctIndex,
+            userWrongIndex: normalized.userWrongIndex,
+            explanation: normalized.explanation,
+            consecutiveCorrect: 0,
+            mastered: false,
+            lastReviewedAt: ts,
+            updatedAt: ts
+          });
+          draft.errorNotebook.splice(existingIdx, 1);
+          draft.errorNotebook.unshift(savedItem);
+        } else {
+          savedItem = Object.assign({}, normalized, {
+            childId: activeCid,
+            consecutiveCorrect: 0,
+            mastered: false,
+            lastReviewedAt: null,
+            createdAt: normalized.createdAt || ts,
+            updatedAt: ts
+          });
+          draft.errorNotebook.unshift(savedItem);
+        }
+        draft.errorNotebook = draft.errorNotebook.slice(0, 100);
+        return draft;
+      });
+
+      if (!state.isOnline && savedItem) {
+        enqueueOfflineSync('errorNotebook', savedItem);
+      }
+      var authApi = getAuthApi();
+      if (authApi && typeof authApi.syncErrorNotebookItem === 'function' && savedItem) {
+        authApi.syncErrorNotebookItem(savedItem).catch(function () {});
+      }
+
+      return savedItem;
+    }
+
+    function recordErrorDrillAttempt(errorId, isCorrect) {
+      var targetId = String(errorId || '').trim();
+      var updatedItem = null;
+      var justMastered = false;
+      var ts = nowIso();
+
+      commit(function (draft) {
+        if (!Array.isArray(draft.errorNotebook)) {
+          draft.errorNotebook = [];
+        }
+        for (var i = 0; i < draft.errorNotebook.length; i++) {
+          var item = draft.errorNotebook[i];
+          if (item && (item.id === targetId || item.questionId === targetId)) {
+            var prevStreak = Math.max(0, Number(item.consecutiveCorrect) || 0);
+            var nextStreak = isCorrect ? Math.min(10, prevStreak + 1) : 0;
+            var nextMastered = nextStreak >= 2;
+            justMastered = nextMastered && !item.mastered;
+            if (justMastered) {
+              draft.telemetry.xp = (Number(draft.telemetry.xp) || 0) + 15;
+            }
+            updatedItem = Object.assign({}, item, {
+              consecutiveCorrect: nextStreak,
+              mastered: nextMastered,
+              lastReviewedAt: ts,
+              updatedAt: ts
+            });
+            draft.errorNotebook[i] = updatedItem;
+            break;
+          }
+        }
+        return draft;
+      });
+
+      if (!updatedItem) {
+        return { ok: false, error: 'not_found' };
+      }
+
+      emitTelemetry('error_notebook_drill', {
+        errorId: updatedItem.id,
+        questionId: updatedItem.questionId,
+        subjectId: updatedItem.subjectId,
+        isCorrect: Boolean(isCorrect),
+        consecutiveCorrect: updatedItem.consecutiveCorrect,
+        mastered: updatedItem.mastered
+      });
+
+      if (!state.isOnline && updatedItem) {
+        enqueueOfflineSync('errorNotebook', updatedItem);
+      }
+      var authApi = getAuthApi();
+      if (authApi && typeof authApi.syncErrorNotebookItem === 'function') {
+        authApi.syncErrorNotebookItem(updatedItem).catch(function () {});
+      }
+
+      if (justMastered) {
+        showToast('Закрито! Помилку з теми «' + updatedItem.topicTitle + '» закріплено (2/2, +15 XP).', 'success');
+      } else if (isCorrect) {
+        showToast('Серія 1/2 — дайте ще 1 правильну відповідь, щоб закрити помилку.', 'info');
+      } else {
+        showToast('Серію скинуто (0/2). Повернемося до цього завдання ще раз.', 'warn');
+      }
+
+      return {
+        ok: true,
+        item: updatedItem,
+        mastered: updatedItem.mastered,
+        consecutiveCorrect: updatedItem.consecutiveCorrect
+      };
+    }
+
+    function updatePrepPlan(patch) {
+      var p = patch || {};
+      var ts = nowIso();
+      commit(function (draft) {
+        var activeCid = getActiveChildIdFromState(draft);
+        var currentPlan = (draft.prepPlanByChild && draft.prepPlanByChild[activeCid]) || draft.prepPlan || DEFAULT_PREP_PLAN;
+        var merged = normalizePrepPlan(
+          Object.assign({}, currentPlan, p, { updatedAt: ts }),
+          currentPlan
+        );
+        draft.prepPlan = merged;
+        if (!draft.prepPlanByChild || typeof draft.prepPlanByChild !== 'object') {
+          draft.prepPlanByChild = {};
+        }
+        draft.prepPlanByChild[activeCid] = merged;
+        return draft;
+      });
+
+      var nextPlan = getState().prepPlan;
+      emitTelemetry('prep_plan_updated', {
+        targetScore: nextPlan.targetScore,
+        examDate: nextPlan.examDate,
+        subjectsCount: nextPlan.subjects.length,
+        dailyMinutes: nextPlan.dailyMinutes
+      });
+
+      var planPayload = {
+        targetScore: nextPlan.targetScore,
+        examDate: nextPlan.examDate,
+        subjects: nextPlan.subjects,
+        dailyMinutes: nextPlan.dailyMinutes,
+        completedChecklistDate: nextPlan.completedChecklistDate,
+        completedChecklistIds: nextPlan.completedChecklistIds,
+        updatedAt: nextPlan.updatedAt
+      };
+      if (!state.isOnline) {
+        enqueueOfflineSync('prepPlan', planPayload);
+      }
+      var authApi = getAuthApi();
+      if (authApi && typeof authApi.savePrepPlan === 'function') {
+        authApi.savePrepPlan(planPayload).catch(function () {});
+      }
+
+      return nextPlan;
+    }
+
+    function togglePrepChecklistItem(itemId) {
+      var cleanId = String(itemId || '').trim();
+      if (!cleanId) return getState().prepPlan;
+      var ts = nowIso();
+      var added = false;
+
+      commit(function (draft) {
+        var activeCid = getActiveChildIdFromState(draft);
+        var currentPlan = (draft.prepPlanByChild && draft.prepPlanByChild[activeCid]) || draft.prepPlan || DEFAULT_PREP_PLAN;
+        var cur = normalizePrepPlan(currentPlan, DEFAULT_PREP_PLAN);
+        var list = cur.completedChecklistIds.slice();
+        var idx = list.indexOf(cleanId);
+        if (idx === -1) {
+          list.push(cleanId);
+          added = true;
+        } else {
+          list.splice(idx, 1);
+        }
+        cur.completedChecklistDate = getTodayDateKey();
+        cur.completedChecklistIds = list;
+        cur.updatedAt = ts;
+        draft.prepPlan = cur;
+        if (!draft.prepPlanByChild || typeof draft.prepPlanByChild !== 'object') {
+          draft.prepPlanByChild = {};
+        }
+        draft.prepPlanByChild[activeCid] = cur;
+        return draft;
+      });
+
+      var nextPlan = getState().prepPlan;
+      emitTelemetry('prep_plan_updated', {
+        action: added ? 'check_item' : 'uncheck_item',
+        itemId: cleanId,
+        completedCount: nextPlan.completedChecklistIds.length
+      });
+
+      var toggledPayload = {
+        targetScore: nextPlan.targetScore,
+        examDate: nextPlan.examDate,
+        subjects: nextPlan.subjects,
+        dailyMinutes: nextPlan.dailyMinutes,
+        completedChecklistDate: nextPlan.completedChecklistDate,
+        completedChecklistIds: nextPlan.completedChecklistIds,
+        updatedAt: nextPlan.updatedAt
+      };
+      if (!state.isOnline) {
+        enqueueOfflineSync('prepPlan', toggledPayload);
+      }
+      var authApi = getAuthApi();
+      if (authApi && typeof authApi.savePrepPlan === 'function') {
+        authApi.savePrepPlan(toggledPayload).catch(function () {});
+      }
+
+      return nextPlan;
+    }
+
     /* ---------------- Multi-Child & Parent Governance ---------------- */
 
     function selectChild(childId) {
       var found = false;
       commit(function (draft) {
+        var prevCid = getActiveChildIdFromState(draft);
+        if (!draft.prepPlanByChild || typeof draft.prepPlanByChild !== 'object') {
+          draft.prepPlanByChild = {};
+        }
+        if (prevCid && draft.prepPlan) {
+          draft.prepPlanByChild[prevCid] = normalizePrepPlan(draft.prepPlan, DEFAULT_PREP_PLAN);
+        }
         for (var i = 0; i < draft.children.length; i++) {
           if (draft.children[i].id === childId) {
             draft.selectedChildId = childId;
+            draft.activeChildId = childId;
             found = true;
             break;
           }
+        }
+        if (found) {
+          draft.prepPlan = draft.prepPlanByChild[childId]
+            ? normalizePrepPlan(draft.prepPlanByChild[childId], DEFAULT_PREP_PLAN)
+            : normalizePrepPlan(DEFAULT_PREP_PLAN);
+          draft.prepPlanByChild[childId] = draft.prepPlan;
         }
         return draft;
       });
@@ -2635,13 +3605,25 @@
         trustScore: 96,
         streakDays: 1,
         focusMinutesToday: 0,
+        totalFocusMinutes: 0,
         weakTopics: ['Початкова діагностика по ключових темах'],
         lastActivityAt: nowIso()
       };
 
       commit(function (draft) {
+        var prevCid = getActiveChildIdFromState(draft);
+        if (!draft.prepPlanByChild || typeof draft.prepPlanByChild !== 'object') {
+          draft.prepPlanByChild = {};
+        }
+        if (prevCid && draft.prepPlan) {
+          draft.prepPlanByChild[prevCid] = normalizePrepPlan(draft.prepPlan, DEFAULT_PREP_PLAN);
+        }
         draft.children.push(newChild);
         draft.selectedChildId = newChild.id;
+        draft.activeChildId = newChild.id;
+        var freshPlan = normalizePrepPlan(DEFAULT_PREP_PLAN);
+        draft.prepPlan = freshPlan;
+        draft.prepPlanByChild[newChild.id] = freshPlan;
         return draft;
       });
       showToast('Додано учня: ' + cleanName + ' (' + rawCode + ')', 'success');
@@ -3296,6 +4278,14 @@
       completeFocusSprint: completeFocusSprint,
       completeTutorTopic: completeTutorTopic,
       completeExamRun: completeExamRun,
+      completeBlitzSprint: completeBlitzSprint,
+      setOnlineStatus: setOnlineStatus,
+      enqueueOfflineSync: enqueueOfflineSync,
+      flushOfflineSyncQueue: flushOfflineSyncQueue,
+      recordErrorNotebookItem: recordErrorNotebookItem,
+      recordErrorDrillAttempt: recordErrorDrillAttempt,
+      updatePrepPlan: updatePrepPlan,
+      togglePrepChecklistItem: togglePrepChecklistItem,
       selectChild: selectChild,
       addChildByCode: addChildByCode,
       assignLecture: assignLecture,

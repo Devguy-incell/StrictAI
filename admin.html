@@ -676,6 +676,25 @@
               <tbody id="funnel-tbody"></tbody>
             </table>
           </div>
+
+          <div class="sa-admin-gateway-grid" style="margin-top:16px;" aria-label="Події продукту та дистрибуції v3.6.0">
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">apk_download_started</span>
+              <span id="feat-apk-downloads" class="sa-admin-stat-val">0</span>
+            </div>
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">error_notebook_drill</span>
+              <span id="feat-error-drills" class="sa-admin-stat-val">0</span>
+            </div>
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">prep_plan_updated</span>
+              <span id="feat-prep-plan" class="sa-admin-stat-val">0</span>
+            </div>
+            <div class="sa-admin-stat-tile">
+              <span class="sa-admin-stat-lbl">parent_report_exported</span>
+              <span id="feat-parent-reports" class="sa-admin-stat-val">0</span>
+            </div>
+          </div>
         </section>
 
         <!-- 3. AI Gateway & Anti-Cheat Stats -->
@@ -1139,6 +1158,15 @@
           tr.appendChild(tdStartPct);
           tbody.appendChild(tr);
         }
+
+        var featApk = getEl('feat-apk-downloads');
+        var featDrills = getEl('feat-error-drills');
+        var featPlan = getEl('feat-prep-plan');
+        var featReports = getEl('feat-parent-reports');
+        if (featApk) featApk.textContent = formatInt(f.apk_download_started || 0);
+        if (featDrills) featDrills.textContent = formatInt(f.error_notebook_drill || 0);
+        if (featPlan) featPlan.textContent = formatInt(f.prep_plan_updated || 0);
+        if (featReports) featReports.textContent = formatInt(f.parent_report_exported || 0);
       }
 
       function renderGateway(data) {

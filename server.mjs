@@ -2,12 +2,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   handlePhotoTutorRequest,
   handleTutorRequest,
-  isOriginAllowed
+  isOriginAllowed,
+  safeParseJson
 } from './worker/llm-proxy.js';
+export { safeParseJson };
 import {
   createUpstashRateLimitKV,
   createUpstashStore
@@ -26,14 +29,32 @@ const REAL_ROOT_DIR = fs.realpathSync(ROOT_DIR);
 
 const PORT = Number(process.env.PORT) || 8080;
 const HOST = '0.0.0.0';
-const SERVER_VERSION = '3.5.0';
+const SERVER_VERSION = '3.7.0';
 const MAX_BODY_BYTES = 65536;
 const MAX_PHOTO_BODY_BYTES = 2400000;
 const TELEMETRY_MAX_BODY_BYTES = 16384;
 const TELEMETRY_MAX_BATCH_EVENTS = 50;
 const TELEMETRY_RATE_LIMIT_MAX = 120;
 const PUBLIC_API_RATE_LIMIT_MAX = 240;
+const PAYMENTS_RATE_LIMIT_MAX = 60;
 const TELEMETRY_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const APK_DOWNLOAD_RATE_LIMIT_MAX = 30;
+const APK_DOWNLOAD_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const DOWNLOAD_RATE_LIMIT_WINDOW_SEC = 15 * 60;
+const API_RATE_LIMIT_WINDOW_SEC = 60 * 60;
+const APK_CACHE_TTL_MS = 15 * 60 * 1000;
+const APK_FETCH_TIMEOUT_MS = 10000;
+const APK_STREAM_IDLE_TIMEOUT_MS = 30000;
+const APK_MAX_REDIRECT_HOPS = 5;
+const APK_REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const DEFAULT_APK_RELEASE_API_URL =
+  'https://api.github.com/repos/Devguy-incell/StrictAI/releases/latest';
+const GITHUB_APK_ALLOWED_HOSTS = new Set([
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+  'api.github.com'
+]);
 const ADMIN_AUTH_MAX_FAILURES = 10;
 const ADMIN_AUTH_WINDOW_MS = 15 * 60 * 1000;
 const MIN_ADMIN_KEY_LENGTH = 16;
@@ -51,14 +72,23 @@ const CSP_POLICY = [
   "frame-src 'self' https://*.firebaseapp.com https://accounts.google.com",
   "object-src 'none'",
   "base-uri 'self'",
-  "frame-ancestors 'none'"
+  "frame-ancestors 'none'",
+  "form-action 'self'"
 ].join('; ');
+
+const PERMISSIONS_POLICY_DEFAULT =
+  'geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), camera=(), microphone=()';
+const PERMISSIONS_POLICY_APP =
+  'geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), camera=(self), microphone=(self)';
 
 const SECURITY_HEADERS = Object.freeze({
   'X-Frame-Options': 'DENY',
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+  'X-Permitted-Cross-Domain-Policies': 'none',
+  'Permissions-Policy': PERMISSIONS_POLICY_DEFAULT,
   'Content-Security-Policy': CSP_POLICY
 });
 
@@ -77,6 +107,7 @@ const MIME_TYPES = Object.freeze({
 
 const PUBLIC_EXACT_FILES = new Set([
   'index.html',
+  'ios.html',
   'offer.html',
   'privacy.html',
   'admin.html',
@@ -91,7 +122,7 @@ const PUBLIC_DIR_PREFIXES = [
   'assets/landing/',
   'app/css/',
   'app/js/',
-  'app/assets/strictpass/'
+  'app/assets/'
 ];
 
 const BLOCKED_EXACT_OR_PREFIX = [
@@ -107,6 +138,7 @@ const BLOCKED_EXACT_OR_PREFIX = [
   'server',
   'kb',
   'docs',
+  'dist',
   'server.mjs',
   'package.json',
   'package-lock.json',
@@ -121,6 +153,13 @@ export const ALLOWED_TELEMETRY_EVENTS = new Set([
   'landing_view',
   'cta_open_app',
   'cta_download_apk',
+  'apk_download_started',
+  'ipa_download_started',
+  'ios_cta_click',
+  'theme_studio_changed',
+  'nmt_radar_updated',
+  'blitz_sprint_completed',
+  'offline_queue_synced',
   'pricing_toggle',
   'cta_tab_overview',
   'cta_tab_samples',
@@ -128,10 +167,14 @@ export const ALLOWED_TELEMETRY_EVENTS = new Set([
   'cta_tab_kb',
   'cta_tab_parents',
   'cta_tab_pricing',
+  'cta_tab_about',
   'sample_nmt_completed',
   'sample_cefr_completed',
   'roi_calc_used',
   'kb_method_viewed',
+  'error_notebook_drill',
+  'prep_plan_updated',
+  'parent_report_exported',
   'app_boot',
   'onboarding_complete',
   'legal_consent_accepted',
@@ -151,7 +194,8 @@ export const ALLOWED_TELEMETRY_EVENTS = new Set([
 const ALLOWED_TELEMETRY_PLATFORMS = new Set([
   'web_landing',
   'web_pwa',
-  'android_apk'
+  'android_apk',
+  'ios_ipa'
 ]);
 
 const FORBIDDEN_PII_KEYS = new Set([
@@ -184,13 +228,15 @@ function createEmptyTelemetryStore() {
     platforms: {
       web_landing: 0,
       web_pwa: 0,
-      android_apk: 0
+      android_apk: 0,
+      ios_ipa: 0
     },
     coldStartSumMs: 0,
     coldStartCount: 0,
     clientErrors: new Map(),
     rateLimits: new Map(),
     publicApiRateLimits: new Map(),
+    apkDownloadRateLimits: new Map(),
     adminAuthFailures: new Map(),
     aiGateway: {
       total: 0,
@@ -206,9 +252,23 @@ function createEmptyTelemetryStore() {
 }
 
 let telemetryStore = createEmptyTelemetryStore();
+const releaseArtifactCache = {
+  apk: null,
+  ipa: null
+};
+const RESPONSE_PATHNAME_MAP = new WeakMap();
 
 export function resetTelemetryStore() {
   telemetryStore = createEmptyTelemetryStore();
+}
+
+export function resetApkDownloadCache() {
+  releaseArtifactCache.apk = null;
+  telemetryStore.apkDownloadRateLimits.clear();
+}
+
+export function resetIpaDownloadCache() {
+  releaseArtifactCache.ipa = null;
 }
 
 function readEnvValue(envOverrides, key) {
@@ -299,8 +359,26 @@ function buildWorkerEnv(port = PORT, envOverrides = {}, extra = {}) {
   };
 }
 
-function applySecurityHeaders(headersObj = {}) {
-  const merged = { ...SECURITY_HEADERS };
+function resolveResponsePathname(pathnameOrRes) {
+  if (typeof pathnameOrRes === 'string') return pathnameOrRes;
+  if (pathnameOrRes && typeof pathnameOrRes === 'object') {
+    return RESPONSE_PATHNAME_MAP.get(pathnameOrRes) || '';
+  }
+  return '';
+}
+
+function resolvePermissionsPolicy(pathname) {
+  return typeof pathname === 'string' && pathname.startsWith('/app/')
+    ? PERMISSIONS_POLICY_APP
+    : PERMISSIONS_POLICY_DEFAULT;
+}
+
+function applySecurityHeaders(headersObj = {}, pathnameOrRes = '') {
+  const pathname = resolveResponsePathname(pathnameOrRes);
+  const merged = {
+    ...SECURITY_HEADERS,
+    'Permissions-Policy': resolvePermissionsPolicy(pathname)
+  };
   const lowerIndex = new Map(Object.keys(merged).map((k) => [k.toLowerCase(), k]));
   for (const [key, val] of Object.entries(headersObj)) {
     if (val === undefined || val === null) continue;
@@ -338,11 +416,14 @@ function sendJson(res, statusCode, payload, sendBody = true, extraHeaders = {}) 
   const body = JSON.stringify(payload);
   res.writeHead(
     statusCode,
-    applySecurityHeaders({
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      ...extraHeaders
-    })
+    applySecurityHeaders(
+      {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        ...extraHeaders
+      },
+      res
+    )
   );
   res.end(sendBody ? body : undefined);
 }
@@ -350,11 +431,14 @@ function sendJson(res, statusCode, payload, sendBody = true, extraHeaders = {}) 
 function sendText(res, statusCode, text, sendBody = true, extraHeaders = {}) {
   res.writeHead(
     statusCode,
-    applySecurityHeaders({
-      'Content-Type': 'text/plain; charset=utf-8',
-      'Cache-Control': 'no-store',
-      ...extraHeaders
-    })
+    applySecurityHeaders(
+      {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+        ...extraHeaders
+      },
+      res
+    )
   );
   res.end(sendBody ? text : undefined);
 }
@@ -428,24 +512,161 @@ function checkWindowRateLimit(map, ip, maxCount, windowMs, nowMs = Date.now()) {
   return { allowed: true, retryAfterSec: 0 };
 }
 
-function checkTelemetryRateLimit(ip, nowMs = Date.now()) {
-  return checkWindowRateLimit(
-    telemetryStore.rateLimits,
-    ip,
-    TELEMETRY_RATE_LIMIT_MAX,
-    TELEMETRY_RATE_LIMIT_WINDOW_MS,
-    nowMs
-  );
+function resolvePositiveIntEnv(envOverrides, key, fallback) {
+  const raw = readEnvValue(envOverrides, key);
+  if (raw === undefined || raw === null || raw === '') return fallback;
+  const parsed = Number.parseInt(String(raw).trim(), 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-function checkPublicApiRateLimit(ip, nowMs = Date.now()) {
-  return checkWindowRateLimit(
-    telemetryStore.publicApiRateLimits,
+function resolveUnifiedRateLimitPolicy(pathname, envOverrides) {
+  if (
+    pathname === '/download/strictai.apk' ||
+    pathname === '/download/strictai.ipa' ||
+    pathname.startsWith('/download/')
+  ) {
+    return {
+      bucket: 'download',
+      windowSec: DOWNLOAD_RATE_LIMIT_WINDOW_SEC,
+      maxCount: resolvePositiveIntEnv(
+        envOverrides,
+        'DOWNLOAD_RATE_LIMIT_MAX',
+        APK_DOWNLOAD_RATE_LIMIT_MAX
+      )
+    };
+  }
+  if (pathname.startsWith('/api/payments/')) {
+    return {
+      bucket: 'payments',
+      windowSec: API_RATE_LIMIT_WINDOW_SEC,
+      maxCount: resolvePositiveIntEnv(envOverrides, 'PAYMENTS_RATE_LIMIT_MAX', PAYMENTS_RATE_LIMIT_MAX)
+    };
+  }
+  if (pathname === '/api/telemetry') {
+    const publicMax = resolvePositiveIntEnv(
+      envOverrides,
+      'PUBLIC_API_RATE_LIMIT_MAX',
+      PUBLIC_API_RATE_LIMIT_MAX
+    );
+    const telemetryMax = resolvePositiveIntEnv(
+      envOverrides,
+      'TELEMETRY_RATE_LIMIT_MAX',
+      TELEMETRY_RATE_LIMIT_MAX
+    );
+    return {
+      bucket: 'telemetry',
+      windowSec: API_RATE_LIMIT_WINDOW_SEC,
+      maxCount: Math.min(telemetryMax, publicMax)
+    };
+  }
+  if (
+    pathname === '/api/tutor' ||
+    pathname === '/api/tutor/photo' ||
+    pathname.startsWith('/api/kb/') ||
+    pathname === '/api/public-stats' ||
+    pathname === '/api/telemetry/summary'
+  ) {
+    return {
+      bucket: 'public_api',
+      windowSec: API_RATE_LIMIT_WINDOW_SEC,
+      maxCount: resolvePositiveIntEnv(
+        envOverrides,
+        'PUBLIC_API_RATE_LIMIT_MAX',
+        PUBLIC_API_RATE_LIMIT_MAX
+      )
+    };
+  }
+  return null;
+}
+
+async function incrementRateLimitCounter(rateLimitKV, key, windowSec, fallbackMap, ip, maxCount, nowMs) {
+  if (rateLimitKV && typeof rateLimitKV.incr === 'function') {
+    try {
+      const count = await rateLimitKV.incr(key, windowSec);
+      if (Number.isFinite(count)) {
+        return { usedKv: true, count };
+      }
+    } catch {
+      // Fallback to local memory window below
+    }
+  } else if (
+    rateLimitKV &&
+    typeof rateLimitKV.get === 'function' &&
+    typeof rateLimitKV.put === 'function'
+  ) {
+    try {
+      const raw = await rateLimitKV.get(key);
+      const next = (raw ? Number.parseInt(String(raw), 10) || 0 : 0) + 1;
+      await rateLimitKV.put(key, String(next), { expirationTtl: windowSec });
+      return { usedKv: true, count: next };
+    } catch {
+      // Fallback to local memory window below
+    }
+  }
+
+  const localRes = checkWindowRateLimit(fallbackMap, ip, maxCount, windowSec * 1000, nowMs);
+  return { usedKv: false, allowed: localRes.allowed, retryAfterSec: localRes.retryAfterSec };
+}
+
+export async function checkUnifiedApiRateLimit(
+  req,
+  res,
+  pathname,
+  boundPort,
+  serverOptions = {},
+  stores = {}
+) {
+  const method = (req.method || 'GET').toUpperCase();
+  if (method === 'OPTIONS') return true;
+
+  const policy = resolveUnifiedRateLimitPolicy(pathname, serverOptions.envOverrides);
+  if (!policy) return true;
+
+  const nowMs = Date.now();
+  const windowStartSec = Math.floor(nowMs / (policy.windowSec * 1000)) * policy.windowSec;
+  const retryAfterSec = Math.max(1, windowStartSec + policy.windowSec - Math.floor(nowMs / 1000));
+  const ip = extractClientIp(req, serverOptions.envOverrides);
+  const ipSeg = String(ip || '127.0.0.1').replace(/[^A-Za-z0-9_.:-]/g, '_').slice(0, 64);
+  const kvKey = `rl_unified:${policy.bucket}:${windowStartSec}:${ipSeg}`;
+
+  const fallbackStore =
+    stores.unifiedFallbackMaps || (stores.unifiedFallbackMaps = new Map());
+  let bucketMap = fallbackStore.get(policy.bucket);
+  if (!bucketMap) {
+    bucketMap = new Map();
+    fallbackStore.set(policy.bucket, bucketMap);
+  }
+
+  const resCount = await incrementRateLimitCounter(
+    stores.rateLimitKV,
+    kvKey,
+    policy.windowSec,
+    bucketMap,
     ip,
-    PUBLIC_API_RATE_LIMIT_MAX,
-    TELEMETRY_RATE_LIMIT_WINDOW_MS,
+    policy.maxCount,
     nowMs
   );
+
+  const allowed = resCount.usedKv ? resCount.count <= policy.maxCount : resCount.allowed;
+  if (allowed) return true;
+
+  const effectiveRetry = resCount.usedKv ? retryAfterSec : resCount.retryAfterSec;
+  const workerEnv = buildWorkerEnv(boundPort, serverOptions.envOverrides, {
+    rateLimitKV: stores.rateLimitKV
+  });
+  const { corsOrigin } = resolveCorsOrigin(req, workerEnv);
+  const extraHeaders = {
+    'Retry-After': String(effectiveRetry),
+    ...(corsOrigin ? { 'Access-Control-Allow-Origin': corsOrigin, Vary: 'Origin' } : {})
+  };
+  sendJson(
+    res,
+    429,
+    { ok: false, error: 'rate_limit_exceeded' },
+    method !== 'HEAD',
+    extraHeaders
+  );
+  return false;
 }
 
 function checkAdminAuthRateLimit(ip, nowMs = Date.now()) {
@@ -748,7 +969,7 @@ async function handleApiTutor(req, res, boundPort, options = {}, stores = {}) {
     }
   }
 
-  res.writeHead(webRes.status, applySecurityHeaders(gatewayHeaders));
+  res.writeHead(webRes.status, applySecurityHeaders(gatewayHeaders, res));
   res.end(arrBuf.byteLength > 0 ? Buffer.from(arrBuf) : undefined);
 }
 
@@ -824,7 +1045,7 @@ async function handleApiTutorPhoto(req, res, boundPort, options = {}, stores = {
     }
   }
 
-  res.writeHead(webRes.status, applySecurityHeaders(gatewayHeaders));
+  res.writeHead(webRes.status, applySecurityHeaders(gatewayHeaders, res));
   res.end(arrBuf.byteLength > 0 ? Buffer.from(arrBuf) : undefined);
 }
 
@@ -867,7 +1088,7 @@ async function handleApiCreateInvoice(req, res, boundPort, options = {}, stores 
 
   const respHeaders = collectWebResponseHeaders(webRes);
   const arrBuf = await webRes.arrayBuffer();
-  res.writeHead(webRes.status, applySecurityHeaders(respHeaders));
+  res.writeHead(webRes.status, applySecurityHeaders(respHeaders, res));
   res.end(arrBuf.byteLength > 0 ? Buffer.from(arrBuf) : undefined);
 }
 
@@ -888,7 +1109,7 @@ async function handleApiOrderStatus(req, res, boundPort, options = {}, stores = 
 
   const respHeaders = collectWebResponseHeaders(webRes);
   const arrBuf = await webRes.arrayBuffer();
-  res.writeHead(webRes.status, applySecurityHeaders(respHeaders));
+  res.writeHead(webRes.status, applySecurityHeaders(respHeaders, res));
   res.end(arrBuf.byteLength > 0 ? Buffer.from(arrBuf) : undefined);
 }
 
@@ -913,6 +1134,13 @@ async function handleApiMonobankWebhook(req, res, boundPort, options = {}, store
       }
       sendJson(res, 400, { ok: false, error: 'unreadable_body' });
       return;
+    }
+    if (bodyBuf && bodyBuf.length > 0) {
+      const precheck = safeParseJson(bodyBuf.toString('utf8'), { maxDepth: 10, maxKeys: 200 });
+      if (!precheck.ok && precheck.error === 'unsafe_json_payload') {
+        sendJson(res, 400, { ok: false, error: 'unsafe_json_payload' });
+        return;
+      }
     }
   }
 
@@ -958,7 +1186,7 @@ async function handleApiMonobankWebhook(req, res, boundPort, options = {}, store
     }
   }
 
-  res.writeHead(webRes.status, applySecurityHeaders(respHeaders));
+  res.writeHead(webRes.status, applySecurityHeaders(respHeaders, res));
   res.end(arrBuf.byteLength > 0 ? Buffer.from(arrBuf) : undefined);
 }
 
@@ -990,13 +1218,16 @@ async function handleApiTelemetry(req, res, boundPort, options = {}, stores = {}
     }
     res.writeHead(
       204,
-      applySecurityHeaders({
-        'Access-Control-Allow-Origin': corsOrigin,
-        'Access-Control-Allow-Methods': 'POST, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, X-Device-Id, Authorization, X-Firebase-Auth, X-Firebase-Token',
-        'Access-Control-Max-Age': '86400',
-        Vary: 'Origin'
-      })
+      applySecurityHeaders(
+        {
+          'Access-Control-Allow-Origin': corsOrigin,
+          'Access-Control-Allow-Methods': 'POST, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, X-Device-Id, Authorization, X-Firebase-Auth, X-Firebase-Token',
+          'Access-Control-Max-Age': '86400',
+          Vary: 'Origin'
+        },
+        res
+      )
     );
     res.end();
     return;
@@ -1032,26 +1263,12 @@ async function handleApiTelemetry(req, res, boundPort, options = {}, stores = {}
     return;
   }
 
-  const ip = extractClientIp(req, options.envOverrides);
-  const rateCheck = checkTelemetryRateLimit(ip);
-  if (!rateCheck.allowed) {
-    sendJson(
-      res,
-      429,
-      { ok: false, error: 'rate_limit_exceeded' },
-      true,
-      { 'Retry-After': String(rateCheck.retryAfterSec), ...corsHeaders }
-    );
+  const jsonResult = safeParseJson(bodyBuf.toString('utf8'), { maxDepth: 10, maxKeys: 200 });
+  if (!jsonResult.ok) {
+    sendJson(res, 400, { ok: false, error: jsonResult.error }, true, corsHeaders);
     return;
   }
-
-  let parsedBody;
-  try {
-    parsedBody = JSON.parse(bodyBuf.toString('utf8'));
-  } catch {
-    sendJson(res, 400, { ok: false, error: 'invalid_json' }, true, corsHeaders);
-    return;
-  }
+  const parsedBody = jsonResult.value;
 
   if (!isPlainObject(parsedBody)) {
     sendJson(res, 400, { ok: false, error: 'invalid_json' }, true, corsHeaders);
@@ -1137,7 +1354,7 @@ async function handleApiTelemetry(req, res, boundPort, options = {}, stores = {}
     validatedEvents.push({ event: eventName, platform, sessionId, coldStartMs, clientError });
   }
 
-  const batchPlatformCounts = { web_landing: 0, web_pwa: 0, android_apk: 0 };
+  const batchPlatformCounts = { web_landing: 0, web_pwa: 0, android_apk: 0, ios_ipa: 0 };
   const nowIso = new Date().toISOString();
 
   for (const item of validatedEvents) {
@@ -1289,7 +1506,7 @@ async function handleApiTelemetrySummary(req, res, options = {}, stores = {}) {
   };
 
   const platforms = usePersistent
-    ? { web_landing: 0, web_pwa: 0, android_apk: 0, ...(persistentSummary.platforms || {}) }
+    ? { web_landing: 0, web_pwa: 0, android_apk: 0, ios_ipa: 0, ...(persistentSummary.platforms || {}) }
     : { ...telemetryStore.platforms };
 
   const topClientErrors = usePersistent
@@ -1374,13 +1591,16 @@ function preparePublicApiRequest(req, res, boundPort, options = {}, stores = {})
     }
     res.writeHead(
       204,
-      applySecurityHeaders({
-        'Access-Control-Allow-Origin': corsOrigin,
-        'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type',
-        'Access-Control-Max-Age': '86400',
-        Vary: 'Origin'
-      })
+      applySecurityHeaders(
+        {
+          'Access-Control-Allow-Origin': corsOrigin,
+          'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+          'Access-Control-Max-Age': '86400',
+          Vary: 'Origin'
+        },
+        res
+      )
     );
     res.end();
     return null;
@@ -1398,19 +1618,6 @@ function preparePublicApiRequest(req, res, boundPort, options = {}, stores = {})
   }
 
   const sendBody = method === 'GET';
-  const ip = extractClientIp(req, options.envOverrides);
-  const rateCheck = checkPublicApiRateLimit(ip);
-  if (!rateCheck.allowed) {
-    sendJson(
-      res,
-      429,
-      { ok: false, error: 'rate_limit_exceeded' },
-      sendBody,
-      { 'Retry-After': String(rateCheck.retryAfterSec), ...corsHeaders }
-    );
-    return null;
-  }
-
   return { sendBody, corsHeaders, hasOrigin: originPresent };
 }
 
@@ -1543,15 +1750,618 @@ async function handleApiPublicStats(req, res, boundPort, options = {}, stores = 
   );
 }
 
+function sanitizeHeaderToken(value, fallback = 'latest') {
+  if (typeof value !== 'string') return fallback;
+  const cleaned = value.replace(/[\r\n\u0000-\u001F\u007F]/g, '').trim();
+  return cleaned ? cleaned.slice(0, 64) : fallback;
+}
+
+function parseOverrideOrigin(rawApiUrl) {
+  if (!rawApiUrl || rawApiUrl === DEFAULT_APK_RELEASE_API_URL) return null;
+  try {
+    const parsed = new URL(rawApiUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    if (parsed.username || parsed.password) return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+const APK_ARTIFACT_CONFIG = Object.freeze({
+  kind: 'apk',
+  extension: '.apk',
+  localStrictRe: /^StrictAI.*\.apk$/i,
+  releaseStrictRe: /^StrictAI-v.*-android\.apk$/i,
+  releaseFallbackRe: /\.apk$/i,
+  contentType: 'application/vnd.android.package-archive',
+  filename: 'StrictAI.apk',
+  headerPrefix: 'X-StrictAI-APK',
+  envApiUrlKey: 'APK_RELEASE_API_URL',
+  telemetryEvent: 'apk_download_started',
+  telemetrySessionId: 'server_apk_download',
+  unavailableError: 'apk_temporarily_unavailable',
+  unavailableJsonMessage:
+    'Android APK тимчасово недоступний. Спробуйте ще раз за хвилину або відкрийте вебверсію /app/.',
+  unavailableTitle: 'StrictAI APK тимчасово недоступний',
+  unavailableBodyText:
+    'Зараз не вдалося завантажити інсталяційний файл Android. Спробуйте повторити завантаження за кілька секунд або скористайтеся вебдодатком StrictAI.',
+  retryPath: '/download/strictai.apk'
+});
+
+const IPA_ARTIFACT_CONFIG = Object.freeze({
+  kind: 'ipa',
+  extension: '.ipa',
+  localStrictRe: /^StrictAI.*\.ipa$/i,
+  releaseStrictRe: /^StrictAI-v.*-ios.*\.ipa$/i,
+  releaseFallbackRe: /\.ipa$/i,
+  contentType: 'application/octet-stream',
+  filename: 'StrictAI.ipa',
+  headerPrefix: 'X-StrictAI-IPA',
+  envApiUrlKey: 'IPA_RELEASE_API_URL',
+  telemetryEvent: 'ipa_download_started',
+  telemetrySessionId: 'server_ipa_download',
+  unavailableError: 'ipa_temporarily_unavailable',
+  unavailableJsonMessage:
+    'iOS IPA тимчасово недоступний. Спробуйте ще раз за хвилину або відкрийте сторінку /ios чи вебверсію /app/.',
+  unavailableTitle: 'StrictAI IPA тимчасово недоступний',
+  unavailableBodyText:
+    'Зараз не вдалося завантажити інсталяційний файл iOS IPA. Спробуйте повторити завантаження за кілька секунд або скористайтеся вебдодатком StrictAI.',
+  retryPath: '/download/strictai.ipa'
+});
+
+function isAllowedReleaseAssetUrl(rawUrl, overrideOrigin = null) {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase();
+    if (parsed.protocol === 'https:' && GITHUB_APK_ALLOWED_HOSTS.has(host)) {
+      return true;
+    }
+    if (overrideOrigin && parsed.origin === overrideOrigin) {
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function findLocalReleaseFile(cfg, serverOptions = {}) {
+  const hasCustomDist =
+    typeof serverOptions.distDir === 'string' && serverOptions.distDir.trim().length > 0;
+  const candidateDir = hasCustomDist
+    ? path.resolve(serverOptions.distDir)
+    : path.join(ROOT_DIR, 'dist');
+
+  let realDistDir;
+  try {
+    realDistDir = fs.realpathSync(candidateDir);
+  } catch {
+    return null;
+  }
+
+  if (!hasCustomDist) {
+    const expectedDist = `${REAL_ROOT_DIR}${path.sep}dist`;
+    if (realDistDir !== expectedDist && !realDistDir.startsWith(expectedDist + path.sep)) {
+      return null;
+    }
+  }
+
+  let entries;
+  try {
+    entries = fs.readdirSync(realDistDir, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+
+  const candidates = [];
+  for (const entry of entries) {
+    if (!entry.name.toLowerCase().endsWith(cfg.extension)) continue;
+    const joinedPath = path.join(realDistDir, entry.name);
+    try {
+      const realFilePath = fs.realpathSync(joinedPath);
+      if (!realFilePath.startsWith(realDistDir + path.sep)) continue;
+      if (!hasCustomDist && !realFilePath.startsWith(REAL_ROOT_DIR + path.sep)) continue;
+      const stat = fs.statSync(realFilePath);
+      if (!stat.isFile() || stat.size <= 0) continue;
+      candidates.push({
+        name: entry.name,
+        realPath: realFilePath,
+        size: stat.size,
+        isStrictAiNamed: cfg.localStrictRe.test(entry.name),
+        mtimeMs: stat.mtimeMs
+      });
+    } catch {
+      continue;
+    }
+  }
+
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => {
+    if (a.isStrictAiNamed !== b.isStrictAiNamed) {
+      return a.isStrictAiNamed ? -1 : 1;
+    }
+    if (b.mtimeMs !== a.mtimeMs) {
+      return b.mtimeMs - a.mtimeMs;
+    }
+    return b.name.localeCompare(a.name);
+  });
+
+  return candidates[0];
+}
+
+function selectReleaseAsset(cfg, releaseJson) {
+  const assets = Array.isArray(releaseJson?.assets) ? releaseJson.assets : [];
+  const preferred = assets.find(
+    (a) =>
+      a &&
+      typeof a.name === 'string' &&
+      typeof a.browser_download_url === 'string' &&
+      cfg.releaseStrictRe.test(a.name)
+  );
+  if (preferred) return preferred;
+
+  return (
+    assets.find(
+      (a) =>
+        a &&
+        typeof a.name === 'string' &&
+        typeof a.browser_download_url === 'string' &&
+        cfg.releaseFallbackRe.test(a.name)
+    ) || null
+  );
+}
+
+function prefersJsonResponse(req) {
+  const accept = String(req.headers.accept || '').toLowerCase();
+  if (!accept) return false;
+  const jsonIdx = accept.indexOf('application/json');
+  if (jsonIdx === -1) return false;
+  const htmlIdx = accept.indexOf('text/html');
+  return htmlIdx === -1 || jsonIdx < htmlIdx;
+}
+
+function sendArtifactUnavailableFallback(req, res, cfg, sendBody) {
+  const retryHeaders = { 'Retry-After': '60', 'Cache-Control': 'no-store' };
+  if (prefersJsonResponse(req)) {
+    sendJson(
+      res,
+      503,
+      {
+        ok: false,
+        error: cfg.unavailableError,
+        message: cfg.unavailableJsonMessage
+      },
+      sendBody,
+      retryHeaders
+    );
+    return;
+  }
+
+  const html = [
+    '<!doctype html>',
+    '<html lang="uk">',
+    '<head>',
+    '<meta charset="utf-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    `<title>${cfg.unavailableTitle}</title>`,
+    '<style>body{font-family:system-ui,-apple-system,sans-serif;background:#f4f4f2;color:#111;margin:0;padding:24px;display:flex;min-height:100vh;align-items:center;justify-content:center}main{max-width:460px;background:#fff;border:1px solid #d4d4d0;padding:28px}h1{font-size:20px;margin:0 0 12px}p{line-height:1.5;margin:0 0 16px;color:#333}a{display:inline-block;padding:10px 16px;background:#111;color:#fff;text-decoration:none;margin-right:10px;font-weight:600}a.sec{background:#fff;color:#111;border:1px solid #111}</style>',
+    '</head>',
+    '<body>',
+    '<main>',
+    `<h1>${cfg.unavailableTitle}</h1>`,
+    `<p>${cfg.unavailableBodyText}</p>`,
+    `<a href="${cfg.retryPath}">Спробувати ще раз</a>`,
+    '<a class="sec" href="/app/">Відкрити вебверсію</a>',
+    '</main>',
+    '</body>',
+    '</html>'
+  ].join('');
+
+  res.writeHead(
+    503,
+    applySecurityHeaders(
+      {
+        'Content-Type': 'text/html; charset=utf-8',
+        ...retryHeaders
+      },
+      res
+    )
+  );
+  res.end(sendBody ? html : undefined);
+}
+
+function recordServerArtifactDownloadStarted(cfg, upstashStore) {
+  telemetryStore.funnel[cfg.telemetryEvent] =
+    (telemetryStore.funnel[cfg.telemetryEvent] || 0) + 1;
+  telemetryStore.totalEvents += 1;
+  if (upstashStore && typeof upstashStore.recordTelemetryBatch === 'function') {
+    upstashStore
+      .recordTelemetryBatch(getUtcDay(), [
+        {
+          event: cfg.telemetryEvent,
+          platform: 'web_landing',
+          sessionId: cfg.telemetrySessionId
+        }
+      ])
+      .catch(() => {});
+  }
+}
+
+async function fetchWithValidatedRedirects(initialUrl, options = {}) {
+  const {
+    fetchImpl,
+    method = 'GET',
+    headers = {},
+    signal,
+    overrideOrigin = null,
+    maxHops = APK_MAX_REDIRECT_HOPS
+  } = options;
+
+  let currentUrl = initialUrl;
+  const currentHeaders = { ...headers };
+  let currentOrigin;
+  try {
+    currentOrigin = new URL(currentUrl).origin;
+  } catch {
+    throw new Error('Invalid APK upstream URL');
+  }
+
+  for (let hop = 0; hop <= maxHops; hop += 1) {
+    const res = await fetchImpl(currentUrl, {
+      method,
+      redirect: 'manual',
+      headers: currentHeaders,
+      signal
+    });
+    if (!res) {
+      throw new Error('Empty upstream response');
+    }
+
+    if (APK_REDIRECT_STATUSES.has(res.status)) {
+      const location =
+        res.headers && typeof res.headers.get === 'function'
+          ? res.headers.get('location')
+          : null;
+      if (res.body && typeof res.body.cancel === 'function') {
+        res.body.cancel().catch(() => {});
+      }
+      if (!location) {
+        throw new Error(`APK redirect HTTP ${res.status} missing Location`);
+      }
+      if (hop >= maxHops) {
+        throw new Error('APK redirect hop limit exceeded');
+      }
+      let nextUrl;
+      try {
+        nextUrl = new URL(location, currentUrl).toString();
+      } catch {
+        throw new Error('Invalid APK redirect Location');
+      }
+      if (!isAllowedReleaseAssetUrl(nextUrl, overrideOrigin)) {
+        throw new Error('Redirected release URL failed allowlist check');
+      }
+      const nextOrigin = new URL(nextUrl).origin;
+      if (nextOrigin !== currentOrigin) {
+        delete currentHeaders.Authorization;
+        delete currentHeaders.authorization;
+      }
+      currentOrigin = nextOrigin;
+      currentUrl = nextUrl;
+      continue;
+    }
+
+    return { res, finalUrl: currentUrl };
+  }
+
+  throw new Error('APK redirect hop limit exceeded');
+}
+
+async function fetchLatestReleaseMetadata(
+  cfg,
+  releaseApiUrl,
+  overrideOrigin,
+  fetchImpl,
+  githubToken,
+  timeoutMs
+) {
+  let parsedApiUrl;
+  try {
+    parsedApiUrl = new URL(releaseApiUrl);
+  } catch {
+    throw new Error('Invalid release API URL');
+  }
+  if (parsedApiUrl.protocol !== 'https:' && parsedApiUrl.protocol !== 'http:') {
+    throw new Error('Unsupported release API protocol');
+  }
+
+  const headers = {
+    'User-Agent': `StrictAI-Server/${SERVER_VERSION}`,
+    Accept: 'application/vnd.github+json'
+  };
+  if (githubToken) {
+    headers.Authorization = `Bearer ${githubToken}`;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (typeof timer.unref === 'function') timer.unref();
+
+  try {
+    const { res: releaseRes } = await fetchWithValidatedRedirects(releaseApiUrl, {
+      fetchImpl,
+      method: 'GET',
+      headers,
+      signal: controller.signal,
+      overrideOrigin
+    });
+    if (!releaseRes || !releaseRes.ok) {
+      throw new Error(`Release API HTTP ${releaseRes ? releaseRes.status : 'unknown'}`);
+    }
+    const releaseJson = await releaseRes.json();
+    const asset = selectReleaseAsset(cfg, releaseJson);
+    if (!asset || !isAllowedReleaseAssetUrl(asset.browser_download_url, overrideOrigin)) {
+      throw new Error(`No valid ${cfg.kind.toUpperCase()} release asset found`);
+    }
+
+    const rawSize = Number(asset.size);
+    return {
+      releaseApiUrl,
+      assetUrl: asset.browser_download_url,
+      assetName: asset.name,
+      tagName: sanitizeHeaderToken(releaseJson.tag_name, 'latest'),
+      size: Number.isFinite(rawSize) && rawSize > 0 ? rawSize : null,
+      fetchedAtMs: Date.now()
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function handleReleaseArtifactDownload(req, res, cfg, serverOptions = {}, stores = {}) {
+  const { upstashStore = null } = stores;
+  const method = (req.method || 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD') {
+    res.writeHead(
+      405,
+      applySecurityHeaders(
+        {
+          Allow: 'GET, HEAD',
+          'Content-Type': 'text/plain; charset=utf-8'
+        },
+        res
+      )
+    );
+    res.end('Method Not Allowed');
+    return;
+  }
+
+  const sendBody = method === 'GET';
+
+  // Priority 1: Local artifact in ROOT_DIR/dist (or serverOptions.distDir in tests)
+  const localFile = findLocalReleaseFile(cfg, serverOptions);
+  if (localFile) {
+    const localHeaders = {
+      'Content-Type': cfg.contentType,
+      'Content-Disposition': `attachment; filename="${cfg.filename}"`,
+      'Content-Length': String(localFile.size),
+      'X-Content-Type-Options': 'nosniff',
+      [`${cfg.headerPrefix}-Source`]: 'local',
+      'Cache-Control': 'public, max-age=300'
+    };
+    res.writeHead(200, applySecurityHeaders(localHeaders, res));
+    if (!sendBody) {
+      res.end();
+      return;
+    }
+    recordServerArtifactDownloadStarted(cfg, upstashStore);
+    const stream = fs.createReadStream(localFile.realPath);
+    stream.on('error', () => {
+      if (!res.headersSent) {
+        sendArtifactUnavailableFallback(req, res, cfg, true);
+      } else {
+        res.destroy();
+      }
+    });
+    stream.pipe(res);
+    return;
+  }
+
+  // Priority 2: GitHub Releases Proxy + 15-min Metadata Cache
+  const rawReleaseApiUrl = readEnvValue(serverOptions.envOverrides, cfg.envApiUrlKey);
+  const releaseApiUrl =
+    typeof rawReleaseApiUrl === 'string' && rawReleaseApiUrl.trim()
+      ? rawReleaseApiUrl.trim()
+      : DEFAULT_APK_RELEASE_API_URL;
+  const overrideOrigin = parseOverrideOrigin(releaseApiUrl);
+  const usingCustomFetchImpl = typeof serverOptions.fetchImpl === 'function';
+  const fetchImpl = usingCustomFetchImpl ? serverOptions.fetchImpl : globalThis.fetch;
+  const githubToken = String(readEnvValue(serverOptions.envOverrides, 'GITHUB_TOKEN') || '').trim();
+  const timeoutMs =
+    Number.isFinite(serverOptions.apkFetchTimeoutMs) && serverOptions.apkFetchTimeoutMs > 0
+      ? serverOptions.apkFetchTimeoutMs
+      : APK_FETCH_TIMEOUT_MS;
+  const streamIdleTimeoutMs =
+    Number.isFinite(serverOptions.apkStreamIdleTimeoutMs) && serverOptions.apkStreamIdleTimeoutMs > 0
+      ? serverOptions.apkStreamIdleTimeoutMs
+      : APK_STREAM_IDLE_TIMEOUT_MS;
+
+  if (typeof fetchImpl !== 'function') {
+    sendArtifactUnavailableFallback(req, res, cfg, sendBody);
+    return;
+  }
+
+  const nowMs = Date.now();
+  let cacheStatus = 'MISS';
+  let meta = null;
+  const cached = releaseArtifactCache[cfg.kind];
+
+  try {
+    if (
+      cached &&
+      cached.releaseApiUrl === releaseApiUrl &&
+      nowMs - cached.fetchedAtMs < APK_CACHE_TTL_MS &&
+      isAllowedReleaseAssetUrl(cached.assetUrl, overrideOrigin)
+    ) {
+      meta = cached;
+      cacheStatus = 'HIT';
+    } else {
+      meta = await fetchLatestReleaseMetadata(
+        cfg,
+        releaseApiUrl,
+        overrideOrigin,
+        fetchImpl,
+        githubToken,
+        timeoutMs
+      );
+    }
+
+    const assetController = new AbortController();
+    const assetTimer = setTimeout(() => assetController.abort(), timeoutMs);
+    if (typeof assetTimer.unref === 'function') assetTimer.unref();
+
+    let assetRes;
+    let finalAssetUrl;
+    try {
+      const fetched = await fetchWithValidatedRedirects(meta.assetUrl, {
+        fetchImpl,
+        method: 'GET',
+        signal: assetController.signal,
+        overrideOrigin,
+        headers: {
+          'User-Agent': `StrictAI-Server/${SERVER_VERSION}`,
+          Accept: 'application/octet-stream'
+        }
+      });
+      assetRes = fetched.res;
+      finalAssetUrl = fetched.finalUrl;
+    } finally {
+      clearTimeout(assetTimer);
+    }
+
+    if (!assetRes || !assetRes.ok) {
+      throw new Error(`Asset fetch HTTP ${assetRes ? assetRes.status : 'unknown'}`);
+    }
+
+    if (!isAllowedReleaseAssetUrl(finalAssetUrl, overrideOrigin)) {
+      if (assetRes.body && typeof assetRes.body.cancel === 'function') {
+        assetRes.body.cancel().catch(() => {});
+      }
+      throw new Error('Redirected release asset URL failed allowlist check');
+    }
+
+    if (!usingCustomFetchImpl && assetRes.url && !isAllowedReleaseAssetUrl(assetRes.url, overrideOrigin)) {
+      if (assetRes.body && typeof assetRes.body.cancel === 'function') {
+        assetRes.body.cancel().catch(() => {});
+      }
+      throw new Error('Redirected release asset URL failed allowlist check');
+    }
+
+    if (cacheStatus === 'MISS') {
+      releaseArtifactCache[cfg.kind] = meta;
+    }
+
+    const upstreamLen =
+      assetRes.headers && typeof assetRes.headers.get === 'function'
+        ? assetRes.headers.get('content-length')
+        : null;
+    const contentLength =
+      upstreamLen && /^\d+$/.test(upstreamLen.trim())
+        ? upstreamLen.trim()
+        : meta.size
+          ? String(meta.size)
+          : null;
+
+    const proxyHeaders = {
+      'Content-Type': cfg.contentType,
+      'Content-Disposition': `attachment; filename="${cfg.filename}"`,
+      'X-Content-Type-Options': 'nosniff',
+      [`${cfg.headerPrefix}-Source`]: 'github-release',
+      [`${cfg.headerPrefix}-Version`]: meta.tagName,
+      [`${cfg.headerPrefix}-Cache`]: cacheStatus,
+      'Cache-Control': 'private, max-age=300'
+    };
+    if (contentLength) {
+      proxyHeaders['Content-Length'] = contentLength;
+    }
+
+    if (!sendBody) {
+      if (assetRes.body && typeof assetRes.body.cancel === 'function') {
+        assetRes.body.cancel().catch(() => {});
+      }
+      res.writeHead(200, applySecurityHeaders(proxyHeaders, res));
+      res.end();
+      return;
+    }
+
+    recordServerArtifactDownloadStarted(cfg, upstashStore);
+
+    if (assetRes.body) {
+      const nodeStream = Readable.fromWeb(assetRes.body);
+      res.writeHead(200, applySecurityHeaders(proxyHeaders, res));
+      let streamTimer = null;
+      const clearStreamTimer = () => {
+        if (streamTimer) {
+          clearTimeout(streamTimer);
+          streamTimer = null;
+        }
+      };
+      const resetStreamTimer = () => {
+        clearStreamTimer();
+        streamTimer = setTimeout(() => {
+          if (!nodeStream.destroyed) nodeStream.destroy(new Error('Release stream idle timeout'));
+          if (!res.destroyed) res.destroy();
+        }, streamIdleTimeoutMs);
+        if (typeof streamTimer.unref === 'function') streamTimer.unref();
+      };
+      resetStreamTimer();
+      nodeStream.on('data', resetStreamTimer);
+      nodeStream.on('end', clearStreamTimer);
+      nodeStream.on('close', clearStreamTimer);
+      nodeStream.on('error', () => {
+        clearStreamTimer();
+        if (!res.destroyed) res.destroy();
+      });
+      res.on('close', () => {
+        clearStreamTimer();
+        if (!nodeStream.destroyed) nodeStream.destroy();
+      });
+      nodeStream.pipe(res);
+      return;
+    }
+
+    const fallbackBuf = Buffer.from(await assetRes.arrayBuffer());
+    if (!proxyHeaders['Content-Length']) {
+      proxyHeaders['Content-Length'] = String(fallbackBuf.length);
+    }
+    res.writeHead(200, applySecurityHeaders(proxyHeaders, res));
+    res.end(fallbackBuf);
+  } catch (err) {
+    releaseArtifactCache[cfg.kind] = null;
+    console.warn(`[strictai-server] ${cfg.kind.toUpperCase()} download fallback:`, err?.name || 'Error', err?.message || '');
+    if (!res.headersSent) {
+      sendArtifactUnavailableFallback(req, res, cfg, sendBody);
+    } else if (!res.destroyed) {
+      res.destroy();
+    }
+  }
+}
+
 function handleStaticRequest(req, res, rawPathname, decodedPathname) {
   const method = (req.method || 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'HEAD') {
     res.writeHead(
       405,
-      applySecurityHeaders({
-        Allow: 'GET, HEAD',
-        'Content-Type': 'text/plain; charset=utf-8'
-      })
+      applySecurityHeaders(
+        {
+          Allow: 'GET, HEAD',
+          'Content-Type': 'text/plain; charset=utf-8'
+        },
+        res
+      )
     );
     res.end('Method Not Allowed');
     return;
@@ -1569,6 +2379,8 @@ function handleStaticRequest(req, res, rawPathname, decodedPathname) {
     relPosix = 'index.html';
   } else if (decodedPathname === '/app/') {
     relPosix = 'app/index.html';
+  } else if (decodedPathname === '/ios' || decodedPathname === '/ios.html') {
+    relPosix = 'ios.html';
   } else if (decodedPathname === '/offer' || decodedPathname === '/offer.html') {
     relPosix = 'offer.html';
   } else if (decodedPathname === '/privacy' || decodedPathname === '/privacy.html') {
@@ -1622,7 +2434,7 @@ function handleStaticRequest(req, res, rawPathname, decodedPathname) {
     responseHeaders['X-Robots-Tag'] = 'noindex, nofollow';
   }
 
-  res.writeHead(200, applySecurityHeaders(responseHeaders));
+  res.writeHead(200, applySecurityHeaders(responseHeaders, res));
 
   if (!sendBody) {
     res.end();
@@ -1667,6 +2479,8 @@ export function createAppServer(options = {}) {
         return;
       }
 
+      RESPONSE_PATHNAME_MAP.set(res, decodedPathname);
+
       const method = (req.method || 'GET').toUpperCase();
 
       if (decodedPathname === '/health' && (method === 'GET' || method === 'HEAD')) {
@@ -1690,12 +2504,29 @@ export function createAppServer(options = {}) {
         const qs = parsedUrl.search || '';
         res.writeHead(
           301,
-          applySecurityHeaders({
-            Location: `/app/${qs}`,
-            'Cache-Control': 'no-cache'
-          })
+          applySecurityHeaders(
+            {
+              Location: `/app/${qs}`,
+              'Cache-Control': 'no-cache'
+            },
+            res
+          )
         );
         res.end();
+        return;
+      }
+
+      if (!(await checkUnifiedApiRateLimit(req, res, decodedPathname, boundPort, serverOptions, stores))) {
+        return;
+      }
+
+      if (decodedPathname === '/download/strictai.apk') {
+        await handleReleaseArtifactDownload(req, res, APK_ARTIFACT_CONFIG, serverOptions, stores);
+        return;
+      }
+
+      if (decodedPathname === '/download/strictai.ipa') {
+        await handleReleaseArtifactDownload(req, res, IPA_ARTIFACT_CONFIG, serverOptions, stores);
         return;
       }
 

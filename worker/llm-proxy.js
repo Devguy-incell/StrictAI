@@ -12,6 +12,75 @@
  * ZERO EMOJIS. ESM module compatible with Cloudflare Workers and Node.js tests.
  */
 
+const FORBIDDEN_JSON_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Hardened JSON parser that rejects prototype-pollution keys (`__proto__`,
+ * `constructor`, `prototype`), excessive nesting depth, and excessive key counts.
+ */
+export function safeParseJson(rawText, { maxDepth = 10, maxKeys = 200 } = {}) {
+  if (typeof rawText !== 'string' || !rawText.trim()) {
+    return { ok: false, error: 'invalid_json' };
+  }
+
+  let hasForbiddenKey = false;
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText, (key, value) => {
+      if (FORBIDDEN_JSON_KEYS.has(key)) {
+        hasForbiddenKey = true;
+      }
+      return value;
+    });
+  } catch {
+    return { ok: false, error: 'invalid_json' };
+  }
+
+  if (hasForbiddenKey) {
+    return { ok: false, error: 'unsafe_json_payload' };
+  }
+
+  if (parsed !== null && typeof parsed === 'object') {
+    let totalKeys = 0;
+    const stack = [{ node: parsed, depth: 1 }];
+    while (stack.length > 0) {
+      const { node, depth } = stack.pop();
+      if (depth > maxDepth) {
+        return { ok: false, error: 'unsafe_json_payload' };
+      }
+      if (Array.isArray(node)) {
+        for (let i = 0; i < node.length; i += 1) {
+          const item = node[i];
+          if (item !== null && typeof item === 'object') {
+            stack.push({ node: item, depth: depth + 1 });
+          }
+        }
+      } else {
+        const ownKeys = Object.getOwnPropertyNames(node);
+        totalKeys += ownKeys.length;
+        if (totalKeys > maxKeys) {
+          return { ok: false, error: 'unsafe_json_payload' };
+        }
+        for (let i = 0; i < ownKeys.length; i += 1) {
+          const k = ownKeys[i];
+          if (
+            FORBIDDEN_JSON_KEYS.has(k) ||
+            (k === '__proto__' && Object.prototype.hasOwnProperty.call(node, '__proto__'))
+          ) {
+            return { ok: false, error: 'unsafe_json_payload' };
+          }
+          const child = node[k];
+          if (child !== null && typeof child === 'object') {
+            stack.push({ node: child, depth: depth + 1 });
+          }
+        }
+      }
+    }
+  }
+
+  return { ok: true, value: parsed };
+}
+
 const DEFAULT_ALLOWED_ORIGINS = [
   'https://strictai.pages.dev',
   'capacitor://localhost',
@@ -873,15 +942,14 @@ async function verifyFirebaseIdToken(token, expectedUid, env = {}, context = {})
   const sigBytes = decodeBase64UrlToBytes(parts[2]);
   if (!headerBytes || !payloadBytes || !sigBytes) return { valid: false };
 
-  let header;
-  let claims;
-  try {
-    const dec = new TextDecoder();
-    header = JSON.parse(dec.decode(headerBytes));
-    claims = JSON.parse(dec.decode(payloadBytes));
-  } catch {
+  const dec = new TextDecoder();
+  const headerParsed = safeParseJson(dec.decode(headerBytes), { maxDepth: 4, maxKeys: 32 });
+  const claimsParsed = safeParseJson(dec.decode(payloadBytes), { maxDepth: 8, maxKeys: 64 });
+  if (!headerParsed.ok || !claimsParsed.ok) {
     return { valid: false };
   }
+  const header = headerParsed.value;
+  const claims = claimsParsed.value;
 
   if (!header || header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
     return { valid: false };
@@ -898,11 +966,11 @@ async function verifyFirebaseIdToken(token, expectedUid, env = {}, context = {})
 
   let jwks = null;
   if (typeof env?.FIREBASE_JWKS_JSON === 'string' && env.FIREBASE_JWKS_JSON.trim()) {
-    try {
-      jwks = JSON.parse(env.FIREBASE_JWKS_JSON);
-    } catch {
+    const jwksParsed = safeParseJson(env.FIREBASE_JWKS_JSON, { maxDepth: 6, maxKeys: 120 });
+    if (!jwksParsed.ok) {
       return { valid: false };
     }
+    jwks = jwksParsed.value;
   } else if (projectId) {
     const fetchImpl = resolveFetch(env, context);
     if (!fetchImpl) return { valid: false };
@@ -2543,22 +2611,22 @@ export async function handleTutorRequest(request, env = {}, options = {}) {
     );
   }
 
-  let parsedBody;
-  try {
-    parsedBody = JSON.parse(rawText);
-  } catch {
+  const jsonResult = safeParseJson(rawText, { maxDepth: 10, maxKeys: 200 });
+  if (!jsonResult.ok) {
     return jsonResponse(
       {
         ok: false,
         blocked: true,
         echelon: 1,
         category: 'invalid_request',
-        reason: 'invalid_json'
+        reason: jsonResult.error,
+        error: jsonResult.error
       },
       400,
       corsOrigin
     );
   }
+  const parsedBody = jsonResult.value;
 
   if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
     return jsonResponse(
@@ -3110,22 +3178,22 @@ export async function handlePhotoTutorRequest(request, env = {}, options = {}) {
     );
   }
 
-  let parsedBody;
-  try {
-    parsedBody = JSON.parse(rawText);
-  } catch {
+  const jsonResult = safeParseJson(rawText, { maxDepth: 10, maxKeys: 200 });
+  if (!jsonResult.ok) {
     return jsonResponse(
       {
         ok: false,
         blocked: true,
         echelon: 1,
         category: 'invalid_request',
-        reason: 'invalid_json'
+        reason: jsonResult.error,
+        error: jsonResult.error
       },
       400,
       corsOrigin
     );
   }
+  const parsedBody = jsonResult.value;
 
   if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
     return jsonResponse(

@@ -507,7 +507,7 @@
         'дрова, жалюзі, граблі'
       ],
       correctIndex: 0,
-      explanation: 'Правильно: руслО (2-й), спинА (2-й) — стоп: перевірмо! спинА/спИна: норма спинА, фартУх (2-й), руслО (2-й). У варіанті Б: випАдок (2-й), каталОг (3-й).',
+      explanation: 'Правильно: руслО (2-й склад), спинА (2-й склад), фартУх (2-й склад). У варіанті Б: випАдок (2-й), каталОг (3-й).',
       microVerify: {
         question: 'Який склад наголошений у слові «каталог» за словником НМТ?',
         options: ['Третій (каталОг)', 'Перший (кАталог)', 'Другий (катАлог)'],
@@ -878,6 +878,1218 @@
     };
   }
 
+  var PREP_SUBJECT_CHOICES = [
+    { id: 'math', label: 'Математика', genitive: 'Математики' },
+    { id: 'ukrainian', label: 'Укр. мова', genitive: 'Української мови' },
+    { id: 'history', label: 'Історія', genitive: 'Історії України' },
+    { id: 'bio-phys', label: 'Біологія / Фізика', genitive: 'Біології та Фізики' },
+    { id: 'english', label: 'English', genitive: 'Англійської мови' }
+  ];
+
+  function getPrepSubjectMeta(subjectId) {
+    for (var i = 0; i < PREP_SUBJECT_CHOICES.length; i++) {
+      if (PREP_SUBJECT_CHOICES[i].id === subjectId) {
+        return PREP_SUBJECT_CHOICES[i];
+      }
+    }
+    return { id: subjectId || 'math', label: subjectId || 'Предмет', genitive: subjectId || 'Предмету' };
+  }
+
+  function pluralUk(n, one, few, many) {
+    var abs = Math.abs(Math.round(Number(n) || 0));
+    var mod10 = abs % 10;
+    var mod100 = abs % 100;
+    if (mod10 === 1 && mod100 !== 11) return one;
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+    return many;
+  }
+
+  function getLocalTodayIsoDate() {
+    var d = new Date();
+    var yyyy = d.getFullYear();
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return yyyy + '-' + mm + '-' + dd;
+  }
+
+  function filterErrorNotebookForActiveChild(state) {
+    var items = Array.isArray(state && state.errorNotebook) ? state.errorNotebook : [];
+    var childrenList = Array.isArray(state && state.children) ? state.children : [];
+    var primaryChildId = (childrenList[0] && childrenList[0].id) || 'child_1';
+    var activeChildId = (state && (state.selectedChildId || state.activeChildId)) || primaryChildId;
+    var isPrimary = activeChildId === primaryChildId;
+    return items.filter(function (item) {
+      if (!item || typeof item !== 'object') return false;
+      if (!item.childId) return isPrimary;
+      return item.childId === activeChildId;
+    });
+  }
+
+  function buildDailyPrepChecklist(prepPlan, errorNotebook) {
+    var plan = prepPlan && typeof prepPlan === 'object' ? prepPlan : {};
+    var subjects = Array.isArray(plan.subjects) && plan.subjects.length ? plan.subjects : ['math', 'ukrainian', 'history'];
+    var dailyMinutes = Math.max(10, Number(plan.dailyMinutes) || 20);
+    var errors = Array.isArray(errorNotebook) ? errorNotebook : [];
+    var activeErrorsCount = errors.filter(function (e) { return e && !e.mastered; }).length;
+    var activeSlice = subjects.slice(0, 3);
+    var perSubjMins = Math.max(5, Math.round(dailyMinutes / Math.max(1, activeSlice.length)));
+
+    var list = activeSlice.map(function (sid, idx) {
+      var meta = getPrepSubjectMeta(sid);
+      var errCount = Math.min(5, activeErrorsCount);
+      var suffix = idx === 0 && activeErrorsCount > 0
+        ? (' + ' + errCount + ' ' + pluralUk(errCount, 'задача', 'задачі', 'задач') + ' на помилки')
+        : '';
+      return {
+        id: 'prep_subj_' + sid,
+        subjectId: sid,
+        label: perSubjMins + ' хв: 1 тема з ' + meta.genitive + suffix
+      };
+    });
+
+    if (activeErrorsCount > 0) {
+      var drillCount = Math.min(5, activeErrorsCount);
+      list.push({
+        id: 'prep_errors_drill',
+        subjectId: activeSlice[0] || 'math',
+        label: '3 хв: закрити ' + drillCount + ' ' + pluralUk(drillCount, 'помилку', 'помилки', 'помилок') + ' у режимі 2/2'
+      });
+    } else {
+      list.push({
+        id: 'prep_mini_sprint',
+        subjectId: activeSlice[0] || 'math',
+        label: '5 хв: міні-спринт без виходу з вкладки'
+      });
+    }
+
+    return list;
+  }
+
+  function calcDaysUntilDate(dateStr) {
+    var parsed = Date.parse(String(dateStr || '2027-05-20') + 'T09:00:00');
+    if (isNaN(parsed)) return 0;
+    return Math.max(0, Math.ceil((parsed - Date.now()) / 86400000));
+  }
+
+  function ErrorNotebookSection(props) {
+    var state = props.state || {};
+    var store = props.store || {};
+    var items = filterErrorNotebookForActiveChild(state);
+    var activeItems = items.filter(function (item) { return item && !item.mastered; });
+    var masteredCount = items.length - activeItems.length;
+
+    var _drillOpen = useState(false);
+    var drillOpen = _drillOpen[0];
+    var setDrillOpen = _drillOpen[1];
+
+    var _drillQueue = useState([]);
+    var drillQueue = _drillQueue[0];
+    var setDrillQueue = _drillQueue[1];
+
+    var _selectedOpt = useState(null);
+    var selectedOpt = _selectedOpt[0];
+    var setSelectedOpt = _selectedOpt[1];
+
+    var _attemptFeedback = useState(null);
+    var attemptFeedback = _attemptFeedback[0];
+    var setAttemptFeedback = _attemptFeedback[1];
+
+    function startDrill() {
+      var queue = activeItems.map(function (it) { return it.id; });
+      setDrillQueue(queue);
+      setSelectedOpt(null);
+      setAttemptFeedback(null);
+      setDrillOpen(true);
+    }
+
+    var currentItem = null;
+    if (drillOpen && drillQueue.length > 0) {
+      var targetId = drillQueue[0];
+      for (var ii = 0; ii < items.length; ii++) {
+        if (items[ii] && items[ii].id === targetId) {
+          currentItem = items[ii];
+          break;
+        }
+      }
+    }
+
+    function handleSelectDrillOption(oIdx) {
+      if (!currentItem || attemptFeedback) return;
+      var isCorrect = oIdx === currentItem.correctIndex;
+      setSelectedOpt(oIdx);
+      var res = null;
+      if (store && typeof store.recordErrorDrillAttempt === 'function') {
+        res = store.recordErrorDrillAttempt(currentItem.id, isCorrect);
+      }
+      var nextStreak = res && typeof res.consecutiveCorrect === 'number'
+        ? res.consecutiveCorrect
+        : (isCorrect ? (Number(currentItem.consecutiveCorrect) || 0) + 1 : 0);
+      var nextMastered = res ? Boolean(res.mastered) : nextStreak >= 2;
+      setAttemptFeedback({
+        isCorrect: isCorrect,
+        streak: nextStreak,
+        mastered: nextMastered
+      });
+    }
+
+    function handleNextDrillStep() {
+      if (!currentItem) {
+        setDrillOpen(false);
+        return;
+      }
+      var rest = drillQueue.slice(1);
+      if (attemptFeedback && !attemptFeedback.mastered) {
+        rest.push(currentItem.id);
+      }
+      setDrillQueue(rest);
+      setSelectedOpt(null);
+      setAttemptFeedback(null);
+    }
+
+    var previewList = activeItems.concat(items.filter(function (it) { return it && it.mastered; })).slice(0, 4);
+
+    return h(
+      'div',
+      { id: 'sa-error-notebook-card', className: 'sa-card sa-card-pad sa-stack' },
+      h(
+        'div',
+        { className: 'sa-row-between', style: { gap: '8px', flexWrap: 'wrap' } },
+        h(
+          'div',
+          { className: 'sa-row', style: { gap: '8px' } },
+          renderIcon('bug', 16),
+          h('h3', { className: 'sa-card-title' }, 'Робота над помилками')
+        ),
+        items.length === 0
+          ? h('span', { className: 'sa-badge' }, '0 активних')
+          : (activeItems.length === 0
+              ? h('span', { className: 'sa-badge sa-badge-ok' }, 'Закрито! (' + masteredCount + ')')
+              : h('span', { className: 'sa-badge sa-badge-warn' }, activeItems.length + ' ' + pluralUk(activeItems.length, 'активна', 'активні', 'активних')))
+      ),
+      items.length === 0
+        ? h(
+            'p',
+            { className: 'sa-muted' },
+            'Поки що помилок немає. Кожна помилка з тесту автоматично збережеться сюди для закріплення до серії 2/2.'
+          )
+        : h(
+            'div',
+            { className: 'sa-stack-sm' },
+            previewList.map(function (errItem) {
+              var streak = Math.max(0, Number(errItem.consecutiveCorrect) || 0);
+              var isMastered = Boolean(errItem.mastered) || streak >= 2;
+              var pillClass = isMastered
+                ? 'sa-badge sa-badge-ok'
+                : (streak === 1 ? 'sa-badge sa-badge-ink' : 'sa-badge sa-badge-warn');
+              var pillText = isMastered ? 'Закрито!' : (streak + '/2');
+              return h(
+                'div',
+                { key: errItem.id, className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm' },
+                h(
+                  'div',
+                  { className: 'sa-row-between', style: { gap: '8px' } },
+                  h('span', { className: 'sa-badge' }, findSubjectLabel('school', errItem.subjectId)),
+                  h('span', { className: pillClass }, pillText)
+                ),
+                h('div', { style: { fontWeight: 600, fontSize: '13px' } }, errItem.topicTitle),
+                h('div', { className: 'sa-muted sa-error-prompt-snippet' }, errItem.promptText)
+              );
+            })
+          ),
+      h(
+        'button',
+        {
+          id: 'sa-error-drill-btn',
+          type: 'button',
+          className: 'sa-btn ' + (activeItems.length > 0 ? 'sa-btn-primary' : 'sa-btn-secondary') + ' sa-btn-sm',
+          style: { width: '100%' },
+          disabled: activeItems.length === 0,
+          onClick: startDrill
+        },
+        renderIcon(activeItems.length > 0 ? 'play' : 'checkCircle', 14),
+        h('span', null, activeItems.length > 0 ? 'Тренувати помилки (3 хв)' : 'Усі помилки закрито')
+      ),
+      renderModal(
+        {
+          open: drillOpen,
+          onClose: function () { setDrillOpen(false); },
+          title: 'Робота над помилками · 2x закріплення'
+        },
+        h(
+          'div',
+          { id: 'sa-error-drill-panel', className: 'sa-stack' },
+          !currentItem
+            ? h(
+                'div',
+                { className: 'sa-stack' },
+                h(
+                  'div',
+                  { className: 'sa-banner is-ok' },
+                  renderIcon('checkCircle', 18),
+                  h('div', null, 'Усі помилки закрито! Кожне правило підтверджено двічі поспіль (2/2).')
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'sa-btn sa-btn-primary',
+                    style: { width: '100%' },
+                    onClick: function () { setDrillOpen(false); }
+                  },
+                  'Готово'
+                )
+              )
+            : h(
+                'div',
+                { className: 'sa-stack' },
+                h(
+                  'div',
+                  { className: 'sa-row-between', style: { gap: '8px', flexWrap: 'wrap' } },
+                  h('span', { className: 'sa-badge' }, findSubjectLabel('school', currentItem.subjectId) + ' · ' + currentItem.topicTitle),
+                  h(
+                    'span',
+                    {
+                      className: 'sa-badge ' + (
+                        (attemptFeedback ? attemptFeedback.mastered : currentItem.mastered)
+                          ? 'sa-badge-ok'
+                          : ((attemptFeedback ? attemptFeedback.streak : currentItem.consecutiveCorrect) === 1 ? 'sa-badge-ink' : 'sa-badge-warn')
+                      )
+                    },
+                    (attemptFeedback ? attemptFeedback.mastered : currentItem.mastered)
+                      ? 'Закрито!'
+                      : ('Серія: ' + (attemptFeedback ? attemptFeedback.streak : (currentItem.consecutiveCorrect || 0)) + '/2')
+                  )
+                ),
+                h('div', { style: { fontWeight: 600, fontSize: '14px', lineHeight: 1.45 } }, currentItem.promptText),
+                h(
+                  'div',
+                  { className: 'sa-stack-sm' },
+                  (currentItem.options || []).map(function (opt, oIdx) {
+                    var cls = 'sa-option-btn';
+                    if (attemptFeedback) {
+                      if (oIdx === currentItem.correctIndex) cls += ' is-correct';
+                      else if (oIdx === selectedOpt) cls += ' is-wrong';
+                    }
+                    return h(
+                      'button',
+                      {
+                        key: oIdx,
+                        type: 'button',
+                        className: cls,
+                        disabled: Boolean(attemptFeedback),
+                        onClick: function () { handleSelectDrillOption(oIdx); }
+                      },
+                      h('span', { className: 'sa-option-key' }, OPTION_KEYS[oIdx] || String(oIdx + 1)),
+                      h('span', null, opt)
+                    );
+                  })
+                ),
+                attemptFeedback
+                  ? h(
+                      'div',
+                      { className: 'sa-stack-sm' },
+                      h(
+                        'div',
+                        { className: 'sa-banner ' + (attemptFeedback.isCorrect ? 'is-ok' : 'is-warn') },
+                        renderIcon(attemptFeedback.isCorrect ? 'checkCircle' : 'alertCircle', 16),
+                        h(
+                          'div',
+                          { style: { fontSize: '12.5px' } },
+                          (attemptFeedback.mastered
+                            ? 'Закрито! '
+                            : (attemptFeedback.isCorrect ? 'Правильно (1/2). ' : 'Помилка — серія скинута (0/2). ')) +
+                            (currentItem.explanation || '')
+                        )
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'sa-btn sa-btn-primary',
+                          style: { width: '100%' },
+                          onClick: handleNextDrillStep
+                        },
+                        h('span', null, drillQueue.length <= 1 && attemptFeedback.mastered ? 'Завершити' : 'Наступне завдання'),
+                        renderIcon('arrowRight', 15)
+                      )
+                    )
+                  : null
+              )
+        )
+      )
+    );
+  }
+
+  function PersonalPrepPlanCard(props) {
+    var state = props.state || {};
+    var store = props.store || {};
+    var prepPlan = state.prepPlan || {
+      targetScore: 175,
+      examDate: '2027-05-20',
+      subjects: ['math', 'ukrainian', 'history'],
+      dailyMinutes: 20,
+      completedChecklistIds: []
+    };
+    var targetScore = Math.max(150, Math.min(200, Number(prepPlan.targetScore) || 175));
+    var dailyMinutes = Number(prepPlan.dailyMinutes) || 20;
+    var examDate = prepPlan.examDate || '2027-05-20';
+    var activeSubjects = Array.isArray(prepPlan.subjects) && prepPlan.subjects.length ? prepPlan.subjects : ['math', 'ukrainian', 'history'];
+    var completedIds = Array.isArray(prepPlan.completedChecklistIds) ? prepPlan.completedChecklistIds : [];
+    var todayIsoDate = getLocalTodayIsoDate();
+    var isPastExamDate = /^\d{4}-\d{2}-\d{2}$/.test(examDate) && examDate < todayIsoDate;
+    var daysLeft = calcDaysUntilDate(examDate);
+    var childErrors = filterErrorNotebookForActiveChild(state);
+
+    var checklist = useMemo(function () {
+      return buildDailyPrepChecklist(prepPlan, childErrors);
+    }, [prepPlan.subjects, prepPlan.dailyMinutes, childErrors]);
+
+    var doneCount = checklist.filter(function (item) {
+      return completedIds.indexOf(item.id) !== -1;
+    }).length;
+    var pacePct = checklist.length ? Math.round((doneCount / checklist.length) * 100) : 0;
+
+    function updatePlan(patch) {
+      if (store && typeof store.updatePrepPlan === 'function') {
+        store.updatePrepPlan(patch);
+      }
+    }
+
+    function toggleSubject(sid) {
+      var exists = activeSubjects.indexOf(sid) !== -1;
+      if (exists && activeSubjects.length <= 1) {
+        return;
+      }
+      var next = exists
+        ? activeSubjects.filter(function (id) { return id !== sid; })
+        : activeSubjects.concat([sid]).slice(0, 5);
+      updatePlan({ subjects: next });
+    }
+
+    return h(
+      'div',
+      { id: 'sa-prep-plan-card', className: 'sa-card sa-card-pad sa-stack' },
+      h(
+        'div',
+        { className: 'sa-row-between', style: { gap: '8px', flexWrap: 'wrap' } },
+        h(
+          'div',
+          { className: 'sa-row', style: { gap: '8px' } },
+          renderIcon('target', 16),
+          h('h3', { className: 'sa-card-title' }, 'Персональний план до НМТ')
+        ),
+        h(
+          'span',
+          { className: 'sa-badge sa-badge-ink' },
+          renderIcon('clock', 12),
+          h('span', null, 'До НМТ: ' + daysLeft + ' дн.')
+        )
+      ),
+
+      /* Target Score 150-200 + Exam Date */
+      h(
+        'div',
+        { className: 'sa-stack-sm' },
+        h(
+          'div',
+          { className: 'sa-row-between' },
+          h('span', { className: 'sa-label' }, 'ЦІЛЬОВИЙ БАЛ НМТ'),
+          h('span', { className: 'sa-mono', style: { fontSize: '12.5px', fontWeight: 700 } }, targetScore + ' / 200')
+        ),
+        h('input', {
+          type: 'range',
+          min: 150,
+          max: 200,
+          step: 1,
+          'aria-label': 'Цільовий бал НМТ',
+          className: 'sa-prep-range',
+          value: targetScore,
+          onChange: function (e) { updatePlan({ targetScore: Number(e.target.value) }); }
+        })
+      ),
+
+      h(
+        'div',
+        { className: 'sa-grid-2' },
+        h(
+          'div',
+          { className: 'sa-stack-sm', style: { gap: '4px' } },
+          h('span', { className: 'sa-label' }, 'ТЕМП (ХВ/ДЕНЬ)'),
+          h(
+            'div',
+            { className: 'sa-segmented', style: { width: '100%' } },
+            [15, 20, 30].map(function (mins) {
+              return h(
+                'button',
+                {
+                  key: String(mins),
+                  type: 'button',
+                  className: dailyMinutes === mins ? 'is-active' : '',
+                  style: { flex: '1 1 0', padding: '0 4px', fontSize: '11.5px' },
+                  onClick: function () { updatePlan({ dailyMinutes: mins }); }
+                },
+                mins + ' хв'
+              );
+            })
+          )
+        ),
+        h(
+          'div',
+          { className: 'sa-stack-sm', style: { gap: '4px' } },
+          h('span', { className: 'sa-label' }, 'ДАТА НМТ'),
+          h('input', {
+            type: 'date',
+            min: todayIsoDate,
+            className: 'sa-input sa-mono',
+            style: { minHeight: '36px', fontSize: '12px', padding: '4px 8px' },
+            'aria-label': 'Дата іспиту НМТ',
+            value: examDate,
+            onChange: function (e) {
+              if (e.target && e.target.value) {
+                updatePlan({ examDate: e.target.value });
+              }
+            }
+          })
+        )
+      ),
+
+      isPastExamDate
+        ? h(
+            'div',
+            { className: 'sa-banner is-warn' },
+            renderIcon('alertCircle', 15),
+            h('span', { style: { fontSize: '12px' } }, 'Обрана дата НМТ уже минула — оновіть дату для точного розрахунку темпу.')
+          )
+        : null,
+
+      /* Active Subjects Selector */
+      h(
+        'div',
+        { className: 'sa-chip-scroll' },
+        PREP_SUBJECT_CHOICES.map(function (subj) {
+          var isAct = activeSubjects.indexOf(subj.id) !== -1;
+          return h(
+            'button',
+            {
+              key: subj.id,
+              type: 'button',
+              className: 'sa-chip' + (isAct ? ' is-active' : ''),
+              onClick: function () { toggleSubject(subj.id); }
+            },
+            subj.label
+          );
+        })
+      ),
+
+      /* Dynamic Daily Checklist */
+      h(
+        'div',
+        { className: 'sa-stack-sm' },
+        checklist.map(function (item) {
+          var checked = completedIds.indexOf(item.id) !== -1;
+          return h(
+            'button',
+            {
+              key: item.id,
+              type: 'button',
+              className: 'sa-option-btn sa-prep-check-btn' + (checked ? ' is-correct' : ''),
+              onClick: function () {
+                if (store && typeof store.togglePrepChecklistItem === 'function') {
+                  store.togglePrepChecklistItem(item.id);
+                }
+              }
+            },
+            h('span', { className: 'sa-option-key' }, renderIcon(checked ? 'check' : 'clock', 13)),
+            h(
+              'span',
+              {
+                style: {
+                  textDecoration: checked ? 'line-through' : 'none',
+                  opacity: checked ? 0.72 : 1
+                }
+              },
+              item.label
+            )
+          );
+        })
+      ),
+
+      /* Completion Pace Bar */
+      h(
+        'div',
+        { className: 'sa-stack-sm', style: { gap: '6px' } },
+        h(
+          'div',
+          { className: 'sa-row-between' },
+          h('span', { className: 'sa-muted' }, 'Темп на сьогодні'),
+          h('span', { className: 'sa-mono', style: { fontSize: '12px', fontWeight: 600 } }, doneCount + ' / ' + checklist.length + ' (' + pacePct + '%)')
+        ),
+        h(
+          'div',
+          { className: 'sa-progress-track' },
+          h('div', {
+            className: 'sa-progress-fill ' + (pacePct === 100 ? 'is-ok' : ''),
+            style: { width: Math.max(4, pacePct) + '%' }
+          })
+        )
+      )
+    );
+  }
+
+  /* ------------------------------------------------------------------------
+     60-Second Blitz Sprint (Rapid-Fire MCQ + Combo Multiplier + Modal)
+     ------------------------------------------------------------------------ */
+
+  var BLITZ_DURATION_SEC = 60;
+
+  var BLITZ_SUBJECT_LABELS = {
+    math: 'Математика',
+    ukrainian: 'Українська мова',
+    history: 'Історія України',
+    english: 'English'
+  };
+
+  var BLITZ_EXTRA_POOL = [
+    {
+      id: 'blz_math_1',
+      subjectId: 'math',
+      prompt: 'Розв\'яжіть рівняння log_2(x) = 5.',
+      options: ['x = 10', 'x = 25', 'x = 32', 'x = 64'],
+      correctIndex: 2
+    },
+    {
+      id: 'blz_math_2',
+      subjectId: 'math',
+      prompt: 'Чому дорівнює похідна функції f(x) = 3x^2 - 4x + 7 у точці x = 2?',
+      options: ['8', '10', '6', '12'],
+      correctIndex: 0
+    },
+    {
+      id: 'blz_math_3',
+      subjectId: 'math',
+      prompt: 'Знайдіть площу прямокутного трикутника з катетами 5 см і 12 см.',
+      options: ['60 см^2', '30 см^2', '17 см^2', '34 см^2'],
+      correctIndex: 1
+    },
+    {
+      id: 'blz_math_4',
+      subjectId: 'math',
+      prompt: 'Обчисліть значення виразу sin(30 deg) + cos(60 deg).',
+      options: ['0.5', '1.5', '1', '0'],
+      correctIndex: 2
+    },
+    {
+      id: 'blz_uk_1',
+      subjectId: 'ukrainian',
+      prompt: 'У якому слові наголос падає на ПЕРШИЙ склад?',
+      options: ['спина', 'русло', 'олень', 'квартал'],
+      correctIndex: 2
+    },
+    {
+      id: 'blz_uk_2',
+      subjectId: 'ukrainian',
+      prompt: 'Яке слово написано БЕЗ орфографічної помилки?',
+      options: ['пів-України', 'пів\'яблука', 'пів літра', 'напів-сонний'],
+      correctIndex: 2
+    },
+    {
+      id: 'blz_uk_3',
+      subjectId: 'ukrainian',
+      prompt: 'Яке слово є синонімом до фразеологізму «бити байдики»?',
+      options: ['працювати', 'ледарювати', 'співати', 'поспішати'],
+      correctIndex: 1
+    },
+    {
+      id: 'blz_uk_4',
+      subjectId: 'ukrainian',
+      prompt: 'Укажіть рядок, де в усіх словах пишеться префікс с-.',
+      options: ['..хилити, ..казати, ..фотографувати', '..робити, ..терти, ..палити', '..питати, ..клеїти, ..чистити', '..шити, ..чепити, ..кинути'],
+      correctIndex: 0
+    },
+    {
+      id: 'blz_hist_1',
+      subjectId: 'history',
+      prompt: 'У якому році відбулася Переяславська рада?',
+      options: ['1648 р.', '1651 р.', '1654 р.', '1659 р.'],
+      correctIndex: 2
+    },
+    {
+      id: 'blz_hist_2',
+      subjectId: 'history',
+      prompt: 'Хто очолив Українську Центральну Раду у березні 1917 року?',
+      options: ['Володимир Винниченко', 'Михайло Грушевський', 'Симон Петлюра', 'Павло Скоропадський'],
+      correctIndex: 1
+    },
+    {
+      id: 'blz_hist_3',
+      subjectId: 'history',
+      prompt: 'Яким Універсалом УЦР було проголошено незалежність УНР?',
+      options: ['I Універсалом', 'II Універсалом', 'III Універсалом', 'IV Універсалом'],
+      correctIndex: 3
+    },
+    {
+      id: 'blz_hist_4',
+      subjectId: 'history',
+      prompt: 'Коли Верховна Рада ухвалила Конституцію незалежної України?',
+      options: ['24 серпня 1991 р.', '1 грудня 1991 р.', '28 червня 1996 р.', '2 вересня 1996 р.'],
+      correctIndex: 2
+    },
+    {
+      id: 'blz_en_1',
+      subjectId: 'english',
+      prompt: 'Choose the correct option: If I ____ enough time yesterday, I would have called you.',
+      options: ['have', 'had', 'had had', 'would have'],
+      correctIndex: 2
+    },
+    {
+      id: 'blz_en_2',
+      subjectId: 'english',
+      prompt: 'Choose the right preposition: She is keen ____ solving geometry puzzles.',
+      options: ['in', 'on', 'at', 'with'],
+      correctIndex: 1
+    },
+    {
+      id: 'blz_en_3',
+      subjectId: 'english',
+      prompt: 'Complete the sentence: Hardly ____ the exam started when the bell rang.',
+      options: ['had', 'has', 'did', 'was'],
+      correctIndex: 0
+    },
+    {
+      id: 'blz_en_4',
+      subjectId: 'english',
+      prompt: 'Select the accurate collocation: It is vital to ____ attention to edge cases.',
+      options: ['make', 'give', 'pay', 'do'],
+      correctIndex: 2
+    }
+  ];
+
+  function shuffleArray(list) {
+    var arr = list.slice();
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function buildBlitzDeck() {
+    var SC = getCurriculum();
+    var rawPool = [];
+    if (Array.isArray(SC.NMT_QUESTIONS)) {
+      rawPool = rawPool.concat(SC.NMT_QUESTIONS);
+    }
+    rawPool = rawPool.concat(FALLBACK_QUESTIONS).concat(BLITZ_EXTRA_POOL);
+
+    var allowed = ['math', 'ukrainian', 'history', 'english'];
+    var buckets = { math: [], ukrainian: [], history: [], english: [] };
+    var seen = {};
+
+    for (var i = 0; i < rawPool.length; i++) {
+      var q = rawPool[i];
+      if (!q || q.tableData || q.canvasData || q.passage) continue;
+      var sid = q.subjectId || q.subject || '';
+      if (allowed.indexOf(sid) === -1) continue;
+      var opts = Array.isArray(q.options) ? q.options : [];
+      if (opts.length < 4) continue;
+      var stem = String(q.questionText || q.prompt || q.question || '').trim();
+      if (!stem || stem.length > 180) continue;
+      var qid = String(q.id || ('blz_' + i));
+      if (seen[qid]) continue;
+      seen[qid] = true;
+      var cIdx = typeof q.correctIndex === 'number' ? q.correctIndex : 0;
+      if (cIdx < 0 || cIdx > 3) cIdx = 0;
+      buckets[sid].push({
+        id: qid,
+        subjectId: sid,
+        prompt: stem,
+        options: opts.slice(0, 4),
+        correctIndex: cIdx
+      });
+    }
+
+    for (var b = 0; b < allowed.length; b++) {
+      buckets[allowed[b]] = shuffleArray(buckets[allowed[b]]);
+    }
+
+    var interleaved = [];
+    var round = 0;
+    var added = true;
+    while (added && round < 20) {
+      added = false;
+      for (var s = 0; s < allowed.length; s++) {
+        var bucket = buckets[allowed[s]];
+        if (round < bucket.length) {
+          interleaved.push(bucket[round]);
+          added = true;
+        }
+      }
+      round += 1;
+    }
+
+    if (!interleaved.length) {
+      return BLITZ_EXTRA_POOL.slice();
+    }
+    return interleaved;
+  }
+
+  function BlitzSprintCtaCard(props) {
+    var p = props || {};
+    var state = p.state || {};
+    var blitzStats = state.blitzStats || { bestScore: 0, bestCombo: 0, totalRuns: 0, lastXp: 0 };
+    var hasRuns = Number(blitzStats.totalRuns || 0) > 0;
+
+    return h(
+      'div',
+      { className: 'sa-card sa-card-pad sa-stack-sm sa-blitz-cta-card' },
+      h(
+        'div',
+        { className: 'sa-row-between' },
+        h(
+          'div',
+          { className: 'sa-row' },
+          renderIcon('timer', 16),
+          h('h3', { className: 'sa-card-title' }, 'Швидкий мікс НМТ (4 предмети)')
+        ),
+        hasRuns
+          ? h('span', { className: 'sa-badge sa-badge-ok' }, 'Рекорд: ' + blitzStats.bestScore)
+          : h('span', { className: 'sa-badge' }, 'до +150 XP')
+      ),
+      h(
+        'p',
+        { className: 'sa-muted' },
+        hasRuns
+          ? ('Найкраща серія: x' + (blitzStats.bestCombo >= 6 ? 3 : (blitzStats.bestCombo >= 3 ? 2 : 1)) + ' (' + blitzStats.bestCombo + ' поспіль) · Спроб: ' + blitzStats.totalRuns)
+          : 'Математика, Українська, Історія та English за 60 секунд із комбо-множником x2 та x3.'
+      ),
+      h(
+        'button',
+        {
+          id: 'sa-blitz-start-btn',
+          type: 'button',
+          className: 'sa-btn sa-btn-primary',
+          style: { width: '100%' },
+          onClick: p.onStart
+        },
+        renderIcon('play', 16),
+        h('span', null, '60-секундний Бліц-спринт')
+      )
+    );
+  }
+
+  function BlitzSprintModal(props) {
+    var p = props || {};
+    var open = Boolean(p.open);
+    var onClose = typeof p.onClose === 'function' ? p.onClose : function () {};
+    var state = p.state || {};
+    var store = p.store || {};
+
+    var _phase = useState('active');
+    var phase = _phase[0];
+    var setPhase = _phase[1];
+
+    var _timeLeft = useState(BLITZ_DURATION_SEC);
+    var timeLeft = _timeLeft[0];
+    var setTimeLeft = _timeLeft[1];
+
+    var _deck = useState(function () { return buildBlitzDeck(); });
+    var deck = _deck[0];
+    var setDeck = _deck[1];
+
+    var _idx = useState(0);
+    var qIndex = _idx[0];
+    var setQIndex = _idx[1];
+
+    var _score = useState(0);
+    var score = _score[0];
+    var setScore = _score[1];
+
+    var _streak = useState(0);
+    var streak = _streak[0];
+    var setStreak = _streak[1];
+
+    var _maxCombo = useState(0);
+    var maxCombo = _maxCombo[0];
+    var setMaxCombo = _maxCombo[1];
+
+    var _correct = useState(0);
+    var correctCount = _correct[0];
+    var setCorrectCount = _correct[1];
+
+    var _answered = useState(0);
+    var totalAnswered = _answered[0];
+    var setTotalAnswered = _answered[1];
+
+    var _feedback = useState(null);
+    var feedback = _feedback[0];
+    var setFeedback = _feedback[1];
+
+    var _lastXp = useState(0);
+    var awardedXp = _lastXp[0];
+    var setAwardedXp = _lastXp[1];
+
+    var intervalRef = useRef(null);
+    var feedbackTimerRef = useRef(null);
+    var completedRef = useRef(false);
+    var statsRef = useRef({
+      score: 0,
+      streak: 0,
+      maxCombo: 0,
+      correctCount: 0,
+      totalAnswered: 0
+    });
+
+    function clearTimers() {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      if (feedbackTimerRef.current) {
+        clearTimeout(feedbackTimerRef.current);
+        feedbackTimerRef.current = null;
+      }
+    }
+
+    function startNewRun() {
+      clearTimers();
+      completedRef.current = false;
+      statsRef.current = {
+        score: 0,
+        streak: 0,
+        maxCombo: 0,
+        correctCount: 0,
+        totalAnswered: 0
+      };
+      setDeck(buildBlitzDeck());
+      setQIndex(0);
+      setTimeLeft(BLITZ_DURATION_SEC);
+      setScore(0);
+      setStreak(0);
+      setMaxCombo(0);
+      setCorrectCount(0);
+      setTotalAnswered(0);
+      setFeedback(null);
+      setAwardedXp(0);
+      setPhase('active');
+    }
+
+    function finishBlitzRun() {
+      if (completedRef.current) return;
+      completedRef.current = true;
+      clearTimers();
+      var snap = statsRef.current;
+      var computedXp = Math.min(150, snap.correctCount * 10 + Math.min(30, snap.maxCombo * 3));
+      if (store && typeof store.completeBlitzSprint === 'function') {
+        var res = store.completeBlitzSprint({
+          correctCount: snap.correctCount,
+          totalAnswered: snap.totalAnswered,
+          maxCombo: snap.maxCombo,
+          score: snap.score,
+          xpEarned: computedXp
+        });
+        if (res && typeof res.xpEarned === 'number') {
+          computedXp = res.xpEarned;
+        }
+      }
+      setAwardedXp(computedXp);
+      setFeedback(null);
+      setPhase('summary');
+    }
+
+    useEffect(function () {
+      if (open) {
+        startNewRun();
+      } else {
+        clearTimers();
+      }
+      return function () {
+        clearTimers();
+      };
+    }, [open]);
+
+    useEffect(function () {
+      if (!open || phase !== 'active') {
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
+        return undefined;
+      }
+      intervalRef.current = setInterval(function () {
+        setTimeLeft(function (prev) {
+          if (prev <= 1) return 0;
+          return prev - 1;
+        });
+      }, 1000);
+      return function () {
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
+      };
+    }, [open, phase]);
+
+    useEffect(function () {
+      if (open && phase === 'active' && timeLeft <= 0) {
+        finishBlitzRun();
+      }
+    }, [open, phase, timeLeft]);
+
+    useEffect(function () {
+      if (!open) return undefined;
+      function onKeyDown(e) {
+        if (e && e.key === 'Escape') {
+          clearTimers();
+          onClose();
+        }
+      }
+      document.addEventListener('keydown', onKeyDown);
+      return function () {
+        document.removeEventListener('keydown', onKeyDown);
+      };
+    }, [open]);
+
+    if (!open) return null;
+
+    function handleCloseModal() {
+      clearTimers();
+      onClose();
+    }
+
+    function handlePickOption(optIdx) {
+      if (phase !== 'active' || feedback || completedRef.current) return;
+      var activePool = deck && deck.length ? deck : BLITZ_EXTRA_POOL;
+      var currentQ = activePool[qIndex % activePool.length];
+      var isCorrect = optIdx === currentQ.correctIndex;
+      var nextTotal = statsRef.current.totalAnswered + 1;
+      var nextCorrect = statsRef.current.correctCount + (isCorrect ? 1 : 0);
+      var nextStreak = isCorrect ? statsRef.current.streak + 1 : 0;
+      var mult = nextStreak >= 6 ? 3 : (nextStreak >= 3 ? 2 : 1);
+      var points = isCorrect ? 10 * mult : 0;
+      var nextMaxCombo = Math.max(statsRef.current.maxCombo, nextStreak);
+      var nextScore = statsRef.current.score + points;
+
+      statsRef.current = {
+        score: nextScore,
+        streak: nextStreak,
+        maxCombo: nextMaxCombo,
+        correctCount: nextCorrect,
+        totalAnswered: nextTotal
+      };
+
+      setTotalAnswered(nextTotal);
+      setCorrectCount(nextCorrect);
+      setStreak(nextStreak);
+      setMaxCombo(nextMaxCombo);
+      setScore(nextScore);
+      setFeedback({
+        pickedIndex: optIdx,
+        correctIndex: currentQ.correctIndex,
+        isCorrect: isCorrect
+      });
+
+      feedbackTimerRef.current = setTimeout(function () {
+        feedbackTimerRef.current = null;
+        setFeedback(null);
+        if (!completedRef.current) {
+          setQIndex(function (prevIdx) { return prevIdx + 1; });
+        }
+      }, 300);
+    }
+
+    var activePool = deck && deck.length ? deck : BLITZ_EXTRA_POOL;
+    var currentQ = activePool[qIndex % activePool.length];
+    var subjectLabel = BLITZ_SUBJECT_LABELS[currentQ.subjectId] || 'НМТ Мікс';
+    var comboMultiplier = streak >= 6 ? 3 : (streak >= 3 ? 2 : 1);
+    var comboBadgeClass = 'sa-blitz-combo-badge' + (comboMultiplier === 3 ? ' is-x3' : (comboMultiplier === 2 ? ' is-x2' : ''));
+    var timePct = Math.max(0, Math.min(100, Math.round((timeLeft / BLITZ_DURATION_SEC) * 100)));
+    var barTone = timeLeft <= 10 ? 'is-danger' : (timeLeft <= 20 ? 'is-warn' : 'is-ok');
+    var blitzStats = state.blitzStats || { bestScore: score, bestCombo: maxCombo };
+    var maxComboMult = maxCombo >= 6 ? 3 : (maxCombo >= 3 ? 2 : 1);
+
+    return h(
+      'div',
+      {
+        id: 'sa-blitz-modal',
+        className: 'sa-sheet-backdrop is-center',
+        role: 'dialog',
+        'aria-modal': 'true',
+        'aria-label': '60-секундний Бліц-спринт',
+        onClick: function (e) {
+          if (e && e.target === e.currentTarget) {
+            handleCloseModal();
+          }
+        }
+      },
+      h(
+        'div',
+        { className: 'sa-modal-panel sa-stack' },
+        h(
+          'div',
+          { className: 'sa-row-between' },
+          h(
+            'div',
+            { className: 'sa-row' },
+            renderIcon('timer', 18),
+            h('h3', { className: 'sa-section-title' }, '60-секундний Бліц-спринт')
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'sa-icon-btn',
+              'aria-label': 'Закрити бліц',
+              onClick: handleCloseModal
+            },
+            renderIcon('x', 16)
+          )
+        ),
+
+        phase === 'active'
+          ? h(
+              'div',
+              { className: 'sa-stack' },
+              h(
+                'div',
+                { className: 'sa-row-between' },
+                h(
+                  'div',
+                  { className: 'sa-row', style: { gap: '6px' } },
+                  h('span', { className: 'sa-badge sa-badge-ink' }, 'Рахунок: ' + score),
+                  h('span', { className: 'sa-badge' }, 'Серія: ' + streak),
+                  h('span', { className: comboBadgeClass }, 'x' + comboMultiplier)
+                ),
+                h(
+                  'span',
+                  {
+                    className: 'sa-mono',
+                    style: {
+                      fontSize: '14px',
+                      fontWeight: 700,
+                      color: timeLeft <= 10 ? 'var(--status-danger)' : 'var(--ink-primary)'
+                    }
+                  },
+                  timeLeft + ' с'
+                )
+              ),
+              h(
+                'div',
+                { className: 'sa-progress-track' },
+                h('div', {
+                  className: 'sa-progress-fill ' + barTone,
+                  style: { width: timePct + '%' }
+                })
+              ),
+              h(
+                'div',
+                { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm' },
+                h(
+                  'div',
+                  { className: 'sa-row-between' },
+                  h('span', { className: 'sa-badge' }, subjectLabel),
+                  h('span', { className: 'sa-mono', style: { fontSize: '11px', color: 'var(--ink-muted)' } }, 'Питання #' + (qIndex + 1))
+                ),
+                h('div', { className: 'sa-card-title', style: { fontSize: '14px', lineHeight: 1.4 } }, currentQ.prompt)
+              ),
+              h(
+                'div',
+                { className: 'sa-stack-sm' },
+                currentQ.options.map(function (optText, optIdx) {
+                  var btnClass = 'sa-option-btn';
+                  if (feedback) {
+                    if (optIdx === feedback.correctIndex) {
+                      btnClass += ' is-correct' + (feedback.isCorrect && optIdx === feedback.pickedIndex ? ' sa-blitz-pulse-ok' : '');
+                    } else if (optIdx === feedback.pickedIndex && !feedback.isCorrect) {
+                      btnClass += ' is-wrong sa-blitz-pulse-wrong';
+                    }
+                  }
+                  return h(
+                    'button',
+                    {
+                      key: currentQ.id + '_opt_' + optIdx,
+                      type: 'button',
+                      className: btnClass,
+                      disabled: Boolean(feedback),
+                      onClick: function () { handlePickOption(optIdx); }
+                    },
+                    h('span', { className: 'sa-option-key' }, OPTION_KEYS[optIdx] || String(optIdx + 1)),
+                    h('span', null, optText)
+                  );
+                })
+              )
+            )
+          : h(
+              'div',
+              { className: 'sa-stack' },
+              h(
+                'div',
+                { className: 'sa-banner is-ok' },
+                renderIcon('checkCircle', 18),
+                h(
+                  'div',
+                  { className: 'sa-stack-sm', style: { gap: '2px' } },
+                  h('strong', { style: { fontSize: '14px' } }, 'Спринт завершено: +' + awardedXp + ' XP'),
+                  h('span', { className: 'sa-muted', style: { color: 'inherit' } }, 'Результат додано до вашого профілю')
+                )
+              ),
+              h(
+                'div',
+                { className: 'sa-grid-3' },
+                h(
+                  'div',
+                  { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '2px' } },
+                  h('span', { className: 'sa-label' }, 'ОЧКИ'),
+                  h('span', { className: 'sa-kpi-md' }, String(score))
+                ),
+                h(
+                  'div',
+                  { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '2px' } },
+                  h('span', { className: 'sa-label' }, 'ТОЧНІСТЬ'),
+                  h('span', { className: 'sa-kpi-md' }, correctCount + '/' + totalAnswered)
+                ),
+                h(
+                  'div',
+                  { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '2px' } },
+                  h('span', { className: 'sa-label' }, 'МАКС КОМБО'),
+                  h('span', { className: 'sa-kpi-md' }, 'x' + maxComboMult + ' (' + maxCombo + ')')
+                )
+              ),
+              h(
+                'div',
+                { className: 'sa-row-between', style: { fontSize: '12px', color: 'var(--ink-secondary)' } },
+                h('span', null, 'Особистий рекорд: ' + Math.max(score, Number(blitzStats.bestScore) || 0)),
+                h('span', { className: 'sa-mono' }, 'Нараховано +' + awardedXp + ' XP')
+              ),
+              h(
+                'div',
+                { className: 'sa-grid-2' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'sa-btn sa-btn-primary',
+                    onClick: startNewRun
+                  },
+                  renderIcon('refresh', 15),
+                  h('span', null, 'Ще раз')
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'sa-btn sa-btn-secondary',
+                    onClick: handleCloseModal
+                  },
+                  h('span', null, 'Готово')
+                )
+              )
+            )
+      )
+    );
+  }
+
   /* ------------------------------------------------------------------------
      TAB 1: TodayView ({ state, store })
      ------------------------------------------------------------------------ */
@@ -885,6 +2097,9 @@
   function TodayView(props) {
     var state = props.state || {};
     var store = props.store || {};
+    var _blitzOpen = useState(false);
+    var blitzOpen = _blitzOpen[0];
+    var setBlitzOpen = _blitzOpen[1];
     var profile = getActiveProfile(state);
 
     var universities = useMemo(function () {
@@ -1160,7 +2375,19 @@
         )
       ),
 
-      /* 4. Parent-Assigned Lectures Card */
+      /* 4. Personal NMT Prep Plan Card */
+      h(PersonalPrepPlanCard, { state: state, store: store }),
+
+      /* 4b. 60-Second Blitz Sprint CTA */
+      h(BlitzSprintCtaCard, {
+        state: state,
+        onStart: function () { setBlitzOpen(true); }
+      }),
+
+      /* 5. Error Notebook Card */
+      h(ErrorNotebookSection, { state: state, store: store }),
+
+      /* 6. Parent-Assigned Lectures Card */
       h(
         'div',
         { className: 'sa-card sa-card-pad sa-stack' },
@@ -1315,7 +2542,14 @@
         },
         renderIcon('spark', 18),
         h('span', null, 'Швидкий старт слабкої теми')
-      )
+      ),
+
+      h(BlitzSprintModal, {
+        open: blitzOpen,
+        onClose: function () { setBlitzOpen(false); },
+        state: state,
+        store: store
+      })
     );
   }
 
@@ -1551,6 +2785,397 @@
     };
   }
 
+  var SCRATCHPAD_STAMPS = ['x²', '√', '≥', '≤', 'π', '∫'];
+
+  function exportScratchpadToJpeg(srcCanvas, gridEnabled) {
+    if (!srcCanvas || typeof document === 'undefined') {
+      return null;
+    }
+    var srcW = srcCanvas.width || 640;
+    var srcH = srcCanvas.height || 360;
+    var scales = [1, 0.75, 0.5, 0.35];
+    var qualities = [0.85, 0.72, 0.56];
+    var best = null;
+
+    for (var si = 0; si < scales.length; si++) {
+      var scale = scales[si];
+      var w = Math.max(240, Math.round(srcW * scale));
+      var h = Math.max(135, Math.round(srcH * scale));
+      var out = document.createElement('canvas');
+      out.width = w;
+      out.height = h;
+      var ctx = out.getContext ? out.getContext('2d') : null;
+      if (!ctx) return best;
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, w, h);
+
+      if (gridEnabled) {
+        ctx.strokeStyle = '#E4E4E7';
+        ctx.lineWidth = 1;
+        var step = Math.max(12, Math.round(24 * scale));
+        for (var gx = step; gx < w; gx += step) {
+          ctx.beginPath();
+          ctx.moveTo(gx, 0);
+          ctx.lineTo(gx, h);
+          ctx.stroke();
+        }
+        for (var gy = step; gy < h; gy += step) {
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(w, gy);
+          ctx.stroke();
+        }
+      }
+
+      ctx.drawImage(srcCanvas, 0, 0, w, h);
+
+      for (var qi = 0; qi < qualities.length; qi++) {
+        var dataUrl = out.toDataURL('image/jpeg', qualities[qi]);
+        if (!dataUrl || dataUrl.indexOf('data:image/jpeg;base64,') !== 0) break;
+        var b64 = dataUrl.split(',')[1] || '';
+        var unpadded = b64.replace(/=+$/, '').length;
+        var byteLen = Math.max(1, Math.floor((unpadded * 3) / 4));
+        best = {
+          dataUrl: dataUrl,
+          base64: b64,
+          mimeType: 'image/jpeg',
+          fileName: 'scratchpad.jpg',
+          sizeBytes: byteLen,
+          sizeKb: Math.max(1, Math.round(byteLen / 1024)),
+          width: w,
+          height: h
+        };
+        if (byteLen <= 1450000) {
+          return best;
+        }
+      }
+    }
+    return best;
+  }
+
+  function canvasHasVisibleInk(canvas) {
+    var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+    if (!ctx || !canvas.width || !canvas.height) return false;
+    try {
+      var data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+      for (var i = 3; i < data.length; i += 16) {
+        if (data[i] > 10) return true;
+      }
+      return false;
+    } catch (_err) {
+      return false;
+    }
+  }
+
+  function ScratchpadPanel(props) {
+    var open = Boolean(props.open);
+    var disabled = Boolean(props.disabled);
+    var onClose = props.onClose;
+    var onSend = props.onSend;
+
+    var _tool = useState('pen'); /* 'pen' | 'eraser' */
+    var tool = _tool[0];
+    var setTool = _tool[1];
+
+    var _gridOn = useState(true);
+    var gridOn = _gridOn[0];
+    var setGridOn = _gridOn[1];
+
+    var _hasInk = useState(false);
+    var hasInk = _hasInk[0];
+    var setHasInk = _hasInk[1];
+
+    var canvasRef = useRef(null);
+    var drawingRef = useRef(false);
+    var lastPtRef = useRef(null);
+    var hasInkRef = useRef(false);
+    hasInkRef.current = hasInk;
+    var dprRef = useRef(1);
+    var stampCursorRef = useRef({ x: 36, y: 54 });
+
+    useEffect(function () {
+      if (!open) return;
+      function syncCanvasDimensions() {
+        var canvas = canvasRef.current;
+        if (!canvas || typeof canvas.getBoundingClientRect !== 'function') return;
+        var rect = canvas.getBoundingClientRect();
+        if (!rect || rect.width < 40 || rect.height < 40) return;
+        var dpr = Math.min(2, Math.max(1, (typeof global.devicePixelRatio === 'number' && global.devicePixelRatio) || 1));
+        dprRef.current = dpr;
+        var targetW = Math.round(rect.width * dpr);
+        var targetH = Math.round(rect.height * dpr);
+        if (canvas.width === targetW && canvas.height === targetH) return;
+
+        var prevCanvas = null;
+        if (hasInkRef.current && canvas.width > 0 && canvas.height > 0 && typeof document !== 'undefined') {
+          prevCanvas = document.createElement('canvas');
+          prevCanvas.width = canvas.width;
+          prevCanvas.height = canvas.height;
+          var prevCtx = prevCanvas.getContext ? prevCanvas.getContext('2d') : null;
+          if (prevCtx) prevCtx.drawImage(canvas, 0, 0);
+        }
+
+        canvas.width = targetW;
+        canvas.height = targetH;
+        if (prevCanvas) {
+          var nextCtx = canvas.getContext ? canvas.getContext('2d') : null;
+          if (nextCtx) {
+            nextCtx.drawImage(prevCanvas, 0, 0, targetW, targetH);
+          }
+        }
+      }
+      syncCanvasDimensions();
+      if (typeof global.addEventListener === 'function') {
+        global.addEventListener('resize', syncCanvasDimensions);
+        return function () {
+          global.removeEventListener('resize', syncCanvasDimensions);
+        };
+      }
+    }, [open]);
+
+    function getCanvasPoint(e) {
+      var canvas = canvasRef.current;
+      if (!canvas) return { x: 0, y: 0 };
+      var rect = canvas.getBoundingClientRect();
+      var scaleX = rect.width > 0 ? canvas.width / rect.width : 1;
+      var scaleY = rect.height > 0 ? canvas.height / rect.height : 1;
+      var clientX = e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
+      var clientY = e.clientY !== undefined ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
+      return {
+        x: Math.max(0, Math.min(canvas.width, (clientX - rect.left) * scaleX)),
+        y: Math.max(0, Math.min(canvas.height, (clientY - rect.top) * scaleY))
+      };
+    }
+
+    function drawSegment(p0, p1) {
+      var canvas = canvasRef.current;
+      var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+      if (!ctx) return;
+      var dpr = dprRef.current || 1;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (tool === 'eraser') {
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.lineWidth = 18 * dpr;
+      } else {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = '#09090B';
+        ctx.lineWidth = 3 * dpr;
+      }
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function handlePointerDown(e) {
+      if (disabled) return;
+      if (e.preventDefault) e.preventDefault();
+      var canvas = canvasRef.current;
+      if (canvas && typeof canvas.setPointerCapture === 'function' && e.pointerId !== undefined) {
+        try { canvas.setPointerCapture(e.pointerId); } catch (_err) {}
+      }
+      var pt = getCanvasPoint(e);
+      drawingRef.current = true;
+      lastPtRef.current = pt;
+      drawSegment(pt, { x: pt.x + 0.1, y: pt.y + 0.1 });
+      if (tool !== 'eraser' && !hasInk) setHasInk(true);
+    }
+
+    function handlePointerMove(e) {
+      if (!drawingRef.current || disabled) return;
+      if (e.preventDefault) e.preventDefault();
+      var pt = getCanvasPoint(e);
+      if (lastPtRef.current) {
+        drawSegment(lastPtRef.current, pt);
+      }
+      lastPtRef.current = pt;
+    }
+
+    function handlePointerUp() {
+      var wasDrawing = drawingRef.current;
+      drawingRef.current = false;
+      lastPtRef.current = null;
+      if (wasDrawing && tool === 'eraser' && hasInk && !canvasHasVisibleInk(canvasRef.current)) {
+        setHasInk(false);
+      }
+    }
+
+    function handleClear() {
+      var canvas = canvasRef.current;
+      var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+      if (ctx) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      stampCursorRef.current = { x: 36, y: 54 };
+      setHasInk(false);
+    }
+
+    function handleStampSymbol(sym) {
+      var canvas = canvasRef.current;
+      var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+      if (!ctx || disabled) return;
+      var dpr = dprRef.current || 1;
+      var cur = stampCursorRef.current;
+      var fontPx = Math.round(24 * dpr);
+      var padX = Math.round(28 * dpr);
+      var padY = Math.round(44 * dpr);
+      var drawX = Math.round(cur.x * dpr);
+      var drawY = Math.round(cur.y * dpr);
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#09090B';
+      ctx.font = '600 ' + fontPx + 'px Inter, system-ui, sans-serif';
+      ctx.fillText(sym, drawX, drawY);
+      ctx.restore();
+      var logicalW = (canvas.width || 640) / dpr;
+      var logicalH = (canvas.height || 360) / dpr;
+      var nextX = cur.x + 42;
+      var nextY = cur.y;
+      if (nextX > logicalW - Math.max(48, padX)) {
+        nextX = 36;
+        nextY = cur.y + 40;
+        if (nextY > logicalH - Math.max(20, Math.round(padY / 2))) {
+          nextY = 54;
+        }
+      }
+      stampCursorRef.current = { x: nextX, y: nextY };
+      setHasInk(true);
+    }
+
+    function handleSendCanvas() {
+      if (!hasInk || !canvasRef.current || disabled || typeof onSend !== 'function') return;
+      var exported = exportScratchpadToJpeg(canvasRef.current, gridOn);
+      if (exported) {
+        onSend(exported);
+      }
+    }
+
+    if (!open) return null;
+
+    return h(
+      'div',
+      { id: 'sa-scratchpad-panel', className: 'sa-card sa-card-pad sa-stack-sm sa-scratchpad-panel' },
+      h(
+        'div',
+        { className: 'sa-row-between', style: { gap: '8px' } },
+        h(
+          'div',
+          { className: 'sa-row', style: { gap: '6px' } },
+          renderIcon('layers', 15),
+          h('strong', { style: { fontSize: '13px' } }, 'Жива чернетка розв\'язання')
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'sa-icon-btn',
+            style: { width: '28px', height: '28px' },
+            'aria-label': 'Закрити чернетку',
+            onClick: onClose
+          },
+          renderIcon('x', 14)
+        )
+      ),
+
+      /* Tools Row */
+      h(
+        'div',
+        { className: 'sa-chip-scroll' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'sa-chip' + (tool === 'pen' ? ' is-active' : ''),
+            onClick: function () { setTool('pen'); }
+          },
+          'Олівець'
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'sa-chip' + (tool === 'eraser' ? ' is-active' : ''),
+            onClick: function () { setTool('eraser'); }
+          },
+          'Гумка'
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'sa-chip' + (gridOn ? ' is-active' : ''),
+            onClick: function () { setGridOn(function (v) { return !v; }); }
+          },
+          'Сітка'
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'sa-chip',
+            onClick: handleClear
+          },
+          renderIcon('trash', 12),
+          h('span', null, 'Очистити')
+        )
+      ),
+
+      /* Quick Math/Chem Stamps */
+      h(
+        'div',
+        { className: 'sa-chip-scroll' },
+        SCRATCHPAD_STAMPS.map(function (sym) {
+          return h(
+            'button',
+            {
+              key: sym,
+              type: 'button',
+              className: 'sa-chip sa-mono sa-scratchpad-stamp',
+              onClick: function () { handleStampSymbol(sym); }
+            },
+            sym
+          );
+        })
+      ),
+
+      /* Canvas Surface */
+      h(
+        'div',
+        { className: 'sa-scratchpad-canvas-wrap' + (gridOn ? ' has-grid' : '') },
+        h('canvas', {
+          ref: canvasRef,
+          id: 'sa-scratchpad-canvas',
+          width: 640,
+          height: 360,
+          className: 'sa-scratchpad-canvas',
+          onPointerDown: handlePointerDown,
+          onPointerMove: handlePointerMove,
+          onPointerUp: handlePointerUp,
+          onPointerCancel: handlePointerUp,
+          onPointerLeave: handlePointerUp
+        })
+      ),
+
+      h(
+        'button',
+        {
+          id: 'sa-scratchpad-send-btn',
+          type: 'button',
+          className: 'sa-btn sa-btn-primary sa-btn-sm',
+          style: { width: '100%' },
+          disabled: disabled || !hasInk,
+          onClick: handleSendCanvas
+        },
+        renderIcon('send', 14),
+        h('span', null, 'Надіслати чернетку на перевірку')
+      )
+    );
+  }
+
   function TutorView(props) {
     var state = props.state || {};
     var store = props.store || {};
@@ -1589,6 +3214,7 @@
     var [attachedPhoto, setAttachedPhoto] = useState(null);
     var [photoCompressing, setPhotoCompressing] = useState(false);
     var [photoUploading, setPhotoUploading] = useState(false);
+    var [scratchpadOpen, setScratchpadOpen] = useState(false);
     var storePreferredStandardId = String(
       state.preferredStandardId || (draft && draft.preferredStandardId) || 'auto'
     ).trim().toLowerCase() || 'auto';
@@ -1822,8 +3448,9 @@
         });
     }
 
-    async function sendPhotoMessage(rawText) {
-      if (!attachedPhoto || photoUploading) return;
+    async function sendPhotoMessage(rawText, photoOverride) {
+      var activePhoto = photoOverride || attachedPhoto;
+      if (!activePhoto || photoUploading) return false;
       var trimmed = String(rawText || '').trim();
       var currentPhotoQuota = store && typeof store.getPhotoQuotaStatus === 'function'
         ? store.getPhotoQuotaStatus()
@@ -1848,10 +3475,10 @@
             }
           ]);
         });
-        return;
+        return false;
       }
 
-      var photo = attachedPhoto;
+      var photo = activePhoto;
       var displayPrompt = trimmed || 'Перевір моє розвʼязання на фото';
       var userMsg = {
         id: 'u_photo_' + Date.now(),
@@ -1862,8 +3489,10 @@
         photoSizeKb: photo.sizeKb
       };
 
-      setAttachedPhoto(null);
-      if (trimmed) setInputText('');
+      if (!photoOverride) {
+        setAttachedPhoto(null);
+      }
+      if (trimmed && !photoOverride) setInputText('');
       setMessages(function (prev) {
         return prev.concat([userMsg]);
       });
@@ -1955,7 +3584,7 @@
               }
             ]);
           });
-          return;
+          return false;
         }
 
         if (data && data.blocked) {
@@ -1967,14 +3596,14 @@
                 blocked: true,
                 echelon: Number(data.echelon) || 1,
                 source: 'blocked',
-                personaName: 'Щит StrictAI',
-                text: String(data.reply || data.text || data.message || 'Запит із зображенням заблоковано щитом Анти-Джейлбрейк StrictAI.').trim(),
+                personaName: 'Захист StrictAI',
+                text: String(data.reply || data.text || data.message || 'Запит із зображенням зупинено: захист від списування (підказка без готової відповіді).').trim(),
                 steps: Array.isArray(data.steps) ? data.steps : [],
                 exercise: null
               }
             ]);
           });
-          return;
+          return false;
         }
 
         if (res.ok && data && !data.fallback && (data.reply || data.text || data.message)) {
@@ -2000,7 +3629,7 @@
               }
             ]);
           });
-          return;
+          return true;
         }
 
         throw new Error((data && data.error) || ('http_' + res.status));
@@ -2014,7 +3643,7 @@
               personaName: activePersona.name,
               source: 'local-socratic',
               isVisionFallback: true,
-              text: 'Локальний режим (Gemini Vision тимчасово недоступний): фото «' + photo.fileName + '» прийнято локально. Назвіть рядок або крок, у якому виник сумнів — перевіримо разом без готової відповіді.',
+              text: 'Локальний режим (перевірка фото тимчасово недоступна): фото «' + photo.fileName + '» прийнято локально. Назвіть рядок або крок, у якому виник сумнів — перевіримо разом без готової відповіді.',
               steps: [
                 'Перевірте перший рядок розв\'язання та область допустимих значень (ОДЗ).',
                 'Звірте знаки при перенесенні доданків або розкритті дужок.',
@@ -2024,6 +3653,7 @@
             }
           ]);
         });
+        return false;
       } finally {
         setPhotoUploading(false);
       }
@@ -2469,9 +4099,9 @@
           var isLatestTutor = idx === latestTutorIndex;
           var isBlockedMsg = Boolean(msg.blocked || msg.source === 'blocked');
           var badgeLabel = isBlockedMsg
-            ? ('Щит Анти-Джейлбрейк · Ешелон ' + (msg.echelon || 1))
+            ? 'Захист від списування · Підказка без готової відповіді'
             : (msg.source === 'cloud-ai'
-              ? (msg.isVision ? 'Gemini Vision (Захищено)' : 'Хмарний ШІ (Захищено)')
+              ? (msg.isVision ? 'Перевірка фото зошита' : 'Хмарний ШІ (Захищено)')
               : (msg.source === 'pending'
                 ? 'Шлюз ШІ...'
                 : 'Локальний Сократівський режим'));
@@ -2492,7 +4122,7 @@
               h(
                 'span',
                 { className: 'sa-label' },
-                isBlockedMsg ? 'Щит StrictAI' : (msg.personaName || activePersona.name)
+                isBlockedMsg ? 'Захист StrictAI' : (msg.personaName || activePersona.name)
               ),
               h('span', { className: badgeClass }, badgeLabel)
             ),
@@ -2680,9 +4310,9 @@
                 'div',
                 { className: 'sa-row', style: { gap: '6px' } },
                 renderIcon('upload', 14),
-                h('span', { className: 'sa-photo-progress-label' }, 'Аналізуємо фото зошита (Gemini Vision)...')
+                h('span', { className: 'sa-photo-progress-label' }, 'Аналізуємо фото зошита...')
               ),
-              h('span', { className: 'sa-badge' }, 'Vision')
+              h('span', { className: 'sa-badge' }, 'Перевірка фото')
             ),
             h(
               'div',
@@ -2728,6 +4358,28 @@
           )
         : null,
 
+      /* Interactive Live Scratchpad Panel */
+      h(ScratchpadPanel, {
+        open: scratchpadOpen,
+        disabled: photoUploading,
+        onClose: function () { setScratchpadOpen(false); },
+        onSend: function (exportedPhoto) {
+          var currentPhotoQuota = store && typeof store.getPhotoQuotaStatus === 'function'
+            ? store.getPhotoQuotaStatus()
+            : photoQuota;
+          if (currentPhotoQuota && currentPhotoQuota.remaining <= 0) {
+            sendPhotoMessage('Перевір мою чернетку крок за кроком', exportedPhoto);
+            return;
+          }
+          Promise.resolve(sendPhotoMessage('Перевір мою чернетку крок за кроком', exportedPhoto))
+            .then(function (sentOk) {
+              if (sentOk) {
+                setScratchpadOpen(false);
+              }
+            });
+        }
+      }),
+
       /* Composer Bar */
       h(
         'div',
@@ -2758,10 +4410,26 @@
           renderIcon('camera', 16),
           h('span', null, photoCompressing ? 'Стискаємо...' : 'Фото ДЗ')
         ),
+        h(
+          'button',
+          {
+            id: 'sa-scratchpad-toggle-btn',
+            type: 'button',
+            className: 'sa-btn ' + (scratchpadOpen ? 'sa-btn-primary' : 'sa-btn-secondary') + ' sa-btn-sm sa-scratchpad-toggle-btn',
+            disabled: photoUploading,
+            'aria-pressed': scratchpadOpen,
+            title: 'Відкрити живу чернетку',
+            onClick: function () {
+              setScratchpadOpen(function (v) { return !v; });
+            }
+          },
+          renderIcon('layers', 15),
+          h('span', null, 'Чернетка')
+        ),
         h('input', {
           type: 'text',
           className: 'sa-input',
-          style: { minWidth: 0, flex: '1 1 auto' },
+          style: { minWidth: '140px', flex: '1 1 140px' },
           value: inputText,
           placeholder: attachedPhoto ? 'Уточніть питання до фото (необов\'язково)...' : 'Напишіть ваш крок або запитання...',
           onChange: function (e) { setInputText(e.target.value); },
@@ -2974,6 +4642,9 @@
     /* Lobby Anti-Cheat Extension Check Log */
     var [extensionLogs, setExtensionLogs] = useState([]);
     var [extensionWarned, setExtensionWarned] = useState(false);
+    var _blitzOpen = useState(false);
+    var blitzOpen = _blitzOpen[0];
+    var setBlitzOpen = _blitzOpen[1];
 
     /* Active Exam State */
     var [questions, setQuestions] = useState([]);
@@ -3250,6 +4921,25 @@
       };
       var nextAnswers = answersRef.current.concat([entry]);
       setAnswers(nextAnswers);
+
+      if (!isCorrect && store && typeof store.recordErrorNotebookItem === 'function') {
+        var opts = Array.isArray(q.options) && q.options.length ? q.options : ['Варіант А', 'Варіант Б'];
+        var safeCorrect = typeof q.correctIndex === 'number' ? q.correctIndex : 0;
+        var safeWrong = typeof chosenIndex === 'number' && chosenIndex >= 0
+          ? chosenIndex
+          : (opts.length > 1 ? (safeCorrect + 1) % opts.length : 0);
+        store.recordErrorNotebookItem({
+          questionId: String(q.id || '').replace(/_v\d+$/, ''),
+          childId: (state && (state.selectedChildId || state.activeChildId)) || 'child_1',
+          subjectId: q.subjectId || q.subject || examSubject,
+          topicTitle: q.topic || 'Повторення теми',
+          promptText: q.prompt || q.questionText || 'Завдання НМТ',
+          options: opts,
+          correctIndex: safeCorrect,
+          userWrongIndex: safeWrong,
+          explanation: q.explanation || ''
+        });
+      }
 
       var fastSuspicious = !isForfeited && !isTimedOut && elapsedMs < 2500 && microStatusRef.current === 'pending';
       var isThirdQuestion = qIndexRef.current === 2 && microStatusRef.current === 'pending';
@@ -3620,6 +5310,15 @@
             : null
         ),
 
+        /* Error Notebook in Exams Lobby */
+        h(ErrorNotebookSection, { state: state, store: store }),
+
+        /* 60-Second Blitz Sprint CTA */
+        h(BlitzSprintCtaCard, {
+          state: state,
+          onStart: function () { setBlitzOpen(true); }
+        }),
+
         /* Start Exam CTA */
         (state.demoMode && !(state.auth && state.auth.user) && state.demoNmtAvailable === false)
           ? h(
@@ -3661,7 +5360,14 @@
               },
               renderIcon('play', 18),
               h('span', null, 'Розпочати іспит')
-            )
+            ),
+
+        h(BlitzSprintModal, {
+          open: blitzOpen,
+          onClose: function () { setBlitzOpen(false); },
+          state: state,
+          store: store
+        })
       );
     }
 
@@ -3676,13 +5382,13 @@
         'div',
         { className: 'sa-stack' },
 
-        /* Exam Header: Progress, 45s Bar, Trust Score */
+        /* Exam Header: Progress, 45s Bar, Honesty Index */
         h(
           'div',
           { className: 'sa-card sa-card-pad sa-stack-sm' },
           h(
             'div',
-            { className: 'sa-row-between' },
+            { className: 'sa-row-between', style: { gap: '6px', flexWrap: 'wrap' } },
             h(
               'span',
               { className: 'sa-mono', style: { fontSize: '13px', fontWeight: 700 } },
@@ -3690,12 +5396,12 @@
             ),
             h(
               'div',
-              { className: 'sa-row' },
+              { className: 'sa-row-wrap', style: { gap: '6px' } },
               h(
                 'span',
                 { className: 'sa-badge ' + (trustScore >= 80 ? 'sa-badge-ok' : 'sa-badge-warn') },
                 renderIcon('shieldCheck', 12),
-                h('span', null, 'Trust ' + trustScore + '%')
+                h('span', null, 'Індекс чесності: ' + trustScore + '%')
               ),
               h(
                 'span',
@@ -3743,7 +5449,13 @@
           h(
             'div',
             { className: 'sa-row-between' },
-            h('span', { className: 'sa-badge' }, currentQ.format || 'context_case'),
+            h('span', { className: 'sa-badge' }, ({
+              context_case: 'Контекстна задача',
+              llm_trap: 'Пастка НМТ',
+              visual_graph: 'Графічна схема',
+              diagram: 'Схема',
+              micro_check: 'Міні-перевірка'
+            })[currentQ.format] || 'Захищене завдання'),
             h(
               'button',
               {
@@ -3946,7 +5658,7 @@
             'span',
             { className: 'sa-badge ' + (trustScore >= 80 ? 'sa-badge-ok' : 'sa-badge-warn') },
             renderIcon('shieldCheck', 12),
-            h('span', null, 'Trust Score: ' + trustScore + '%')
+            h('span', null, 'Індекс чесності: ' + trustScore + '%')
           ),
           h(
             'span',
@@ -4063,6 +5775,9 @@
               );
             })
           ),
+
+      /* Error Notebook Drill Access from Results */
+      h(ErrorNotebookSection, { state: state, store: store }),
 
       /* Restart Exam CTA */
       h(

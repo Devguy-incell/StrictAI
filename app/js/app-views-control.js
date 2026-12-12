@@ -253,6 +253,195 @@
     return 'math';
   }
 
+  function escapeHtml(val) {
+    return String(val === undefined || val === null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  var PREP_SUBJECT_GENITIVE = {
+    math: 'Математики',
+    ukrainian: 'Української мови',
+    history: 'Історії України',
+    'bio-phys': 'Біології та Фізики',
+    english: 'Англійської мови'
+  };
+
+  function resolvePrepTaskLabel(itemId, prepPlan) {
+    var id = String(itemId || '');
+    var mins = Math.max(10, Number(prepPlan && prepPlan.dailyMinutes) || 20);
+    var activeCount = Array.isArray(prepPlan && prepPlan.subjects) ? Math.min(3, prepPlan.subjects.length) : 3;
+    var perSubj = Math.max(5, Math.round(mins / Math.max(1, activeCount)));
+    if (id.indexOf('prep_subj_') === 0) {
+      var sid = id.slice('prep_subj_'.length);
+      return perSubj + ' хв: 1 тема з ' + (PREP_SUBJECT_GENITIVE[sid] || resolveSubjectLabel(sid));
+    }
+    if (id === 'prep_errors_drill') {
+      return '3 хв: закріплення помилок у режимі 2/2';
+    }
+    if (id === 'prep_mini_sprint') {
+      return '5 хв: контрольний міні-спринт без виходу з вкладки';
+    }
+    return id;
+  }
+
+  function buildParentWeeklyReportData(state, activeChild, trustScore, minutesToday, tabBlurs, microChecks) {
+    var telemetry = (state && state.telemetry) || {};
+    var childrenList = Array.isArray(state && state.children) ? state.children : [];
+    var primaryChildId = (childrenList[0] && childrenList[0].id) || 'child_1';
+    var targetChildId = (activeChild && activeChild.id) || (state && (state.selectedChildId || state.activeChildId)) || primaryChildId;
+    var isPrimaryChild = targetChildId === primaryChildId;
+
+    var prepPlanByChild = (state && state.prepPlanByChild && typeof state.prepPlanByChild === 'object')
+      ? state.prepPlanByChild
+      : {};
+    var prepPlan = prepPlanByChild[targetChildId] || (isPrimaryChild ? (state && state.prepPlan) : null) || {};
+
+    var allErrors = Array.isArray(state && state.errorNotebook) ? state.errorNotebook : [];
+    var errorNotebook = allErrors.filter(function (it) {
+      if (!it || typeof it !== 'object') return false;
+      if (!it.childId) return isPrimaryChild;
+      return it.childId === targetChildId;
+    });
+    var quests = Array.isArray(state && state.quests) ? state.quests : [];
+    var assignedLectures = Array.isArray(state && state.assignedLectures) ? state.assignedLectures : [];
+
+    var activeMistakes = errorNotebook
+      .filter(function (it) { return it && !it.mastered; })
+      .slice(0, 5)
+      .map(function (it) {
+        var streak = Math.max(0, Number(it.consecutiveCorrect) || 0);
+        return {
+          id: it.id || it.questionId,
+          subjectLabel: resolveSubjectLabel(it.subjectId || 'math'),
+          topicTitle: String(it.topicTitle || 'Повторення теми'),
+          promptText: String(it.promptText || ''),
+          streakLabel: streak + '/2'
+        };
+      });
+
+    var completedPrepTasks = [];
+    var prepDoneIds = Array.isArray(prepPlan.completedChecklistIds) ? prepPlan.completedChecklistIds : [];
+    for (var pi = 0; pi < prepDoneIds.length; pi++) {
+      completedPrepTasks.push(resolvePrepTaskLabel(prepDoneIds[pi], prepPlan));
+    }
+    if (isPrimaryChild) {
+      for (var qi = 0; qi < quests.length; qi++) {
+        if (quests[qi] && quests[qi].completed && quests[qi].title) {
+          completedPrepTasks.push('Квест: ' + quests[qi].title);
+        }
+      }
+    }
+    for (var li = 0; li < assignedLectures.length; li++) {
+      var lec = assignedLectures[li];
+      if (lec && (lec.status === 'completed' || lec.completed === true) && (!lec.childId ? isPrimaryChild : lec.childId === targetChildId)) {
+        completedPrepTasks.push('Розбір: ' + (lec.topic || lec.title));
+      }
+    }
+
+    var predictedScore = Math.max(
+      100,
+      Math.min(
+        200,
+        Math.round(
+          Number(
+            activeChild && activeChild.predictedScore !== undefined
+              ? activeChild.predictedScore
+              : (isPrimaryChild ? (telemetry.predictedScore || 158) : 148)
+          )
+        )
+      )
+    );
+    var targetScore = Math.max(
+      100,
+      Math.min(200, Math.round(Number(prepPlan.targetScore || (state && state.goals && state.goals.targetScore) || 175)))
+    );
+    var weeklyFocusMinutes = isPrimaryChild
+      ? Math.max(minutesToday, Number(telemetry.totalFocusMinutes || 0))
+      : Math.max(minutesToday, Number((activeChild && activeChild.totalFocusMinutes) || 0));
+    var dateStr = '';
+    try {
+      dateStr = new Date().toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    } catch (_err) {
+      dateStr = new Date().toISOString().slice(0, 10);
+    }
+
+    return {
+      studentName: (activeChild && activeChild.name ? activeChild.name : 'Учень') +
+        (activeChild && activeChild.gradeLabel ? ' (' + activeChild.gradeLabel + ')' : ''),
+      dateLabel: dateStr,
+      weeklyFocusMinutes: weeklyFocusMinutes,
+      focusMinutesToday: minutesToday,
+      predictedScore: predictedScore,
+      targetScore: targetScore,
+      trustScore: trustScore,
+      tabBlurs: tabBlurs,
+      microChecks: microChecks,
+      activeMistakes: activeMistakes,
+      totalActiveMistakes: errorNotebook.filter(function (it) { return it && !it.mastered; }).length,
+      masteredMistakes: errorNotebook.filter(function (it) { return it && it.mastered; }).length,
+      completedPrepTasks: completedPrepTasks
+    };
+  }
+
+  function buildParentWeeklyReportHtml(report) {
+    var mistakesHtml = report.activeMistakes.length
+      ? report.activeMistakes.map(function (m) {
+          return '<li><strong>' + escapeHtml(m.subjectLabel) + ' · ' + escapeHtml(m.topicTitle) + '</strong> ' +
+            '<span class="pill">' + escapeHtml(m.streakLabel) + '</span>' +
+            (m.promptText ? '<div class="muted">' + escapeHtml(m.promptText) + '</div>' : '') +
+            '</li>';
+        }).join('')
+      : '<li class="muted">Активних помилок не залишилося — усі поточні прогалини закріплено.</li>';
+
+    var tasksHtml = report.completedPrepTasks.length
+      ? report.completedPrepTasks.map(function (t) {
+          return '<li>' + escapeHtml(t) + '</li>';
+        }).join('')
+      : '<li class="muted">Виконаних пунктів плану за поточну добу ще не зафіксовано.</li>';
+
+    return '<!DOCTYPE html>\n' +
+      '<html lang="uk">\n' +
+      '<head>\n' +
+      '<meta charset="UTF-8" />\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
+      '<title>StrictAI — Тижневий звіт батьків (' + escapeHtml(report.studentName) + ')</title>\n' +
+      '<style>\n' +
+      'body{font-family:Inter,system-ui,-apple-system,sans-serif;color:#09090B;background:#FAFAFA;margin:0;padding:24px;line-height:1.5;}\n' +
+      '.sheet{max-width:720px;margin:0 auto;background:#FFFFFF;border:1px solid #E4E4E7;border-radius:14px;padding:24px;}\n' +
+      'h1{font-size:20px;margin:0 0 4px;} h2{font-size:14px;text-transform:uppercase;letter-spacing:.05em;color:#52525B;margin:20px 0 8px;}\n' +
+      '.meta{font-size:13px;color:#52525B;margin-bottom:18px;}\n' +
+      '.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}\n' +
+      '.kpi{border:1px solid #E4E4E7;border-radius:10px;padding:12px;background:#FAFAFA;}\n' +
+      '.kpi-label{font-size:11px;font-weight:600;color:#71717A;text-transform:uppercase;}\n' +
+      '.kpi-val{font-size:22px;font-weight:700;margin-top:4px;}\n' +
+      'ul{margin:0;padding-left:18px;} li{margin-bottom:8px;font-size:13.5px;}\n' +
+      '.muted{color:#52525B;font-size:12.5px;} .pill{display:inline-block;padding:1px 7px;border-radius:999px;border:1px solid #E4E4E7;font-size:11px;font-weight:600;margin-left:6px;}\n' +
+      '@media print{body{background:#FFFFFF;padding:0;}.sheet{border:none;padding:0;}}\n' +
+      '</style>\n' +
+      '</head>\n' +
+      '<body>\n' +
+      '<div class="sheet">\n' +
+      '<h1>StrictAI · Тижневий звіт успішності</h1>\n' +
+      '<div class="meta">Учень: <strong>' + escapeHtml(report.studentName) + '</strong> · Дата формування: ' + escapeHtml(report.dateLabel) + '</div>\n' +
+      '<div class="grid">\n' +
+      '<div class="kpi"><div class="kpi-label">Прогноз НМТ</div><div class="kpi-val">' + escapeHtml(report.predictedScore) + ' / 200</div><div class="muted">Ціль: ' + escapeHtml(report.targetScore) + ' / 200</div></div>\n' +
+      '<div class="kpi"><div class="kpi-label">Фокус-час за тиждень</div><div class="kpi-val">' + escapeHtml(report.weeklyFocusMinutes) + ' хв</div><div class="muted">Сьогодні: ' + escapeHtml(report.focusMinutesToday) + ' хв</div></div>\n' +
+      '<div class="kpi"><div class="kpi-label">Індекс чесності</div><div class="kpi-val">' + escapeHtml(report.trustScore) + '%</div><div class="muted">Виходів з вкладки: ' + escapeHtml(report.tabBlurs) + ' · Мікро-перевірки: ' + escapeHtml(report.microChecks) + '</div></div>\n' +
+      '<div class="kpi"><div class="kpi-label">Робота над помилками</div><div class="kpi-val">' + escapeHtml(report.totalActiveMistakes) + ' активних</div><div class="muted">Закрито (2/2): ' + escapeHtml(report.masteredMistakes) + '</div></div>\n' +
+      '</div>\n' +
+      '<h2>Топ активних помилок для повторення</h2>\n' +
+      '<ul>' + mistakesHtml + '</ul>\n' +
+      '<h2>Виконані пункти підготовки</h2>\n' +
+      '<ul>' + tasksHtml + '</ul>\n' +
+      '</div>\n' +
+      '</body>\n' +
+      '</html>';
+  }
+
   /* ========================================================================
      TAB 4: FocusMapView (Focus Timer + Knowledge Map)
      ======================================================================== */
@@ -804,6 +993,10 @@
     var showAddChild = _showAddChild[0];
     var setShowAddChild = _showAddChild[1];
 
+    var _showWeeklyReport = useState(false);
+    var showWeeklyReport = _showWeeklyReport[0];
+    var setShowWeeklyReport = _showWeeklyReport[1];
+
     var _newChildName = useState('');
     var newChildName = _newChildName[0];
     var setNewChildName = _newChildName[1];
@@ -1187,7 +1380,7 @@
                       : null,
                     h('span', { className: 'sa-muted', style: { fontSize: '11.5px' } },
                       paymentStatus.mode === 'sandbox'
-                        ? 'Підписку активовано та збережено у strictPassOrders.'
+                        ? 'Підписку активовано та збережено в історії замовлень.'
                         : (paymentStatus.paid === true || paymentStatus.status === 'paid'
                             ? 'Підписку активовано та підтверджено сервером.'
                             : 'Очікуємо підтвердження оплати від Monobank...')
@@ -1414,8 +1607,8 @@
                   ),
                   h('span', { className: 'sa-muted' },
                     hasFamilyPin
-                      ? 'Перевірка здійснюється через salted SHA-256 хеш у Firebase / Local Vault.'
-                      : 'PIN захищає налаштування контракту, телеметрію та призначення тем. Зберігається лише SHA-256 хеш.'
+                      ? 'Перевірка PIN-коду захищена криптографічним хешуванням на пристрої та в хмарі.'
+                      : 'PIN захищає налаштування контракту, статистику та призначення тем у зашифрованому вигляді.'
                   )
                 )
               ),
@@ -1529,17 +1722,17 @@
                 ),
                 h('div', { className: 'sa-grid-2' },
                   h('div', { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '4px' } },
-                    h('span', { className: 'sa-label' }, 'TRUST SCORE'),
+                    h('span', { className: 'sa-label' }, 'ІНДЕКС ЧЕСНОСТІ'),
                     h('div', { className: 'sa-kpi-md' }, trustScore + '%'),
                     h('span', { className: 'sa-muted' }, trustScore >= 85 ? 'Висока довіра' : 'Потрібна увага')
                   ),
                   h('div', { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '4px' } },
-                    h('span', { className: 'sa-label' }, 'TAB BLUR'),
+                    h('span', { className: 'sa-label' }, 'ВИХОДИ З ВКЛАДКИ'),
                     h('div', { className: 'sa-kpi-md' }, String(tabBlurs)),
-                    h('span', { className: 'sa-muted' }, 'Виходів з вкладки')
+                    h('span', { className: 'sa-muted' }, 'Перемикання вікна')
                   ),
                   h('div', { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '4px' } },
-                    h('span', { className: 'sa-label' }, '20S MICRO-CHECKS'),
+                    h('span', { className: 'sa-label' }, '20С МІКРО-ПЕРЕВІРКИ'),
                     h('div', { className: 'sa-kpi-md' }, String(microChecks)),
                     h('span', { className: 'sa-muted' }, 'Перевірки уваги')
                   ),
@@ -1548,7 +1741,34 @@
                     h('div', { className: 'sa-kpi-md' }, minutesToday + ' хв'),
                     h('span', { className: 'sa-muted' }, 'Верифікований час')
                   )
-                )
+                ),
+                h('button', {
+                  id: 'sa-parent-report-btn',
+                  type: 'button',
+                  className: 'sa-btn sa-btn-secondary sa-btn-sm',
+                  style: { width: '100%' },
+                  onClick: function () {
+                    var rep = buildParentWeeklyReportData(state, activeChild, trustScore, minutesToday, tabBlurs, microChecks);
+                    if (typeof store.trackEvent === 'function') {
+                      store.trackEvent('parent_report_exported', {
+                        childId: activeChild.id,
+                        predictedScore: rep.predictedScore,
+                        trustScore: rep.trustScore,
+                        weeklyFocusMinutes: rep.weeklyFocusMinutes,
+                        activeMistakesCount: rep.totalActiveMistakes
+                      });
+                    } else if (global.StrictAppTelemetry && typeof global.StrictAppTelemetry.track === 'function') {
+                      global.StrictAppTelemetry.track('parent_report_exported', {
+                        childId: activeChild.id,
+                        predictedScore: rep.predictedScore,
+                        trustScore: rep.trustScore,
+                        weeklyFocusMinutes: rep.weeklyFocusMinutes,
+                        activeMistakesCount: rep.totalActiveMistakes
+                      });
+                    }
+                    setShowWeeklyReport(true);
+                  }
+                }, uiIcon('download', 14), 'Зберегти / Надрукувати звіт за тиждень')
               ),
 
               /* Weak Topics & Assigned Lectures Card */
@@ -1668,7 +1888,7 @@
                               ),
                               isDone && lec.verifiedSessionId
                                 ? h('span', { className: 'sa-mono', style: { fontSize: '11px', color: 'var(--ink-muted)' } },
-                                    'verifiedSessionId: ' + lec.verifiedSessionId
+                                    'Підтверджена сесія: ' + lec.verifiedSessionId
                                   )
                                 : null
                             );
@@ -1880,7 +2100,7 @@
         open: showChangePin,
         onClose: function () { setShowChangePin(false); },
         title: 'Змінити батьківський PIN',
-        subtitle: 'Salted SHA-256 захист'
+        subtitle: 'Криптографічний захист PIN-коду'
       },
         h('form', { className: 'sa-stack', onSubmit: handleChangePinSubmit },
           h('input', {
@@ -1919,6 +2139,106 @@
             style: { width: '100%' }
           }, uiIcon('key', 15), 'Оновити PIN')
         )
+      ),
+
+      /* ---- Modal: Parent Weekly Report Export ---- */
+      h(UI.Sheet, {
+        open: showWeeklyReport,
+        center: true,
+        onClose: function () { setShowWeeklyReport(false); },
+        title: 'Тижневий звіт батьків',
+        subtitle: activeChild.name + (activeChild.gradeLabel ? ' · ' + activeChild.gradeLabel : '')
+      },
+        (function () {
+          if (!showWeeklyReport) return null;
+          var report = buildParentWeeklyReportData(state, activeChild, trustScore, minutesToday, tabBlurs, microChecks);
+          return h('div', { id: 'sa-parent-report-modal', className: 'sa-stack' },
+            h('div', { id: 'sa-parent-report-printable', className: 'sa-stack-sm' },
+              h('div', { className: 'sa-row-between', style: { gap: '8px', flexWrap: 'wrap' } },
+                h('strong', { style: { fontSize: '13.5px' } }, report.studentName),
+                h('span', { className: 'sa-badge' }, report.dateLabel)
+              ),
+              h('div', { className: 'sa-grid-2' },
+                h('div', { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '2px' } },
+                  h('span', { className: 'sa-label' }, 'ФОКУС ЗА ТИЖДЕНЬ'),
+                  h('div', { className: 'sa-kpi-md' }, report.weeklyFocusMinutes + ' хв'),
+                  h('span', { className: 'sa-muted' }, 'Сьогодні: ' + report.focusMinutesToday + ' хв')
+                ),
+                h('div', { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '2px' } },
+                  h('span', { className: 'sa-label' }, 'ПРОГНОЗ НМТ'),
+                  h('div', { className: 'sa-kpi-md' }, report.predictedScore + ' / 200'),
+                  h('span', { className: 'sa-muted' }, 'Ціль: ' + report.targetScore + ' / 200')
+                ),
+                h('div', { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '2px' } },
+                  h('span', { className: 'sa-label' }, 'ІНДЕКС ЧЕСНОСТІ'),
+                  h('div', { className: 'sa-kpi-md' }, report.trustScore + '%'),
+                  h('span', { className: 'sa-muted' }, 'Виходів: ' + report.tabBlurs)
+                ),
+                h('div', { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '2px' } },
+                  h('span', { className: 'sa-label' }, 'ПОМИЛКИ'),
+                  h('div', { className: 'sa-kpi-md' }, report.totalActiveMistakes + ' акт.'),
+                  h('span', { className: 'sa-muted' }, 'Закрито: ' + report.masteredMistakes)
+                )
+              ),
+              h('div', { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm' },
+                h('span', { className: 'sa-label' }, 'ТОП АКТИВНИХ ПОМИЛОК'),
+                report.activeMistakes.length === 0
+                  ? h('p', { className: 'sa-muted' }, 'Активних помилок не залишилося.')
+                  : report.activeMistakes.map(function (m) {
+                      return h('div', { key: m.id, className: 'sa-row-between', style: { gap: '8px', fontSize: '12.5px' } },
+                        h('span', { style: { flex: '1 1 auto' } }, m.subjectLabel + ' · ' + m.topicTitle),
+                        h('span', { className: 'sa-badge sa-badge-warn' }, m.streakLabel)
+                      );
+                    })
+              ),
+              h('div', { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm' },
+                h('span', { className: 'sa-label' }, 'ВИКОНАНІ ПУНКТИ ПІДГОТОВКИ'),
+                report.completedPrepTasks.length === 0
+                  ? h('p', { className: 'sa-muted' }, 'Поки що немає виконаних пунктів за сьогодні.')
+                  : report.completedPrepTasks.map(function (taskText, tIdx) {
+                      return h('div', { key: 'pt_' + tIdx, className: 'sa-row', style: { gap: '6px', fontSize: '12.5px' } },
+                        uiIcon('checkCircle', 13),
+                        h('span', null, taskText)
+                      );
+                    })
+              )
+            ),
+            h('div', { className: 'sa-stack-sm sa-report-actions' },
+              h('button', {
+                type: 'button',
+                className: 'sa-btn sa-btn-primary',
+                style: { width: '100%' },
+                onClick: function () {
+                  if (typeof window !== 'undefined' && typeof window.print === 'function') {
+                    window.print();
+                  }
+                }
+              }, uiIcon('share', 15), 'Надрукувати / PDF'),
+              h('button', {
+                type: 'button',
+                className: 'sa-btn sa-btn-secondary',
+                style: { width: '100%' },
+                onClick: function () {
+                  try {
+                    var htmlStr = buildParentWeeklyReportHtml(report);
+                    var blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+                    var url = URL.createObjectURL(blob);
+                    var link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'StrictAI-Parent-Report.html';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                    notifyToast(store, 'HTML-звіт збережено (StrictAI-Parent-Report.html).', 'success');
+                  } catch (_err) {
+                    notifyToast(store, 'Не вдалося сформувати HTML-звіт.', 'warn');
+                  }
+                }
+              }, uiIcon('download', 15), 'Завантажити HTML-звіт')
+            )
+          );
+        })()
       )
     );
   }

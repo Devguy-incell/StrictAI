@@ -1,13 +1,15 @@
 /* StrictAI App Offline Service Worker */
 'use strict';
 
-var CACHE_NAME = 'strictai-app-v3.5.0';
+var CACHE_NAME = 'strictai-app-v3.7.0';
 var CORE_ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './assets/apple-touch-icon.png',
   './css/tokens.css',
   './css/mobile-app.css',
+  './css/theme-studio.css',
   './js/react-runtime.js',
   './js/icons.js',
   './js/strictpass-3d.js',
@@ -19,6 +21,7 @@ var CORE_ASSETS = [
   './js/app-state.js',
   './js/app-views-study.js',
   './js/app-views-control.js',
+  './js/theme-studio.js',
   './js/app-main.js'
 ];
 

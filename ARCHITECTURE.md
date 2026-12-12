@@ -1,6 +1,6 @@
-# StrictAI v3.5.0 Architectural Specification & System Design
+# StrictAI v3.7.0 Architectural Specification & System Design
 
-StrictAI is a zero-emoji, security-hardened Socratic tutoring, NMT anti-cheat training, and Family Hub platform. All server and gateway logic runs on Node.js 20+ ESM (`server.mjs`, `server/kb-engine.mjs`, `worker/*.js`) with zero external runtime dependencies, paired with a Swiss Industrial 6-tab marketing portal (`/`) and an offline-capable PWA / Capacitor Android application (`/app/`).
+StrictAI is a zero-emoji, security-hardened Socratic tutoring, NMT anti-cheat training, and Family Hub platform. All server and gateway logic runs on Node.js 20+ ESM (`server.mjs`, `server/kb-engine.mjs`, `worker/*.js`) with zero external runtime dependencies, paired with a Swiss Industrial 7-tab human-copy portal (`/`), dedicated iPhone/iPad installation guide (`/ios`), shared Ambient Glass Theme Studio (`css/theme-studio.css`, `js/theme-studio.js`), and an offline-capable PWA / Capacitor Android & iOS application (`/app/`).
 
 ---
 
@@ -9,13 +9,17 @@ StrictAI is a zero-emoji, security-hardened Socratic tutoring, NMT anti-cheat tr
 ```mermaid
 graph TD
     subgraph Client ["Client Surfaces (Zero Emojis)"]
-        Portal["6-Tab Portal (/)<br>index.html + js/landing.js"]
-        App["Web PWA & Android APK (/app/)<br>app/js/app-views-study.js + app-state.js"]
+        Portal["7-Tab Portal (/)<br>index.html + js/landing.js + js/qr-svg.js"]
+        IOSGuide["iOS Install Guide (/ios)<br>ios.html + Safari 4-Step SVGs"]
+        ThemeStudio["Ambient Glass Theme Studio<br>css/theme-studio.css + js/theme-studio.js"]
+        App["Web PWA, Android APK & iOS IPA (/app/)<br>app/js/app-views-study.js + app-state.js"]
         Admin["Telemetry Dashboard (/admin)<br>admin.html"]
     end
 
     subgraph Server ["Node.js 20 ESM Server (server.mjs)"]
-        HTTP["HTTP Router & Security Headers (CSP)"]
+        HTTP["HTTP Router & Hardened Headers<br>CSP, Permissions-Policy, COOP, XPCDP"]
+        RL["Unified IP Rate Limiter<br>checkUnifiedApiRateLimit + safeParseJson"]
+        Artifacts["Direct APK/IPA Proxy + Cache<br>/download/strictai.apk & /download/strictai.ipa"]
         KB["KB RAG Engine<br>server/kb-engine.mjs"]
         GW["3-Echelon AI Gateway<br>worker/llm-proxy.js"]
         Pay["Monobank 18-SKU Acquiring<br>worker/monobank-payments.js"]
@@ -27,14 +31,20 @@ graph TD
         Redis[("Upstash Redis REST<br>worker/upstash-store.js")]
         Gemini["Google Gemini API<br>Guardrail + Tutor + Vision"]
         Mono["Monobank Acquiring API<br>+ ECDSA P-256 Webhook"]
-        Firebase["Firebase Auth & Firestore<br>firestore.rules (18-SKU StrictPass)"]
+        Firebase["Firebase Auth & Firestore<br>firestore.rules (18-SKU, errorNotebook, prepPlan)"]
     end
 
+    Portal --> ThemeStudio
+    IOSGuide --> ThemeStudio
+    App --> ThemeStudio
     Portal -->|"/api/kb/catalog, /api/kb/method/:id"| KB
     Portal -->|"/api/public-stats"| Tel
+    Portal -->|"/download/strictai.apk"| Artifacts
+    IOSGuide -->|"/download/strictai.ipa"| Artifacts
     App -->|"/api/tutor, /api/tutor/photo"| GW
     App -->|"/api/payments/*"| Pay
     Admin -->|"/api/telemetry/summary (X-Admin-Key)"| Tel
+    HTTP --> RL
     KBFiles --> KB
     GW --> KB
     GW --> Gemini
@@ -47,18 +57,21 @@ graph TD
 
 ---
 
-## 2. Six-Tab Swiss Industrial Portal (`/`)
+## 2. Seven-Tab Swiss Industrial Portal (`/`), `/ios` & Ambient Glass Theme Studio
 
-Implemented in `index.html`, `css/landing.css`, `js/landing.js`, and `js/telemetry.js` with hash-synced tab routing (`#tab-overview`, `#tab-samples`, `#tab-stats`, `#tab-kb`, `#tab-parents`, `#tab-pricing`), Studio Platinum Light (default) / Anodized Matte Dark themes, and a sticky mobile bottom CTA bar (`<= 768px`, responsive down to `360x800` with zero horizontal overflow):
+Implemented in `index.html`, `css/landing.css`, `js/landing.js`, `js/qr-svg.js`, `js/telemetry.js`, `ios.html`, `css/theme-studio.css`, and `js/theme-studio.js` with hash-synced tab routing (`#tab-overview`, `#tab-samples`, `#tab-stats`, `#tab-kb`, `#tab-parents`, `#tab-about`, `#tab-pricing`), Studio Platinum Light (default) / Anodized Matte Dark themes, zero technical jargon across visible copy, and a sticky mobile bottom CTA bar (`<= 768px`, responsive down to `360x800` with zero horizontal overflow):
 
-| Tab ID | Purpose | Key Interactive Components |
+| Tab / Surface | Purpose | Key Interactive Components |
 | :--- | :--- | :--- |
-| `#tab-overview` | Platform overview & architecture | Hero 3D StrictPass card switcher, 3-column honest comparison table, 6-step flow stepper, 3-echelon Anti-OCR Canvas preview |
-| `#tab-samples` | Live Demo without registration | 5-question Mini NMT with Anti-OCR Canvas (`c = ?`) & tab-exit monitor + 100–200 score projection, 5-style AI Tutor & Anti-Jailbreak Sandbox (`#live-preview`), 3-question CEFR express test |
-| `#tab-stats` | Benchmarks, live metrics & ROI | Verified engineering benchmarks (`3` echelons, `37/37` red-team pass rate, `20 / 100` KB), live `/api/public-stats` hydration, interactive Parent ROI Calculator sliders |
+| `#tab-overview` | Platform overview & human-language intro | Hero 3D StrictPass card switcher, `#cross-platform` 3-card showcase (Web, Android APK, iPhone/iPad `/ios`), 3-column honest comparison table, 6-step flow stepper, masked NMT test preview, direct `/download/strictai.apk` CTA + `#sl-apk-install-modal` with inline QR `<svg>` (`js/qr-svg.js`) |
+| `#tab-samples` | Live Demo without registration | 5-question Mini NMT with protected Canvas (`c = ?`) & tab-exit monitor + 100–200 score projection, 5-style AI Tutor & Cheat-Block Sandbox (`#live-preview`), 3-question CEFR express test |
+| `#tab-stats` | Preparation trajectory, NMT Radar, live metrics & ROI | Interactive **NMT Readiness Radar** (`#sl-nmt-radar-section`, `#sl-nmt-radar-svg`, `#sl-nmt-radar-poly`) with 4 subject sliders updating live forecast & weakest-subject badge, 4-week study rhythm breakdown, live `/api/public-stats` hydration, interactive Parent ROI Calculator sliders |
 | `#tab-kb` | Open Curriculum Engine | 20 standard filter chips, country/subject/domain/search filters over `/api/kb/catalog`, XSS-safe method modal (`#sl-kb-modal`) backed by `/api/kb/method/:id` with `/app/?demo=1&tab=tutor&standard=...` launch CTA |
-| `#tab-parents` | Family Hub preview | 2–4 child profile switcher, 100–200 subject forecast bars, focus/jailbreak audit log, interactive 4-digit PIN lock demo (`1234`) |
+| `#tab-parents` | Family Hub preview | 2–4 child profile switcher, 100–200 subject forecast bars, focus/honesty audit log, interactive 4-digit PIN lock demo (`1234`) |
+| `#tab-about` | Mission, transparency & contacts | Anti-"knowledge illusion" mission, 4 learning principles, honest «Кому StrictAI НЕ підійде» scenarios, support contacts (`support@strictai.ua`, `@strictai_support`), `/offer` & `/privacy` links, and direct APK/demo CTAs |
 | `#tab-pricing` | StrictPass 18-SKU matrix & FAQ | 2x3 seat/cycle switcher (`Individual`/`Family` x `Monthly`/`Season`/`Annual`) across `StrictPass`/`Pro`/`MAX` + 10-question skeptical FAQ accordion |
+| `/ios` (`ios.html`) | iPhone & iPad installation guide | Device-aware iOS detection, 4-step Safari "Add to Home Screen" SVG diagrams (`#ios-method-1`), AltStore/SideStore/Sideloadly unsigned `.ipa` instructions (`#ios-method-2`, `/download/strictai.ipa`), QR code for desktop handoff |
+| Ambient Glass Theme Studio | Shared palette & glass customization | Floating FAB (`#sa-theme-studio-fab`), 60fps conic color wheel (`#sa-color-wheel-canvas`), glass intensity slider (`#sa-theme-intensity`), 4 presets (`graphite`, `aurora`, `indigo`, `emerald`), live WCAG AA auto-contrast badge (`>= 4.6:1`), `strictai_theme_studio` persistence & cross-surface sync across `/`, `/ios`, and `/app/` |
 
 ---
 
@@ -93,7 +106,10 @@ Implemented in `index.html`, `css/landing.css`, `js/landing.js`, and `js/telemet
 
 | Endpoint | Method | Auth / Access | Description |
 | :--- | :--- | :--- | :--- |
-| `/health` | `GET`, `HEAD` | Public | Server liveness, version (`3.5.0`), gateway mode (`3-echelon`), storage health |
+| `/health` | `GET`, `HEAD` | Public | Server liveness, version (`3.7.0`), gateway mode (`3-echelon`), storage health |
+| `/ios` | `GET`, `HEAD` | Public | iPhone & iPad installation guide (`ios.html`) with Safari PWA steps and unsigned `.ipa` instructions |
+| `/download/strictai.apk` | `GET`, `HEAD` | Public (rate-limited) | Direct Android APK download: serves local `dist/*.apk` or proxies latest GitHub Release `.apk` with 15-minute metadata cache & SSRF host allowlist |
+| `/download/strictai.ipa` | `GET`, `HEAD` | Public (rate-limited) | Direct iOS IPA download: serves local `dist/*.ipa` or proxies latest GitHub Release `StrictAI-v*-ios*.ipa` with 15-minute metadata cache & SSRF host allowlist |
 | `/app` | `GET`, `HEAD` | Public | `301` redirect to `/app/` preserving query string |
 | `/offer`, `/privacy`, `/admin` | `GET`, `HEAD` | Public HTML | Legal documents (`2026-12-v1`) and client-side admin dashboard shell (`noindex`) |
 | `/api/kb/catalog` | `GET`, `HEAD` | Public (rate-limited) | Filterable standards & safe methods (`?subject=`, `?country=`, `?domain=`, `?standard=`, `?q=`); omits `socraticPromptDirective` |
@@ -108,19 +124,23 @@ Implemented in `index.html`, `css/landing.css`, `js/landing.js`, and `js/telemet
 
 ---
 
-## 6. Web PWA & Android Capacitor App (`/app/`)
+## 6. Web PWA, Android & iOS Capacitor App (`/app/`)
 
 - **Boot & Deep-Linking (`app/js/app-state.js`)**: Parses `?demo=1`, `?tab=tutor|exams|control`, `?standard=<id>`, `?method=<id>`, and `?tier=&seats=&cycle=` into `preferredStandardId` / `tutorDraft` using strict `SAFE_STANDARD_IDS` allowlists.
-- **Tutor Workspace (`app/js/app-views-study.js`, `app/js/app-curriculum.js`)**: Exposes `#sa-kb-standard-select` (`auto` or explicit standard such as `sg_math_cpa`), passes `preferredStandardId` to `/api/tutor` and `/api/tutor/photo`, and renders `.sa-methodology-badge` (`Методика: <title> · <standard>`) beneath AI responses.
-- **Anti-OCR Exam Mode (`app/js/app-anticheat.js`)**: Renders Canvas math problems with wave distortion, watermark, `c = ?` masking, 45s timer, 20s micro-checks, and tab-switch Trust Score tracking.
-- **StrictPass Wallet & Family Hub (`app/js/app-views-control.js`, `app/js/strictpass-3d.js`, `app/js/firebase-auth-core.js`)**: 18-SKU 3D metallic card selector, mandatory legal consent gate (`2026-12-v1`), Monobank invoice flow, 4-digit parent PIN lock, and lecture assignment.
-- **Android Build (`capacitor.config.json`)**: Packages `webDir: "app"` into `android/` via `npx cap sync android`.
+- **Tutor Workspace (`app/js/app-views-study.js`, `app/js/app-curriculum.js`)**: Exposes `#sa-kb-standard-select` (`auto` or explicit standard such as `sg_math_cpa`), passes `preferredStandardId` to `/api/tutor` and `/api/tutor/photo`, renders `.sa-methodology-badge` (`Методика: <title> · <standard>`) beneath AI responses, and includes the **Scratchpad Vision Draw-to-Check** panel (`#sa-scratchpad-toggle-btn`, `#sa-scratchpad-canvas`, `#sa-scratchpad-send-btn`) exporting pen/grid/stamp drawings as JPEG to `/api/tutor/photo`.
+- **60-Second Blitz Sprint & Smart Offline Queue (`app/js/app-views-study.js`, `app/js/app-state.js`, `app/js/app-main.js`)**: `#sa-blitz-start-btn` launches `#sa-blitz-modal` with a 60s timer, 4-subject NMT deck, combo multiplier (`x1`/`x2`/`x3`), and XP award (`completeBlitzSprint`). Offline mutations (`prepPlan`, `errorNotebook`, `study_event`, `blitz_sprint_completed`) queue into `offlineSyncQueue` (`strictai_offline_sync_queue_v1`) via `enqueueOfflineSync`, display live queue count in `#sa-net-status-pill`, and auto-flush via `flushOfflineSyncQueue` on `online` recovery.
+- **Error Notebook & Personal NMT Prep Plan (`app/js/app-views-study.js`, `app/js/app-state.js`)**: Wrong answers in Exam mode automatically record into `errorNotebook` (`#sa-error-notebook-card`) and require two consecutive correct drill answers (`0/2` -> `1/2` -> `Закрито!`) in `#sa-error-drill-btn` / `#sa-error-drill-panel` (`users/{userId}/errorNotebook` in Firestore); `#sa-prep-plan-card` persists `prepPlan` (`targetScore` 150–200, `examDate`, `subjects`, `dailyMinutes`) with dynamic daily checklist completion tracking.
+- **Anti-OCR Exam Mode (`app/js/app-anticheat.js`)**: Renders Canvas math problems with wave distortion, watermark, `c = ?` masking, 45s timer, 20s micro-checks, and tab-switch Honesty Index (`Індекс чесності`) tracking.
+- **StrictPass Wallet, Family Hub & Weekly Report (`app/js/app-views-control.js`, `app/js/strictpass-3d.js`, `app/js/firebase-auth-core.js`)**: 18-SKU 3D metallic card selector, mandatory legal consent gate (`2026-12-v1`), Monobank invoice flow, 4-digit parent PIN lock, lecture assignment, and **Parent Weekly Report Export** (`#sa-parent-report-btn` -> `#sa-parent-report-modal` with print/PDF and XSS-escaped HTML download of focus stats, NMT forecast, honesty index, and active/mastered errors).
+- **Android & iOS Capacitor Foundation (`capacitor.config.json`, `.github/workflows/build-ios.yml`)**: Packages `webDir: "app"` into `android/` (`npx cap sync android`) and `@capacitor/ios` via `build-ios.yml` (`macos-latest` `xcodebuild` unsigned `.ipa` + `.sha256` artifact and GitHub Release publishing).
 
 ---
 
 ## 7. Security & Content Invariants
 
+- **Hardened Cybersecurity Headers (`server.mjs`)**: Applies `Content-Security-Policy` (`CSP_POLICY`), `Permissions-Policy` (camera/mic blocked by default, `camera=(self), microphone=(self)` on `/app/*`), `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `X-Permitted-Cross-Domain-Policies: none`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Strict-Transport-Security`.
+- **Safe JSON Parsing & Unified IP Rate Limiting (`server.mjs`, `worker/llm-proxy.js`, `worker/monobank-payments.js`)**: `safeParseJson()` enforces prototype-pollution stripping (`__proto__`, `constructor`, `prototype`), recursion depth (`maxDepth: 10`), and key bounds (`maxKeys: 200`). `checkUnifiedApiRateLimit()` applies IP-scoped sliding/KV rate limits across `/download/*`, `/api/payments/*`, `/api/telemetry`, `/api/tutor*`, `/api/kb/*`, `/api/public-stats`, and `/api/telemetry/summary`.
 - **Zero Emojis**: Enforced across all HTML, JS, MJS, CSS, JSON, SVG, and KB files via `npm run check:emoji`.
 - **Zero Internal Cost / Margin Leakage**: Internal unit costs or margin figures must never appear in client bundles, HTML, or public API payloads.
 - **Zero Static Leakage**: `server.mjs` enforces `BLOCKED_EXACT_OR_PREFIX` (`.git`, `.env`, `server`, `kb`, `worker`, `tests`, `android`, `server.mjs`, `firestore.rules`, `package.json`, etc.) and `realpathSync` root confinement.
-- **Firestore Security Rules (`firestore.rules`)**: Validates all 18 StrictPass SKU amounts server-side on order creation and blocks client-forged `active` status.
+- **Firestore Security Rules (`firestore.rules`)**: Validates all 18 StrictPass SKU amounts server-side on order creation, blocks client-forged `active` status, and enforces strict schema validation on `users/{userId}.prepPlan` and `users/{userId}/errorNotebook/{errorId}`.

@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#F6F6F7" />
+  <title>Встановлення StrictAI на iPhone та iPad без App Store</title>
+  <meta name="description" content="Як встановити StrictAI на iPhone та iPad без App Store: за 15 секунд через Safari «На Початковий екран» або нативний .ipa файл через AltStore, SideStore чи Sideloadly." />
+  <link rel="apple-touch-icon" sizes="180x180" href="./app/assets/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2309090B' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z'/%3E%3Cpath d='M8.5 11.2H9.6M14.4 11.2H15.5'/%3E%3Cpath d='M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z'/%3E%3Cpath d='M12 15.6V17'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./css/landing.css" />
+  <link rel="stylesheet" href="./css/theme-studio.css" />
+  <style>
+    .sl-ios-main {
+      padding: 36px 0 72px;
+    }
+    .sl-ios-wrap {
+      max-width: 1060px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .sl-ios-hero {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-xl);
+      padding: 28px;
+      box-shadow: var(--shadow-sm);
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.75fr);
+      gap: 24px;
+      align-items: center;
+    }
+    .sl-ios-hero-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+    .sl-ios-badge-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .sl-ios-device-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--status-ok-border);
+      background-color: var(--status-ok-bg);
+      color: var(--status-ok);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .is-ios-device .sl-ios-device-pill {
+      display: inline-flex;
+    }
+    .sl-ios-title {
+      margin: 0;
+      font-size: clamp(24px, 3.4vw, 36px);
+      line-height: 1.12;
+      letter-spacing: -0.025em;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+    .sl-ios-lead {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 15px;
+      line-height: 1.6;
+      max-width: 620px;
+    }
+    .sl-ios-hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding-top: 2px;
+    }
+    .sl-ios-qr-card {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .is-ios-device .sl-ios-qr-card {
+      display: none;
+    }
+    .sl-ios-safari-panel {
+      display: none;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--status-ok-border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .is-ios-device .sl-ios-safari-panel {
+      display: flex;
+    }
+    .sl-ios-safari-panel h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+    .sl-ios-safari-panel p {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ink-secondary);
+    }
+    .sl-ios-qr-frame {
+      background-color: #FFFFFF;
+      border: 1px solid #E4E4E7;
+      border-radius: var(--radius-md);
+      padding: 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-xs);
+    }
+    .sl-ios-qr-frame svg {
+      display: block;
+      width: 164px;
+      height: 164px;
+      max-width: 100%;
+    }
+    .sl-ios-qr-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+    .sl-ios-qr-url {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--ink-muted);
+      word-break: break-all;
+    }
+    .sl-ios-section {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-xl);
+      padding: 26px 28px;
+      box-shadow: var(--shadow-xs);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .is-ios-device .sl-ios-method-primary {
+      border-color: var(--ink-primary);
+      box-shadow: var(--shadow-md);
+    }
+    .sl-ios-section-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .sl-ios-section-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .sl-ios-tag-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .sl-ios-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-subtle);
+      color: var(--ink-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .sl-ios-tag-rec {
+      border-color: var(--status-ok-border);
+      background-color: var(--status-ok-bg);
+      color: var(--status-ok);
+    }
+    .sl-ios-section h2 {
+      margin: 0;
+      font-size: clamp(19px, 2.3vw, 24px);
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+    .sl-ios-section-desc {
+      margin: 0;
+      color: var(--ink-secondary);
+      font-size: 14.5px;
+      line-height: 1.6;
+      max-width: 720px;
+    }
+    .sl-ios-steps-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .sl-ios-step-card {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .sl-ios-step-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sl-ios-step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 9px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-primary);
+    }
+    .sl-ios-phone-diagram {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      padding: 4px 0;
+    }
+    .sl-ios-phone-diagram svg {
+      width: 100%;
+      max-width: 152px;
+      height: auto;
+      display: block;
+    }
+    .sl-ios-step-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.35;
+      color: var(--ink-primary);
+    }
+    .sl-ios-step-text {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--ink-secondary);
+    }
+    .sl-ios-ipa-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .sl-ios-ipa-steps {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sl-ios-ipa-steps li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-subtle);
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ink-secondary);
+    }
+    .sl-ios-ipa-idx {
+      flex-shrink: 0;
+      width: 24px;
+      height: 24px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-hairline);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+    .sl-ios-ipa-box {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .sl-ios-ipa-box .sl-btn {
+      width: 100%;
+    }
+    .sl-ios-ipa-meta {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--ink-muted);
+    }
+    .sl-ios-warn-box {
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--status-warn-border);
+      background-color: var(--status-warn-bg);
+      color: var(--ink-primary);
+      font-size: 13.5px;
+      line-height: 1.58;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .sl-ios-warn-box .sl-icon {
+      color: var(--status-warn);
+      margin-top: 2px;
+    }
+    @media (max-width: 960px) {
+      .sl-ios-steps-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .sl-ios-hero,
+      .sl-ios-ipa-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .sl-ios-main {
+        padding: 20px 0 48px;
+      }
+      .sl-ios-hero,
+      .sl-ios-section {
+        padding: 20px 16px;
+      }
+      .sl-ios-steps-grid {
+        grid-template-columns: 1fr;
+      }
+      .sl-ios-hero-actions .sl-btn,
+      .sl-ios-ipa-box .sl-btn {
+        width: 100%;
+        height: auto;
+        min-height: 40px;
+        white-space: normal;
+        justify-content: center;
+        text-align: center;
+        padding: 10px 14px;
+      }
+    }
+    @media (max-width: 480px) {
+      .sl-ios-hide-xs {
+        display: none;
+      }
+      .sl-header-actions .sl-btn-primary {
+        padding: 0 10px;
+        font-size: 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="sl-header">
+    <div class="sl-container sl-header-inner">
+      <a href="/" class="sl-brand">
+        <span class="sl-brand-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z"/>
+            <path d="M8.5 11.2H9.6M14.4 11.2H15.5"/>
+            <path d="M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z"/>
+            <path d="M12 15.6V17"/>
+          </svg>
+        </span>
+        <span>StrictAI</span>
+      </a>
+
+      <nav class="sl-nav" aria-label="Навігація">
+        <a href="/">Головна</a>
+        <a href="/app/?demo=1">Демо у браузері</a>
+        <a href="/download/strictai.apk" download="StrictAI.apk" data-cta-source="ios_nav_apk">Android APK</a>
+      </nav>
+
+      <div class="sl-header-actions">
+        <a href="/" class="sl-btn sl-btn-secondary sl-btn-sm sl-ios-hide-xs">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5M11 18L5 12L11 6"/>
+          </svg>
+          <span>На головну</span>
+        </a>
+        <a href="/download/strictai.apk" download="StrictAI.apk" class="sl-btn sl-btn-secondary sl-btn-sm sl-ios-hide-xs" data-cta-source="ios_header_apk">
+          <span>Android APK</span>
+        </a>
+        <button type="button" id="sl-theme-toggle" class="sl-icon-btn" aria-label="Увімкнути темну тему">
+          <span class="sl-icon" data-icon="moon">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.4 14.6A8.5 8.5 0 0 1 9.4 3.6A8.5 8.5 0 1 0 20.4 14.6Z"/>
+            </svg>
+          </span>
+          <span class="sl-icon" data-icon="sun" style="display:none;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"/>
+              <path d="M12 2V4.2M12 19.8V22M4.93 4.93L6.49 6.49M17.51 17.51L19.07 19.07M2 12H4.2M19.8 12H22M4.93 19.07L6.49 17.51M17.51 6.49L19.07 4.93"/>
+            </svg>
+          </span>
+        </button>
+        <a href="/app/?demo=1" class="sl-btn sl-btn-primary sl-btn-sm" data-cta-source="ios_header_demo">
+          <span>Відкрити додаток</span>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12H19M13 6L19 12L13 18"/>
+          </svg>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="ios-page-root" class="sl-ios-main">
+    <div class="sl-container">
+      <div class="sl-ios-wrap">
+        <section class="sl-ios-hero">
+          <div class="sl-ios-hero-copy">
+            <div class="sl-ios-badge-row">
+              <span class="sl-eyebrow">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="6" y="2.5" width="12" height="19" rx="2.5"/>
+                  <path d="M10.5 18.5H13.5"/>
+                </svg>
+                <span>IPHONE ТА IPAD · БЕЗ APP STORE</span>
+              </span>
+              <span id="ios-device-badge" class="sl-ios-device-pill" role="status" aria-live="polite"></span>
+            </div>
+
+            <h1 class="sl-ios-title">Встановлення StrictAI на iPhone та iPad без App Store</h1>
+            <p class="sl-ios-lead">
+              StrictAI запускається на iPhone та iPad напряму — без очікування в App Store. Найпростіший шлях — додати додаток на Початковий екран прямо з Safari за 15 секунд: він працює на весь екран, зберігає уроки на пристрої навіть без інтернету й сам оновлюється. Для просунутих користувачів доступний також файл встановлення <code>.ipa</code>.
+            </p>
+
+            <div class="sl-ios-hero-actions">
+              <a href="/app/?demo=1" class="sl-btn sl-btn-primary sl-btn-lg" data-cta-source="ios_hero_safari">
+                <span>Відкрити додаток у Safari</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12H19M13 6L19 12L13 18"/>
+                </svg>
+              </a>
+              <a href="#ios-method-1" class="sl-btn sl-btn-secondary sl-btn-lg">
+                <span>Інструкція для Safari</span>
+              </a>
+              <a href="#ios-method-2" class="sl-btn sl-btn-secondary sl-btn-lg">
+                <span>Завантажити .ipa</span>
+              </a>
+            </div>
+          </div>
+
+          <aside id="ios-qr-card" class="sl-ios-qr-card" aria-label="QR-код для відкриття на iPhone">
+            <p class="sl-ios-qr-title">Відкрити цю сторінку на iPhone</p>
+            <div id="ios-qr-frame" class="sl-ios-qr-frame"></div>
+            <p class="sl-ios-qr-url" id="ios-qr-url-text"></p>
+            <button type="button" id="ios-copy-url-btn" class="sl-btn sl-btn-secondary sl-btn-sm">
+              <span>Скопіювати посилання</span>
+            </button>
+          </aside>
+
+          <aside id="ios-safari-panel" class="sl-ios-safari-panel" aria-label="Швидкий запуск на iPhone або iPad">
+            <h2>Готово до встановлення на вашому пристрої</h2>
+            <p>
+              Натисніть кнопку нижче, щоб відкрити StrictAI у Safari, а потім додайте його на Початковий екран за 4 прості кроки зі Способу 1.
+            </p>
+            <a href="/app/?demo=1" class="sl-btn sl-btn-primary" data-cta-source="ios_detected_safari">
+              <span>Відкрити додаток у Safari</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12H19M13 6L19 12L13 18"/>
+              </svg>
+            </a>
+          </aside>
+        </section>
+
+        <!-- Спосіб 1 -->
+        <section id="ios-method-1" class="sl-ios-section sl-ios-method-primary">
+          <div class="sl-ios-section-head">
+            <div class="sl-ios-section-title-group">
+              <div class="sl-ios-tag-row">
+                <span class="sl-ios-tag sl-ios-tag-rec">Рекомендовано для 95% сімей</span>
+                <span id="ios-method1-device-badge" class="sl-ios-device-pill"></span>
+              </div>
+              <h2>Спосіб 1 — За 15 секунд прямо з Safari (Рекомендовано, без ПК)</h2>
+              <p class="sl-ios-section-desc">
+                Жодного комп'ютера, кабелів чи сторонніх програм. Іконка StrictAI з'явиться на робочому столі iPhone або iPad і відкриватиметься на весь екран — уроки й тести залишаться під рукою навіть без інтернету.
+              </p>
+            </div>
+            <a href="/app/?demo=1" class="sl-btn sl-btn-primary" data-cta-source="ios_method1_open">
+              <span>Відкрити додаток у Safari</span>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12H19M13 6L19 12L13 18"/>
+              </svg>
+            </a>
+          </div>
+
+          <div class="sl-ios-steps-grid">
+            <!-- Крок 1 -->
+            <article class="sl-ios-step-card">
+              <div class="sl-ios-step-head">
+                <span class="sl-ios-step-num">КРОК 01</span>
+              </div>
+              <div class="sl-ios-phone-diagram" aria-hidden="true">
+                <svg viewBox="0 0 180 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="12" y="8" width="156" height="264" rx="26" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="2"/>
+                  <rect x="64" y="18" width="52" height="10" rx="5" fill="var(--ink-primary)"/>
+                  <rect x="24" y="42" width="132" height="164" rx="12" fill="var(--bg-canvas)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <rect x="68" y="64" width="44" height="44" rx="11" fill="#09090B"/>
+                  <path d="M79 81L76 75A3 3 0 0 1 81 71L86 75A13 13 0 0 1 94 75L99 71A3 3 0 0 1 104 75L101 81L104 88L99 98L94 102H86L81 98L76 88Z" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <rect x="44" y="120" width="92" height="10" rx="4" fill="var(--ink-primary)"/>
+                  <rect x="54" y="136" width="72" height="7" rx="3.5" fill="var(--ink-subtle)"/>
+                  <rect x="40" y="158" width="100" height="24" rx="7" fill="var(--ink-primary)"/>
+                  <rect x="64" y="167" width="52" height="6" rx="3" fill="var(--bg-surface)"/>
+                  <!-- Safari bottom URL bar -->
+                  <rect x="24" y="216" width="132" height="28" rx="10" fill="var(--bg-surface)" stroke="var(--ink-primary)" stroke-width="2"/>
+                  <text x="90" y="234" text-anchor="middle" fill="var(--ink-primary)" font-family="monospace" font-size="10.5" font-weight="700">strictai.ua/app/</text>
+                  <rect x="66" y="256" width="48" height="4" rx="2" fill="var(--ink-subtle)"/>
+                </svg>
+              </div>
+              <h3 class="sl-ios-step-title">Відкрий /app/ у Safari</h3>
+              <p class="sl-ios-step-text">
+                Обов'язково відкрий посилання у стандартному браузері Safari, а не у вбудованому вікні Telegram чи Instagram.
+              </p>
+            </article>
+
+            <!-- Крок 2 -->
+            <article class="sl-ios-step-card">
+              <div class="sl-ios-step-head">
+                <span class="sl-ios-step-num">КРОК 02</span>
+              </div>
+              <div class="sl-ios-phone-diagram" aria-hidden="true">
+                <svg viewBox="0 0 180 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="12" y="8" width="156" height="264" rx="26" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="2"/>
+                  <rect x="64" y="18" width="52" height="10" rx="5" fill="var(--ink-primary)"/>
+                  <rect x="24" y="42" width="132" height="160" rx="12" fill="var(--bg-canvas)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <rect x="36" y="58" width="108" height="14" rx="4" fill="var(--border-hairline)"/>
+                  <rect x="36" y="82" width="84" height="10" rx="4" fill="var(--border-hairline)"/>
+                  <rect x="36" y="100" width="98" height="10" rx="4" fill="var(--border-hairline)"/>
+                  <path d="M90 162V194M83 187L90 195L97 187" stroke="var(--ink-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  <!-- Safari bottom bar with Share highlighted -->
+                  <rect x="24" y="212" width="132" height="34" rx="10" fill="var(--bg-subtle)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <path d="M40 225L35 229L40 233" stroke="var(--ink-subtle)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M58 225L63 229L58 233" stroke="var(--ink-subtle)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <!-- Share button circle highlight -->
+                  <circle cx="90" cy="229" r="14" fill="var(--ink-primary)"/>
+                  <path d="M84 228V235H96V228" stroke="var(--bg-surface)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M90 231V221M86.5 224.5L90 221L93.5 224.5" stroke="var(--bg-surface)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <rect x="116" y="223" width="10" height="12" rx="2" stroke="var(--ink-subtle)" stroke-width="1.5"/>
+                  <rect x="135" y="223" width="10" height="10" rx="2" stroke="var(--ink-subtle)" stroke-width="1.5"/>
+                  <rect x="66" y="256" width="48" height="4" rx="2" fill="var(--ink-subtle)"/>
+                </svg>
+              </div>
+              <h3 class="sl-ios-step-title">Натисни іконку «Поділитися» внизу екрана</h3>
+              <p class="sl-ios-step-text">
+                Знайди кнопку із квадратом та стрілкою вгору по центру нижньої панелі Safari.
+              </p>
+            </article>
+
+            <!-- Крок 3 -->
+            <article class="sl-ios-step-card">
+              <div class="sl-ios-step-head">
+                <span class="sl-ios-step-num">КРОК 03</span>
+              </div>
+              <div class="sl-ios-phone-diagram" aria-hidden="true">
+                <svg viewBox="0 0 180 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="12" y="8" width="156" height="264" rx="26" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="2"/>
+                  <rect x="64" y="18" width="52" height="10" rx="5" fill="var(--ink-primary)"/>
+                  <rect x="24" y="42" width="132" height="52" rx="10" fill="var(--bg-canvas)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <!-- Share sheet -->
+                  <rect x="22" y="96" width="136" height="150" rx="14" fill="var(--bg-subtle)" stroke="var(--border-strong)" stroke-width="1.5"/>
+                  <rect x="74" y="103" width="32" height="3.5" rx="1.75" fill="var(--ink-subtle)"/>
+                  <rect x="32" y="116" width="116" height="26" rx="7" fill="var(--bg-surface)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <rect x="42" y="126" width="56" height="6" rx="3" fill="var(--ink-subtle)"/>
+                  <!-- Highlighted row: Add to Home Screen -->
+                  <rect x="32" y="149" width="116" height="36" rx="8" fill="var(--ink-primary)"/>
+                  <rect x="42" y="159" width="16" height="16" rx="4" stroke="var(--bg-surface)" stroke-width="1.6"/>
+                  <path d="M50 163V171M46 167H54" stroke="var(--bg-surface)" stroke-width="1.6" stroke-linecap="round"/>
+                  <text x="65" y="165" fill="var(--bg-surface)" font-family="sans-serif" font-size="8.5" font-weight="700">На Початковий</text>
+                  <text x="65" y="176" fill="var(--bg-surface)" font-family="sans-serif" font-size="8.5" font-weight="700">екран</text>
+                  <rect x="32" y="193" width="116" height="24" rx="7" fill="var(--bg-surface)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <rect x="42" y="202" width="68" height="6" rx="3" fill="var(--ink-subtle)"/>
+                  <rect x="66" y="256" width="48" height="4" rx="2" fill="var(--ink-subtle)"/>
+                </svg>
+              </div>
+              <h3 class="sl-ios-step-title">Обери «На Початковий екран» (Add to Home Screen)</h3>
+              <p class="sl-ios-step-text">
+                Прогорни список дій трохи вниз, натисни «На Початковий екран» і підтвердь кнопкою «Додати» вгорі праворуч.
+              </p>
+            </article>
+
+            <!-- Крок 4 -->
+            <article class="sl-ios-step-card">
+              <div class="sl-ios-step-head">
+                <span class="sl-ios-step-num">КРОК 04</span>
+              </div>
+              <div class="sl-ios-phone-diagram" aria-hidden="true">
+                <svg viewBox="0 0 180 280" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect x="12" y="8" width="156" height="264" rx="26" fill="var(--bg-surface)" stroke="var(--border-strong)" stroke-width="2"/>
+                  <rect x="64" y="18" width="52" height="10" rx="5" fill="var(--ink-primary)"/>
+                  <rect x="24" y="42" width="132" height="202" rx="12" fill="var(--bg-canvas)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <!-- Home screen grid -->
+                  <rect x="36" y="60" width="28" height="28" rx="7" fill="var(--bg-subtle)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <rect x="76" y="60" width="28" height="28" rx="7" fill="var(--bg-subtle)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <rect x="116" y="60" width="28" height="28" rx="7" fill="var(--bg-subtle)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <!-- Highlighted StrictAI app icon -->
+                  <rect x="33" y="106" width="34" height="34" rx="9" fill="#09090B" stroke="var(--ink-primary)" stroke-width="1.5"/>
+                  <path d="M43 119L41 115A2.2 2.2 0 0 1 45 112L48 115A9 9 0 0 1 52 115L55 112A2.2 2.2 0 0 1 59 115L57 119L59 124L55.5 131L52 134H48L44.5 131L41 124Z" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                  <text x="50" y="152" text-anchor="middle" fill="var(--ink-primary)" font-family="sans-serif" font-size="8.5" font-weight="700">StrictAI</text>
+                  <rect x="76" y="109" width="28" height="28" rx="7" fill="var(--bg-subtle)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <rect x="116" y="109" width="28" height="28" rx="7" fill="var(--bg-subtle)" stroke="var(--border-hairline)" stroke-width="1"/>
+                  <!-- Offline ready badge -->
+                  <rect x="34" y="176" width="112" height="26" rx="8" fill="var(--bg-surface)" stroke="var(--status-ok-border)" stroke-width="1.2"/>
+                  <circle cx="48" cy="189" r="5" fill="var(--status-ok)"/>
+                  <path d="M45.8 189L47.3 190.6L50.4 187.4" stroke="#FFFFFF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  <text x="59" y="192" fill="var(--ink-primary)" font-family="sans-serif" font-size="8.5" font-weight="600">Екран + без мережі</text>
+                  <rect x="36" y="216" width="108" height="18" rx="8" fill="var(--bg-subtle)"/>
+                  <rect x="66" y="256" width="48" height="4" rx="2" fill="var(--ink-subtle)"/>
+                </svg>
+              </div>
+              <h3 class="sl-ios-step-title">Запускай на весь екран як звичайний додаток — працює і без інтернету</h3>
+              <p class="sl-ios-step-text">
+                Відкривай StrictAI з іконки на робочому столі — без адресного рядка Safari та зі збереженим доступом без інтернету.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <!-- Спосіб 2 -->
+        <section id="ios-method-2" class="sl-ios-section">
+          <div class="sl-ios-section-head">
+            <div class="sl-ios-section-title-group">
+              <div class="sl-ios-tag-row">
+                <span class="sl-ios-tag">Для досвідчених користувачів</span>
+              </div>
+              <h2>Спосіб 2 — Нативний .ipa файл (AltStore / SideStore / Sideloadly)</h2>
+              <p class="sl-ios-section-desc">
+                Якщо потрібен саме окремий файл додатка у форматі <code>.ipa</code>, завантажте інсталяційний пакет StrictAI та встановіть його на пристрій за допомогою свого Apple ID.
+              </p>
+            </div>
+          </div>
+
+          <div class="sl-ios-ipa-grid">
+            <ol class="sl-ios-ipa-steps">
+              <li>
+                <span class="sl-ios-ipa-idx">1</span>
+                <span>
+                  <strong>Завантажте пакет <code>StrictAI.ipa</code></strong> на комп'ютер (Windows або macOS) чи безпосередньо у додаток «Файли» на вашому iPhone або iPad.
+                </span>
+              </li>
+              <li>
+                <span class="sl-ios-ipa-idx">2</span>
+                <span>
+                  <strong>Встановіть через AltStore, SideStore або Sideloadly:</strong> відкрийте програму на ПК (для SideStore комп'ютер потрібен лише при першому налаштуванні), оберіть <code>StrictAI.ipa</code> і підпишіть своїм Apple ID.
+                </span>
+              </li>
+              <li>
+                <span class="sl-ios-ipa-idx">3</span>
+                <span>
+                  <strong>Довіртеся профілю розробника на iPhone:</strong> перейдіть у <em>Параметри &rarr; Загальні &rarr; VPN та керування пристроєм</em>, оберіть свій Apple ID і натисніть «Довіряти».
+                </span>
+              </li>
+            </ol>
+
+            <div class="sl-ios-ipa-box">
+              <a href="/download/strictai.ipa" download="StrictAI.ipa" class="sl-btn sl-btn-secondary sl-btn-lg" data-cta-source="ios_ipa_download">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3V15M7 10L12 15L17 10"/>
+                  <path d="M5 20H19"/>
+                </svg>
+                <span>Завантажити StrictAI.ipa</span>
+              </a>
+              <p class="sl-ios-ipa-meta">
+                Файл <code>StrictAI.ipa</code> завантажується напряму з <code>/download/strictai.ipa</code> (перевірити цілісність файлу можна у розділі релізів на GitHub).
+              </p>
+              <a href="/download/strictai.apk" download="StrictAI.apk" class="sl-btn sl-btn-secondary sl-btn-sm" data-cta-source="ios_page_android_apk">
+                <span>Потрібен Android? Завантажити StrictAI.apk</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="sl-ios-warn-box" role="note">
+            <span class="sl-icon" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9.25"/>
+                <path d="M12 8V12.5M12 16H12.01"/>
+              </svg>
+            </span>
+            <div>
+              <strong>Чесно про 7-денне оновлення Apple ID:</strong> для безкоштовного облікового запису Apple сертифікат локально підписаного <code>.ipa</code> діє рівно 7 днів, тому щотижня додаток потрібно оновлювати через AltStore, SideStore або Sideloadly (якщо немає платної підписки Apple Developer). Саме тому для більшості сімей набагато зручніший Спосіб 1 через Safari «На Початковий екран» — він працює на весь екран без комп'ютера й не вимагає перепідпису кожні 7 днів.
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="sl-footer">
+    <div class="sl-container sl-footer-grid">
+      <div>
+        <div class="sl-brand" style="margin-bottom:8px;">
+          <span class="sl-brand-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5.5 8.5L4 5.5A1.8 1.8 0 0 1 6.8 3.6L9.2 5.4A7.6 7.6 0 0 1 14.8 5.4L17.2 3.6A1.8 1.8 0 0 1 20 5.5L18.5 8.5L20 12.2L17.4 17.8L14.2 20H9.8L6.6 17.8L4 12.2Z"/>
+              <path d="M8.5 11.2H9.6M14.4 11.2H15.5"/>
+              <path d="M9.6 14.6L12 13.3L14.4 14.6L13.5 17H10.5Z"/>
+            </svg>
+          </span>
+          <span>StrictAI</span>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--ink-muted);max-width:460px;">
+          Встановлення StrictAI на iPhone та iPad без App Store · Підтримка: support@strictai.ua
+        </p>
+      </div>
+
+      <div class="sl-footer-links">
+        <a href="/">Головна сторінка (/)</a>
+        <a href="/app/?demo=1">Відкрити додаток (/app/?demo=1)</a>
+        <a href="/download/strictai.apk" download="StrictAI.apk">Android APK (/download/strictai.apk)</a>
+        <a href="/offer">Публічна оферта</a>
+        <a href="/privacy">Політика конфіденційності</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./js/telemetry.js"></script>
+  <script src="./js/qr-svg.js"></script>
+  <script src="./js/theme-studio.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var THEME_KEY = 'strictai_landing_theme';
+
+      function applyTheme(theme) {
+        var resolved = theme === 'dark' ? 'dark' : 'light';
+        var root = document.documentElement;
+        root.classList.add('sl-theme-switching');
+        root.setAttribute('data-theme', resolved);
+        void root.offsetHeight;
+        root.classList.remove('sl-theme-switching');
+
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute('content', resolved === 'dark' ? '#09090B' : '#F6F6F7');
+        }
+
+        try {
+          window.localStorage.setItem(THEME_KEY, resolved);
+        } catch (_err) {
+          /* ignore */
+        }
+
+        var btn = document.getElementById('sl-theme-toggle');
+        if (btn) {
+          btn.setAttribute('aria-label', resolved === 'dark' ? 'Увімкнути світлу тему' : 'Увімкнути темну тему');
+          var sunEl = btn.querySelector('[data-icon="sun"]');
+          var moonEl = btn.querySelector('[data-icon="moon"]');
+          if (sunEl) sunEl.style.display = resolved === 'dark' ? 'inline-flex' : 'none';
+          if (moonEl) moonEl.style.display = resolved === 'dark' ? 'none' : 'inline-flex';
+        }
+      }
+
+      function detectIosDevice() {
+        var ua = (navigator.userAgent || '').toString();
+        var platform = (navigator.platform || '').toString();
+        var maxTouch = typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints : 0;
+        var isClassicIos = /iPhone|iPad|iPod/i.test(ua) && !window.MSStream;
+        var isIpadOs = platform === 'MacIntel' && maxTouch > 1;
+        return isClassicIos || isIpadOs;
+      }
+
+      function trackEvent(name, props) {
+        if (window.StrictTelemetry && typeof window.StrictTelemetry.track === 'function') {
+          window.StrictTelemetry.track(name, props || {});
+        }
+      }
+
+      document.addEventListener('DOMContentLoaded', function () {
+        var saved = 'light';
+        try {
+          var stored = window.localStorage.getItem(THEME_KEY);
+          if (stored === 'dark' || stored === 'light') saved = stored;
+        } catch (_err) {
+          /* ignore */
+        }
+        applyTheme(saved);
+
+        var btn = document.getElementById('sl-theme-toggle');
+        if (btn && !btn.getAttribute('data-sl-theme-bound')) {
+          btn.setAttribute('data-sl-theme-bound', '1');
+          btn.addEventListener('click', function () {
+            var curr = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            applyTheme(curr === 'dark' ? 'light' : 'dark');
+          });
+        }
+
+        var pageRoot = document.getElementById('ios-page-root');
+        var heroBadge = document.getElementById('ios-device-badge');
+        var method1Badge = document.getElementById('ios-method1-device-badge');
+        var isIos = detectIosDevice();
+
+        if (isIos) {
+          if (pageRoot) pageRoot.classList.add('is-ios-device');
+          if (heroBadge) heroBadge.textContent = 'Ви зайшли з iPhone / iPad';
+          if (method1Badge) method1Badge.textContent = 'Ви зайшли з iPhone / iPad';
+        } else {
+          if (pageRoot) pageRoot.classList.remove('is-ios-device');
+          var iosUrl = (window.location.origin || '') + '/ios';
+          var qrFrame = document.getElementById('ios-qr-frame');
+          var qrUrlText = document.getElementById('ios-qr-url-text');
+          if (qrUrlText) {
+            qrUrlText.textContent = iosUrl;
+          }
+          if (qrFrame && window.StrictQrSvg && typeof window.StrictQrSvg.renderSvgElement === 'function') {
+            while (qrFrame.firstChild) {
+              qrFrame.removeChild(qrFrame.firstChild);
+            }
+            qrFrame.appendChild(
+              window.StrictQrSvg.renderSvgElement(iosUrl, {
+                size: 164,
+                margin: 4,
+                darkColor: '#09090B',
+                lightColor: '#FFFFFF',
+                ariaLabel: 'QR-код для відкриття інструкції встановлення StrictAI на iPhone'
+              })
+            );
+          }
+
+          var copyBtn = document.getElementById('ios-copy-url-btn');
+          if (copyBtn) {
+            var copyLabel = copyBtn.querySelector('span');
+            copyBtn.addEventListener('click', function () {
+              if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                navigator.clipboard.writeText(iosUrl).then(function () {
+                  if (copyLabel) copyLabel.textContent = 'Посилання скопійовано';
+                  window.setTimeout(function () {
+                    if (copyLabel) copyLabel.textContent = 'Скопіювати посилання';
+                  }, 2200);
+                }).catch(function () {
+                  if (copyLabel) copyLabel.textContent = iosUrl;
+                });
+              } else if (copyLabel) {
+                copyLabel.textContent = iosUrl;
+              }
+            });
+          }
+        }
+
+        var trackedLinks = document.querySelectorAll('[data-cta-source]');
+        for (var i = 0; i < trackedLinks.length; i++) {
+          trackedLinks[i].addEventListener('click', function (ev) {
+            var source = ev.currentTarget.getAttribute('data-cta-source') || 'ios_page';
+            trackEvent('ios_cta_click', { source: source, is_ios: isIos });
+          });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

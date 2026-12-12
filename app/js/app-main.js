@@ -629,13 +629,13 @@
                 h('div', { className: 'sa-card sa-card-pad sa-stack' },
                   h('span', { className: 'sa-badge sa-badge-ink', style: { alignSelf: 'flex-start' } },
                     h(Icon, { name: 'shieldCheck', size: 12 }),
-                    'SWISS INDUSTRIAL STUDY ENGINE'
+                    'СИСТЕМА ЧЕСНОГО НАВЧАННЯ STRICTAI'
                   ),
                   h('h1', { className: 'sa-section-title', style: { fontSize: '22px', lineHeight: 1.18 } },
                     'Суворий AI-репетитор, античит НМТ і батьківський контроль'
                   ),
                   h('p', { className: 'sa-muted' },
-                    'Сократівське навчання без готових відповідей, захищені canvas-тести з трекінгом чесності та сімейний контракт на 17:00.'
+                    'Покрокове навчання без готових відповідей, захищені тести з контролем чесності та сімейний контракт на 17:00.'
                   ),
                   h('div', { className: 'sa-grid-3' },
                     h('div', { className: 'sa-card sa-card-subtle sa-card-pad sa-stack-sm', style: { gap: '4px' } },
@@ -1282,6 +1282,22 @@
 
     var userName = (user && (user.displayName || user.email)) || 'Олександр';
     var gradeLabel = getGradeLabel(state.goals && state.goals.gradeBand);
+    var isOnline = state.isOnline !== false;
+    var offlineQueue = Array.isArray(state.offlineSyncQueue) ? state.offlineSyncQueue : [];
+    var offlineQueueCount = offlineQueue.length;
+    var isSyncing = Boolean(state.isSyncing);
+    var netPillClass = 'sa-net-pill ';
+    var netPillLabel = 'Онлайн';
+    if (!isOnline) {
+      netPillClass += 'is-offline';
+      netPillLabel = offlineQueueCount > 0 ? ('Офлайн · ' + offlineQueueCount + ' у черзі') : 'Офлайн';
+    } else if (isSyncing || offlineQueueCount > 0) {
+      netPillClass += 'is-syncing';
+      netPillLabel = offlineQueueCount > 0 ? ('Синхр. ' + offlineQueueCount) : 'Синхр.';
+    } else {
+      netPillClass += 'is-online';
+      netPillLabel = 'Онлайн';
+    }
     var missedDot = Boolean(
       state.missedLesson &&
       state.missedLesson.isOverdue &&
@@ -1324,6 +1340,23 @@
           )
         ),
         h('div', { className: 'sa-top-actions' },
+          h('button', {
+            id: 'sa-net-status-pill',
+            type: 'button',
+            className: netPillClass,
+            'aria-label': 'Статус мережі та синхронізації: ' + netPillLabel,
+            title: isOnline
+              ? 'Натисніть для ручної синхронізації'
+              : 'Офлайн-режим: зміни накопичуються у локальній черзі',
+            onClick: function () {
+              if (store && typeof store.flushOfflineSyncQueue === 'function') {
+                store.flushOfflineSyncQueue({ manual: true });
+              }
+            }
+          },
+            h('span', { className: 'sa-net-dot', 'aria-hidden': 'true' }),
+            h('span', null, netPillLabel)
+          ),
           h('button', {
             type: 'button',
             className: 'sa-icon-btn',

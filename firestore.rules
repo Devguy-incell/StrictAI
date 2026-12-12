@@ -25,8 +25,29 @@ service cloud.firestore {
     //      - deletionRequestedAt: timestamp | string (ISO 8601, 1..40 chars) | null (optional)
     //      - createdAt: timestamp (required, recent on create, immutable on update)
     //      - updatedAt: timestamp (required, recent on create/update)
+    //      - prepPlan: map | null (optional, strict keys: targetScore, examDate, subjects, dailyMinutes, updatedAt, completedChecklistDate, completedChecklistIds)
     //      - entitlementTier: string (SERVER/ADMIN ONLY — client CANNOT create or modify)
     //      - strictPassVerified: bool (SERVER/ADMIN ONLY — client CANNOT create or modify)
+    //
+    // 1a. Subcollection: users/{userId}/errorNotebook
+    //     Document ID: {errorId}
+    //     Owner (`isOwner(userId)`), verified parent (`isVerifiedParentOfUser(userId, resource.data)`), or admin on read; owner or admin on write.
+    //     Fields:
+    //       - questionId: string (required, 1..80 chars, immutable on update)
+    //       - subjectId: string (required, 1..40 chars)
+    //       - topicTitle: string (required, 1..160 chars)
+    //       - promptText: string (required, 1..600 chars)
+    //       - options: list<string> (required, max 6 items, each 1..300 chars)
+    //       - correctIndex: int (required, 0..5)
+    //       - userWrongIndex: int (required, 0..5)
+    //       - explanation: string | null (optional, <= 800 chars)
+    //       - consecutiveCorrect: int (required, 0..10)
+    //       - mastered: bool (required)
+    //       - childId: string | null (optional, 1..80 chars)
+    //       - familyId: string | null (optional, 1..128 chars)
+    //       - lastReviewedAt: timestamp | string (ISO 8601, 1..40 chars) | null (optional)
+    //       - createdAt: timestamp | string (ISO 8601, 1..40 chars) (required, recent if timestamp on create, immutable on update)
+    //       - updatedAt: timestamp | string (ISO 8601, 1..40 chars) | null (optional)
     //
     // 2. Collection: diagnostics
     //    Document ID: {diagnosticId} (auto-ID)
@@ -194,6 +215,18 @@ service cloud.firestore {
       return items.size() <= idx || isValidString(items[idx], minLen, maxLen);
     }
 
+    // Validates a list of up to 6 bounded strings (prevents oversized array payloads)
+    function isValidStringListMax6(items, minLen, maxLen) {
+      return items is list &&
+             items.size() <= 6 &&
+             validStringItemAt(items, 0, minLen, maxLen) &&
+             validStringItemAt(items, 1, minLen, maxLen) &&
+             validStringItemAt(items, 2, minLen, maxLen) &&
+             validStringItemAt(items, 3, minLen, maxLen) &&
+             validStringItemAt(items, 4, minLen, maxLen) &&
+             validStringItemAt(items, 5, minLen, maxLen);
+    }
+
     // Validates a list of up to 20 bounded strings (prevents 1MB payload inside arrays)
     function isValidStringListMax20(items, minLen, maxLen) {
       return items is list &&
@@ -323,6 +356,31 @@ service cloud.firestore {
     // =========================================================================
 
     // 1. Users Validator
+    function isValidPrepPlan(plan) {
+      return plan == null ||
+             (
+               plan is map &&
+               plan.keys().hasOnly([
+                 'targetScore', 'examDate', 'subjects', 'dailyMinutes', 'updatedAt',
+                 'completedChecklistDate', 'completedChecklistIds'
+               ]) &&
+               plan.keys().hasAll([
+                 'targetScore', 'examDate', 'subjects', 'dailyMinutes'
+               ]) &&
+               plan.targetScore is int &&
+               plan.targetScore >= 100 &&
+               plan.targetScore <= 200 &&
+               isValidString(plan.examDate, 1, 20) &&
+               isValidStringListMax6(plan.subjects, 1, 40) &&
+               plan.dailyMinutes is int &&
+               plan.dailyMinutes >= 10 &&
+               plan.dailyMinutes <= 180 &&
+               isValidOptionalNullableTimestampOrString(plan, 'updatedAt', 1, 40) &&
+               isValidOptionalNullableString(plan, 'completedChecklistDate', 0, 16) &&
+               (!('completedChecklistIds' in plan) || isValidStringListMax20(plan.completedChecklistIds, 1, 80))
+             );
+    }
+
     function isValidUserFields(data, userId, checkFamilyMembership) {
       return hasRequiredFields(['role', 'createdAt', 'updatedAt']) &&
              isValidOptionalNullableString(data, 'displayName', 1, 100) &&
@@ -340,6 +398,7 @@ service cloud.firestore {
               data.familyId == '' ||
               (isValidString(data.familyId, 1, 128) &&
                (!checkFamilyMembership || isMemberOrParentAfter(data.familyId, userId)))) &&
+             (!('prepPlan' in data) || isValidPrepPlan(data.prepPlan)) &&
              isValidOptionalNullableString(data, 'legalConsentVersion', 1, 32) &&
              isValidOptionalNullableTimestampOrString(data, 'legalConsentAcceptedAt', 1, 40) &&
              isValidOptionalNullableTimestampOrString(data, 'deletionRequestedAt', 1, 40) &&
@@ -350,7 +409,7 @@ service cloud.firestore {
     function isValidUserCreate(data, userId) {
       return hasOnlyAllowedFields([
                'displayName', 'email', 'photoURL', 'role', 'locale',
-               'theme', 'gradeLevel', 'familyId',
+               'theme', 'gradeLevel', 'familyId', 'prepPlan',
                'legalConsentVersion', 'legalConsentAcceptedAt', 'deletionRequestedAt',
                'createdAt', 'updatedAt'
              ]) &&
@@ -364,7 +423,7 @@ service cloud.firestore {
                             (!('familyId' in resource.data) || data.familyId != resource.data.familyId);
       return hasOnlyAllowedFields([
                'displayName', 'email', 'photoURL', 'role', 'locale',
-               'theme', 'gradeLevel', 'familyId',
+               'theme', 'gradeLevel', 'familyId', 'prepPlan',
                'legalConsentVersion', 'legalConsentAcceptedAt', 'deletionRequestedAt',
                'createdAt', 'updatedAt',
                'entitlementTier', 'strictPassVerified'
@@ -372,6 +431,46 @@ service cloud.firestore {
              areImmutableFieldsUnchanged(['createdAt', 'entitlementTier', 'strictPassVerified']) &&
              isValidUserFields(data, userId, familyIdChanged) &&
              isRecentTimestamp(data.updatedAt);
+    }
+
+    // 1a. Error Notebook Validator (`users/{userId}/errorNotebook/{errorId}`)
+    function isValidErrorNotebookDoc(data, isCreate) {
+      return data.keys().hasOnly([
+               'questionId', 'subjectId', 'topicTitle', 'promptText', 'options',
+               'correctIndex', 'userWrongIndex', 'explanation',
+               'consecutiveCorrect', 'mastered', 'childId', 'familyId',
+               'lastReviewedAt', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasAll([
+               'questionId', 'subjectId', 'topicTitle', 'promptText', 'options',
+               'correctIndex', 'userWrongIndex',
+               'consecutiveCorrect', 'mastered', 'createdAt'
+             ]) &&
+             isValidString(data.questionId, 1, 80) &&
+             isValidString(data.subjectId, 1, 40) &&
+             isValidString(data.topicTitle, 1, 160) &&
+             isValidString(data.promptText, 1, 600) &&
+             isValidStringListMax6(data.options, 1, 300) &&
+             data.correctIndex is int &&
+             data.correctIndex >= 0 &&
+             data.correctIndex <= 5 &&
+             data.userWrongIndex is int &&
+             data.userWrongIndex >= 0 &&
+             data.userWrongIndex <= 5 &&
+             isValidOptionalNullableString(data, 'explanation', 0, 800) &&
+             data.consecutiveCorrect is int &&
+             data.consecutiveCorrect >= 0 &&
+             data.consecutiveCorrect <= 10 &&
+             data.mastered is bool &&
+             isValidOptionalNullableString(data, 'childId', 1, 80) &&
+             isValidOptionalNullableString(data, 'familyId', 1, 128) &&
+             isValidOptionalNullableTimestampOrString(data, 'lastReviewedAt', 1, 40) &&
+             (
+               isCreate
+                 ? (isRecentTimestamp(data.createdAt) || isValidString(data.createdAt, 1, 40))
+                 : (data.createdAt is timestamp || isValidString(data.createdAt, 1, 40))
+             ) &&
+             isValidOptionalNullableTimestampOrString(data, 'updatedAt', 1, 40);
     }
 
     // 2. Diagnostics Validator
@@ -658,6 +757,22 @@ service cloud.firestore {
                        isAdmin();
 
       allow delete: if isOwner(userId) || isAdmin();
+
+      // 1a. Error Notebook (`users/{userId}/errorNotebook/{errorId}`)
+      match /errorNotebook/{errorId} {
+        allow read: if isOwner(userId) || isAdmin() || isVerifiedParentOfUser(userId, resource.data);
+
+        allow create: if (isOwner(userId) &&
+                          isValidErrorNotebookDoc(request.resource.data, true)) ||
+                         isAdmin();
+
+        allow update: if (isOwner(userId) &&
+                          areImmutableFieldsUnchanged(['questionId', 'createdAt']) &&
+                          isValidErrorNotebookDoc(request.resource.data, false)) ||
+                         isAdmin();
+
+        allow delete: if isOwner(userId) || isAdmin();
+      }
     }
 
     // 2. Diagnostic Results (`diagnostics/{diagnosticId}`)

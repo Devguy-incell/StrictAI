@@ -12,7 +12,8 @@ import crypto from 'node:crypto';
 import * as llmProxy from './llm-proxy.js';
 import { createUpstashStore } from './upstash-store.js';
 
-const { isOriginAllowed } = llmProxy;
+const { isOriginAllowed, safeParseJson } = llmProxy;
+export { safeParseJson };
 
 export const STRICT_PASS_18_SKU_UAH = Object.freeze({
   individual: Object.freeze({
@@ -218,13 +219,11 @@ function peekUnverifiedJwtUid(token) {
   if (parts.length !== 3 || !parts[1]) return '';
   const payloadBytes = decodeBase64UrlToBytes(parts[1]);
   if (!payloadBytes) return '';
-  try {
-    const claims = JSON.parse(new TextDecoder().decode(payloadBytes));
-    const uid = claims?.sub || claims?.user_id;
-    return typeof uid === 'string' && isValidUid(uid) ? uid.trim() : '';
-  } catch {
-    return '';
-  }
+  const claimsParsed = safeParseJson(new TextDecoder().decode(payloadBytes), { maxDepth: 8, maxKeys: 64 });
+  if (!claimsParsed.ok || !claimsParsed.value) return '';
+  const claims = claimsParsed.value;
+  const uid = claims?.sub || claims?.user_id;
+  return typeof uid === 'string' && isValidUid(uid) ? uid.trim() : '';
 }
 
 function isValidP256KeyObj(keyObj) {
@@ -331,15 +330,14 @@ async function verifyFirebaseIdTokenLocal(token, expectedUid, env = {}, context 
   const sigBytes = decodeBase64UrlToBytes(parts[2]);
   if (!headerBytes || !payloadBytes || !sigBytes) return { valid: false };
 
-  let header;
-  let claims;
-  try {
-    const dec = new TextDecoder();
-    header = JSON.parse(dec.decode(headerBytes));
-    claims = JSON.parse(dec.decode(payloadBytes));
-  } catch {
+  const dec = new TextDecoder();
+  const headerParsed = safeParseJson(dec.decode(headerBytes), { maxDepth: 4, maxKeys: 32 });
+  const claimsParsed = safeParseJson(dec.decode(payloadBytes), { maxDepth: 8, maxKeys: 64 });
+  if (!headerParsed.ok || !claimsParsed.ok) {
     return { valid: false };
   }
+  const header = headerParsed.value;
+  const claims = claimsParsed.value;
 
   if (!header || header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
     return { valid: false };
@@ -364,11 +362,11 @@ async function verifyFirebaseIdTokenLocal(token, expectedUid, env = {}, context 
 
   let jwks = null;
   if (typeof env?.FIREBASE_JWKS_JSON === 'string' && env.FIREBASE_JWKS_JSON.trim()) {
-    try {
-      jwks = JSON.parse(env.FIREBASE_JWKS_JSON);
-    } catch {
+    const jwksParsed = safeParseJson(env.FIREBASE_JWKS_JSON, { maxDepth: 6, maxKeys: 120 });
+    if (!jwksParsed.ok) {
       return { valid: false };
     }
+    jwks = jwksParsed.value;
   } else if (projectId) {
     const fetchImpl = context?.fetchImpl || resolveFetch(env, context);
     if (!fetchImpl) return { valid: false };
@@ -523,12 +521,11 @@ export async function handleCreateInvoice(request, env = {}, options = {}) {
     return jsonResponse({ ok: false, error: 'payload_too_large' }, 413, corsOrigin);
   }
 
-  let body;
-  try {
-    body = JSON.parse(rawText);
-  } catch {
-    return jsonResponse({ ok: false, error: 'invalid_json' }, 400, corsOrigin);
+  const jsonResult = safeParseJson(rawText, { maxDepth: 10, maxKeys: 200 });
+  if (!jsonResult.ok) {
+    return jsonResponse({ ok: false, error: jsonResult.error }, 400, corsOrigin);
   }
+  const body = jsonResult.value;
 
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return jsonResponse({ ok: false, error: 'body_must_be_object' }, 400, corsOrigin);
@@ -1121,12 +1118,11 @@ export async function handleMonobankWebhook(request, env = {}, options = {}) {
     return jsonResponse({ ok: false, error: 'invalid_signature' }, 403);
   }
 
-  let payload;
-  try {
-    payload = JSON.parse(rawBuf.toString('utf8'));
-  } catch {
-    return jsonResponse({ ok: false, error: 'invalid_json' }, 400);
+  const jsonResult = safeParseJson(rawBuf.toString('utf8'), { maxDepth: 10, maxKeys: 200 });
+  if (!jsonResult.ok) {
+    return jsonResponse({ ok: false, error: jsonResult.error }, 400);
   }
+  const payload = jsonResult.value;
 
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return jsonResponse({ ok: false, error: 'body_must_be_object' }, 400);

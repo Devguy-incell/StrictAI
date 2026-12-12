@@ -330,7 +330,7 @@ export function createUpstashStore(env = {}, options = {}) {
       entry = {
         totalEvents: 0,
         events: {},
-        platforms: {},
+        platforms: { web_landing: 0, web_pwa: 0, android_apk: 0, ios_ipa: 0 },
         sessions: new Set(),
         coldStartSumMs: 0,
         coldStartCount: 0,
@@ -634,7 +634,7 @@ export function createUpstashStore(env = {}, options = {}) {
           const gwHash = parseHgetallResult(res.results[3]);
 
           const funnel = {};
-          const platforms = {};
+          const platforms = { web_landing: 0, web_pwa: 0, android_apk: 0, ios_ipa: 0 };
           for (const [k, v] of Object.entries(telHash)) {
             if (k.startsWith('event:')) {
               funnel[k.slice(6)] = toFiniteNonNegInt(v);
@@ -718,7 +718,9 @@ export function createUpstashStore(env = {}, options = {}) {
         totalEvents: dayMem ? dayMem.totalEvents : 0,
         uniqueSessions: dayMem ? dayMem.sessions.size : 0,
         funnel: dayMem ? { ...dayMem.events } : {},
-        platforms: dayMem ? { ...dayMem.platforms } : {},
+        platforms: dayMem
+          ? { web_landing: 0, web_pwa: 0, android_apk: 0, ios_ipa: 0, ...dayMem.platforms }
+          : { web_landing: 0, web_pwa: 0, android_apk: 0, ios_ipa: 0 },
         coldStartSumMs: coldSum,
         coldStartCount: coldCount,
         coldStartAvgMs: coldCount > 0 ? Math.round(coldSum / coldCount) : 0,

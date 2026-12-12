@@ -13,8 +13,8 @@
   var STORAGE_KEY_SESSION = 'strictai_session_uid';
   var STORAGE_KEY_PENDING_SID = 'strictai_pending_diagnostic_sid';
   var IDB_NAME = 'strictai_vault_db';
-  var IDB_VERSION = 1;
-  var IDB_STORES = ['users', 'diagnostics', 'families', 'strictPassOrders', 'meta'];
+  var IDB_VERSION = 2;
+  var IDB_STORES = ['users', 'diagnostics', 'families', 'strictPassOrders', 'errorNotebook', 'meta'];
 
   var HANDOFF_HMAC_SECRET = 'strictai-handoff-v1-integrity-key-2026';
   var HANDOFF_TTL_MS = 24 * 60 * 60 * 1000;
@@ -100,6 +100,14 @@
 
   function nowIso() {
     return new Date().toISOString();
+  }
+
+  function getTodayDateKey() {
+    var d = new Date();
+    var yyyy = d.getFullYear();
+    var mm = String(d.getMonth() + 1).padStart(2, '0');
+    var dd = String(d.getDate()).padStart(2, '0');
+    return yyyy + '-' + mm + '-' + dd;
   }
 
   /* ------------------------------------------------------------------ */
@@ -303,6 +311,7 @@
       diagnostics: {},
       families: {},
       strictPassOrders: {},
+      errorNotebook: {},
       meta: {}
     };
   }
@@ -819,6 +828,133 @@
       };
     }
 
+    function sanitizePrepPlanForCloud(plan) {
+      if (!plan || typeof plan !== 'object') {
+        return null;
+      }
+      var scoreNum = Math.round(Number(plan.targetScore));
+      if (!isFinite(scoreNum)) scoreNum = 175;
+      scoreNum = Math.max(100, Math.min(200, scoreNum));
+
+      var examDate = String(plan.examDate || '2027-05-20').trim().slice(0, 20);
+      if (!examDate) examDate = '2027-05-20';
+
+      var rawSubjects = Array.isArray(plan.subjects) ? plan.subjects : ['math', 'ukrainian', 'history'];
+      var cleanSubjects = [];
+      for (var i = 0; i < rawSubjects.length && cleanSubjects.length < 6; i++) {
+        var s = String(rawSubjects[i] || '').trim().slice(0, 40);
+        if (s && cleanSubjects.indexOf(s) === -1) {
+          cleanSubjects.push(s);
+        }
+      }
+      if (!cleanSubjects.length) {
+        cleanSubjects = ['math'];
+      }
+
+      var minsNum = Math.round(Number(plan.dailyMinutes));
+      if (!isFinite(minsNum)) minsNum = 20;
+      minsNum = Math.max(10, Math.min(180, minsNum));
+
+      var todayKey = getTodayDateKey();
+      var checklistDate = /^\d{4}-\d{2}-\d{2}$/.test(String(plan.completedChecklistDate || '').trim())
+        ? String(plan.completedChecklistDate).trim()
+        : todayKey;
+      var rawChecklist = checklistDate === todayKey && Array.isArray(plan.completedChecklistIds)
+        ? plan.completedChecklistIds
+        : [];
+      var completedChecklistIds = [];
+      for (var ci = 0; ci < rawChecklist.length && completedChecklistIds.length < 30; ci++) {
+        var cid = String(rawChecklist[ci] || '').trim().slice(0, 64);
+        if (cid && completedChecklistIds.indexOf(cid) === -1) {
+          completedChecklistIds.push(cid);
+        }
+      }
+
+      var upd = plan.updatedAt ? String(plan.updatedAt).trim().slice(0, 40) : nowIso().slice(0, 40);
+      if (!upd) upd = nowIso().slice(0, 40);
+
+      return {
+        targetScore: scoreNum,
+        examDate: examDate,
+        subjects: cleanSubjects,
+        dailyMinutes: minsNum,
+        completedChecklistDate: todayKey,
+        completedChecklistIds: completedChecklistIds,
+        updatedAt: upd
+      };
+    }
+
+    function sanitizeErrorDocId(rawId) {
+      var clean = String(rawId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80);
+      return clean || ('err_' + Date.now().toString(36));
+    }
+
+    function sanitizeErrorNotebookPayload(item) {
+      var src = item && typeof item === 'object' ? item : {};
+      var questionId = String(src.questionId || src.id || ('q_' + Date.now().toString(36))).trim().slice(0, 80) || 'q_item';
+      var subjectId = String(src.subjectId || src.subject || 'math').trim().slice(0, 40) || 'math';
+      var topicTitle = String(src.topicTitle || src.topic || 'Повторення теми').trim().slice(0, 160) || 'Повторення теми';
+      var promptText = String(src.promptText || src.prompt || 'Завдання для закріплення').trim().slice(0, 600) || 'Завдання';
+      var childId = src.childId ? String(src.childId).trim().slice(0, 80) : null;
+
+      var rawOpts = Array.isArray(src.options) ? src.options : [];
+      var cleanOpts = [];
+      for (var oi = 0; oi < rawOpts.length && cleanOpts.length < 6; oi++) {
+        var optStr = String(rawOpts[oi] === undefined || rawOpts[oi] === null ? '' : rawOpts[oi]).trim().slice(0, 300);
+        if (optStr) {
+          cleanOpts.push(optStr);
+        }
+      }
+      if (!cleanOpts.length) {
+        cleanOpts = ['Варіант А', 'Варіант Б'];
+      }
+
+      var maxOptIdx = Math.min(5, cleanOpts.length - 1);
+      var correctIdx = Math.round(Number(src.correctIndex));
+      if (!isFinite(correctIdx) || correctIdx < 0) correctIdx = 0;
+      if (correctIdx > maxOptIdx) correctIdx = maxOptIdx;
+
+      var wrongIdx = Math.round(Number(src.userWrongIndex));
+      if (!isFinite(wrongIdx) || wrongIdx < 0 || wrongIdx > maxOptIdx) {
+        wrongIdx = cleanOpts.length > 1 ? (correctIdx + 1) % cleanOpts.length : 0;
+      }
+
+      var explanation = src.explanation !== undefined && src.explanation !== null
+        ? String(src.explanation).slice(0, 800)
+        : null;
+
+      var streak = Math.round(Number(src.consecutiveCorrect));
+      if (!isFinite(streak) || streak < 0) streak = 0;
+      if (streak > 10) streak = 10;
+
+      var mastered = streak >= 2;
+      var lastReviewedAt = src.lastReviewedAt ? String(src.lastReviewedAt).trim().slice(0, 40) : null;
+      var createdAt = src.createdAt ? String(src.createdAt).trim().slice(0, 40) : nowIso().slice(0, 40);
+      if (!createdAt) createdAt = nowIso().slice(0, 40);
+      var updatedAt = src.updatedAt ? String(src.updatedAt).trim().slice(0, 40) : nowIso().slice(0, 40);
+      if (!updatedAt) updatedAt = nowIso().slice(0, 40);
+
+      var out = {
+        questionId: questionId,
+        subjectId: subjectId,
+        topicTitle: topicTitle,
+        promptText: promptText,
+        options: cleanOpts,
+        correctIndex: correctIdx,
+        userWrongIndex: wrongIdx,
+        explanation: explanation,
+        consecutiveCorrect: streak,
+        mastered: mastered,
+        lastReviewedAt: lastReviewedAt,
+        createdAt: createdAt,
+        updatedAt: updatedAt
+      };
+      if (childId) {
+        out.childId = childId;
+      }
+      return out;
+    }
+
     function sanitizePublicUser(record) {
       if (!record) {
         return null;
@@ -840,6 +976,7 @@
         strictPassExpiresAt: parseTimestampIso(record.strictPassExpiresAt),
         latestDiagnostic: record.latestDiagnostic ? cloneData(record.latestDiagnostic) : null,
         activePass: verifiedPass || (record.activePass ? cloneData(record.activePass) : null),
+        prepPlan: record.prepPlan ? sanitizePrepPlanForCloud(record.prepPlan) : null,
         legalConsentVersion: record.legalConsentVersion || null,
         legalConsentAcceptedAt: record.legalConsentAcceptedAt || null,
         createdAt: record.createdAt || null,
@@ -1070,13 +1207,17 @@
         };
         var allowedUserKeys = [
           'displayName', 'email', 'photoURL', 'role', 'locale',
-          'theme', 'gradeLevel', 'familyId',
+          'theme', 'gradeLevel', 'familyId', 'prepPlan',
           'legalConsentVersion', 'legalConsentAcceptedAt', 'deletionRequestedAt'
         ];
         for (var ui = 0; ui < allowedUserKeys.length; ui++) {
           var uk = allowedUserKeys[ui];
           if (src[uk] !== undefined) {
-            userCloud[uk] = src[uk];
+            if (uk === 'prepPlan') {
+              userCloud.prepPlan = src.prepPlan === null ? null : sanitizePrepPlanForCloud(src.prepPlan);
+            } else {
+              userCloud[uk] = src[uk];
+            }
           }
         }
         if (src._isNewUser) {
@@ -1213,6 +1354,7 @@
         strictPassExpiresAt: parseTimestampIso(existing.strictPassExpiresAt),
         latestDiagnostic: existing.latestDiagnostic || null,
         activePass: verifiedPass || existing.activePass || null,
+        prepPlan: existing.prepPlan ? sanitizePrepPlanForCloud(existing.prepPlan) : null,
         legalConsentVersion: mergedConsentVersion,
         legalConsentAcceptedAt: mergedConsentAt,
         createdAt: existing.createdAt || nowIso(),
@@ -2446,6 +2588,118 @@
       };
     }
 
+    /* ---------------- Prep Plan & Error Notebook Sync ---------------- */
+
+    async function savePrepPlan(prepPlan) {
+      await init();
+      var cleanPlan = sanitizePrepPlanForCloud(prepPlan);
+      if (!cleanPlan) {
+        return { ok: false, localOnly: true };
+      }
+      if (!state.user || !state.user.uid) {
+        return { ok: true, localOnly: true, prepPlan: cleanPlan };
+      }
+      var uid = state.user.uid;
+      var ts = nowIso();
+      await vault.setDoc('users', uid, {
+        prepPlan: cleanPlan,
+        updatedAt: ts
+      }, { merge: true });
+      var cloudAuthed = isCloudAuthenticated();
+      var cloudSynced = false;
+      var cloudError = null;
+      if (cloudAuthed) {
+        try {
+          await syncDocToCloud('users', uid, { prepPlan: cleanPlan }, true);
+          cloudSynced = true;
+        } catch (cloudErr) {
+          cloudSynced = false;
+          cloudError = (cloudErr && cloudErr.message) || 'cloud_sync_failed';
+        }
+      }
+      await refreshDerivedStateForUser(uid);
+      emitChange();
+      return {
+        ok: cloudAuthed ? cloudSynced : true,
+        localOnly: !cloudAuthed || !cloudSynced,
+        error: cloudError,
+        prepPlan: cleanPlan
+      };
+    }
+
+    async function syncErrorNotebookItem(item) {
+      await init();
+      var errorId = sanitizeErrorDocId(item && (item.id || item.questionId));
+      var payload = sanitizeErrorNotebookPayload(item);
+      if (!state.user || !state.user.uid) {
+        return { ok: true, localOnly: true, id: errorId, item: Object.assign({ id: errorId }, payload) };
+      }
+      var uid = state.user.uid;
+      var vaultKey = uid + '__' + errorId;
+      await vault.setDoc('errorNotebook', vaultKey, Object.assign({}, payload, {
+        id: errorId,
+        uid: uid
+      }), { merge: true });
+
+      var cloudAuthed = isCloudAuthenticated();
+      var cloudSynced = false;
+      var cloudError = null;
+      if (cloudAuthed) {
+        try {
+          var fs = firebaseRuntime.firestoreMod;
+          var ref = fs.doc(firebaseRuntime.db, 'users', uid, 'errorNotebook', errorId);
+          await fs.setDoc(ref, payload, { merge: true });
+          cloudSynced = true;
+        } catch (cloudErr) {
+          cloudSynced = false;
+          cloudError = (cloudErr && cloudErr.message) || 'cloud_sync_failed';
+        }
+      }
+      return {
+        ok: cloudAuthed ? cloudSynced : true,
+        localOnly: !cloudAuthed || !cloudSynced,
+        error: cloudError,
+        id: errorId,
+        item: Object.assign({ id: errorId }, payload)
+      };
+    }
+
+    async function loadErrorNotebook() {
+      await init();
+      if (!state.user || !state.user.uid) {
+        return [];
+      }
+      var uid = state.user.uid;
+      if (isCloudAuthenticated()) {
+        try {
+          var fs = firebaseRuntime.firestoreMod;
+          var colRef = fs.collection(firebaseRuntime.db, 'users', uid, 'errorNotebook');
+          var snap = await fs.getDocs(colRef);
+          var cloudItems = [];
+          snap.forEach(function (docSnap) {
+            var data = docSnap.data() || {};
+            var norm = sanitizeErrorNotebookPayload(data);
+            var itemId = sanitizeErrorDocId(docSnap.id || norm.questionId);
+            cloudItems.push(Object.assign({ id: itemId }, norm));
+          });
+          for (var ci = 0; ci < cloudItems.length; ci++) {
+            await vault.setDoc('errorNotebook', uid + '__' + cloudItems[ci].id, Object.assign({}, cloudItems[ci], {
+              uid: uid
+            }), { merge: true });
+          }
+          return cloudItems;
+        } catch (_cloudErr) {
+          /* fall back to local vault */
+        }
+      }
+      var localRows = await vault.queryWhere('errorNotebook', 'uid', uid);
+      return localRows.map(function (row) {
+        var d = row.data || {};
+        var norm = sanitizeErrorNotebookPayload(d);
+        return Object.assign({ id: sanitizeErrorDocId(d.id || norm.questionId) }, norm);
+      });
+    }
+
     return {
       init: init,
       onChange: onChange,
@@ -2487,6 +2741,9 @@
         return state.family ? cloneData(state.family) : null;
       },
       activateStrictPass: activateStrictPass,
+      savePrepPlan: savePrepPlan,
+      syncErrorNotebookItem: syncErrorNotebookItem,
+      loadErrorNotebook: loadErrorNotebook,
       hashSecret: hashSecret,
       verifySecret: verifySecret,
       _resetVaultForTests: function () {
